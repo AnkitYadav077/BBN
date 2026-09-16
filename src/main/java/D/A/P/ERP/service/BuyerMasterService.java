@@ -1,0 +1,86 @@
+package D.A.P.ERP.service;
+
+import D.A.P.ERP.entity.BuyerMaster;
+import D.A.P.ERP.exception.DuplicateResourceException;
+import D.A.P.ERP.exception.ResourceNotFoundException;
+import D.A.P.ERP.mapper.BuyerMasterMapper;
+import D.A.P.ERP.payload.request.BuyerMasterCreateRequest;
+import D.A.P.ERP.payload.request.BuyerMasterUpdateRequest;
+import D.A.P.ERP.payload.response.BuyerMasterResponse;
+import D.A.P.ERP.repo.BuyerMasterRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class BuyerMasterService extends BaseService {
+
+    private static final String RESOURCE = "Buyer";
+
+    private final BuyerMasterRepository buyerMasterRepository;
+    private final BuyerMasterMapper buyerMasterMapper;
+
+    @Transactional
+    public BuyerMasterResponse create(BuyerMasterCreateRequest request) {
+        validateUniqueBuyerCode(request.buyerCode());
+
+        BuyerMaster saved = buyerMasterRepository.save(buyerMasterMapper.toEntity(request));
+        log.info("Buyer created: uid={}, buyerCode={}", saved.getUid(), saved.getBuyerCode());
+
+        return buyerMasterMapper.toResponse(saved);
+    }
+
+    public BuyerMasterResponse getByUid(String uid) {
+        BuyerMaster buyer = findByUid(uid);
+        log.info("Buyer fetched: uid={}", uid);
+
+        return buyerMasterMapper.toResponse(buyer);
+    }
+
+    public List<BuyerMasterResponse> getAll() {
+        List<BuyerMaster> buyers = buyerMasterRepository.findAll();
+        log.info("All buyers fetched: count={}", buyers.size());
+
+        return buyerMasterMapper.toResponseList(buyers);
+    }
+
+    @Transactional
+    public BuyerMasterResponse updateByUid(String uid, BuyerMasterUpdateRequest request) {
+        BuyerMaster buyer = findByUid(uid);
+
+        if (request.buyerCode() != null && !request.buyerCode().equals(buyer.getBuyerCode())) {
+            validateUniqueBuyerCode(request.buyerCode());
+        }
+
+        buyerMasterMapper.updateEntity(request, buyer);
+
+        // flush so @PreUpdate sets lastModifiedDate before the response is built
+        BuyerMaster updated = buyerMasterRepository.saveAndFlush(buyer);
+        log.info("Buyer updated: uid={}", uid);
+
+        return buyerMasterMapper.toResponse(updated);
+    }
+
+    @Transactional
+    public void deleteByUid(String uid) {
+        buyerMasterRepository.delete(findByUid(uid));
+        log.info("Buyer deleted: uid={}", uid);
+    }
+
+    private BuyerMaster findByUid(String uid) {
+        return buyerMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, "uid", uid));
+    }
+
+    private void validateUniqueBuyerCode(String buyerCode) {
+        if (buyerMasterRepository.existsByBuyerCode(buyerCode)) {
+            throw new DuplicateResourceException(RESOURCE, "buyerCode", buyerCode);
+        }
+    }
+}

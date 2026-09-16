@@ -359,6 +359,19 @@ DELETE /api/v1/users/01K5B90A7F3K2P8W4Y6H1J9MNB
 
 ---
 
+## Common errors (all APIs)
+
+These can happen on any endpoint:
+
+| Status | When | `message` |
+|---|---|---|
+| 404 | Wrong URL, for example a typo in the path | `No API found for path: /api/v1/...` |
+| 405 | Wrong HTTP method for the URL, for example `PUT` | `PUT method is not supported for this API` |
+| 409 | The database rejected the save because of a duplicate unique value (rare, for example two identical requests at the same moment) | `Request conflicts with existing data` |
+| 500 | Unexpected server error. Details are written to the server log, not returned | `Something went wrong` |
+
+---
+
 ## Error response format
 
 All errors listed above use this format:

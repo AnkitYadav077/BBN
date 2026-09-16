@@ -1,0 +1,56 @@
+package D.A.P.ERP.controller;
+
+import D.A.P.ERP.payload.request.BuyerMasterCreateRequest;
+import D.A.P.ERP.payload.request.BuyerMasterUpdateRequest;
+import D.A.P.ERP.payload.response.BuyerMasterResponse;
+import D.A.P.ERP.payload.response.MessageResponse;
+import D.A.P.ERP.service.BuyerMasterService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1/buyers")
+@RequiredArgsConstructor
+public class BuyerMasterController {
+
+    private final BuyerMasterService buyerMasterService;
+
+    @PostMapping
+    public ResponseEntity<BuyerMasterResponse> create(@Valid @RequestBody BuyerMasterCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(buyerMasterService.create(request));
+    }
+
+    @GetMapping("/{uid}")
+    public ResponseEntity<BuyerMasterResponse> getByUid(@PathVariable String uid) {
+        return ResponseEntity.ok(buyerMasterService.getByUid(uid));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<BuyerMasterResponse>> getAll() {
+        return ResponseEntity.ok(buyerMasterService.getAll());
+    }
+
+    @PatchMapping("/{uid}")
+    public ResponseEntity<BuyerMasterResponse> updateByUid(@PathVariable String uid,
+                                                           @Valid @RequestBody BuyerMasterUpdateRequest request) {
+        return ResponseEntity.ok(buyerMasterService.updateByUid(uid, request));
+    }
+
+    @DeleteMapping("/{uid}")
+    public ResponseEntity<MessageResponse> deleteByUid(@PathVariable String uid) {
+        buyerMasterService.deleteByUid(uid);
+        return ResponseEntity.ok(MessageResponse.of(HttpStatus.OK.value(), "Buyer deleted successfully with uid: " + uid));
+    }
+}
