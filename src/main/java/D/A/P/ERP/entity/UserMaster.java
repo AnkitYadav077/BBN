@@ -14,6 +14,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
+
 @Entity
 @Table(name = "user_master")
 @Getter
@@ -46,7 +48,10 @@ public class UserMaster extends BaseEntity {
     @Column(nullable = false, length = 100)
     private String passwordHash;
 
-    // admin who created this user; null for admins themselves
+    // tokens issued before this time are rejected; null if the password was never changed
+    private Instant passwordChangedAt;
+
+    // super admin or admin who created this user; null for the default super admin
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_admin_id", updatable = false)
     private UserMaster createdByAdmin;

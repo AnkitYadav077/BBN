@@ -9,9 +9,6 @@ import jakarta.validation.constraints.Size;
 
 public record UserMasterCreateRequest(
 
-        @NotBlank
-        String adminUid,
-
         @NotBlank @Size(max = 100)
         String username,
 

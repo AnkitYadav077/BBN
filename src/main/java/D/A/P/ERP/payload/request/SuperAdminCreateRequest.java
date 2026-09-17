@@ -6,9 +6,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Same as {@link UserMasterCreateRequest} without role and adminUid; role is always ADMIN.
+ * Same as {@link UserMasterCreateRequest} without role; role is always SUPER_ADMIN.
  */
-public record AdminCreateRequest(
+public record SuperAdminCreateRequest(
 
         @NotBlank @Size(max = 100)
         String username,

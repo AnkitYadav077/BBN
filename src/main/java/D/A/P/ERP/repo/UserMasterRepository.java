@@ -1,6 +1,7 @@
 package D.A.P.ERP.repo;
 
 import D.A.P.ERP.entity.UserMaster;
+import D.A.P.ERP.enums.Role;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -14,6 +15,9 @@ public interface UserMasterRepository extends JpaRepository<UserMaster, Long> {
     Optional<UserMaster> findByUid(String uid);
 
     @EntityGraph(attributePaths = "createdByAdmin")
+    Optional<UserMaster> findByLoginId(String loginId);
+
+    @EntityGraph(attributePaths = "createdByAdmin")
     @Override
     List<UserMaster> findAll();
 
@@ -24,4 +28,6 @@ public interface UserMasterRepository extends JpaRepository<UserMaster, Long> {
     boolean existsByPhoneNo(String phoneNo);
 
     boolean existsByCreatedByAdmin(UserMaster admin);
+
+    boolean existsByRole(Role role);
 }

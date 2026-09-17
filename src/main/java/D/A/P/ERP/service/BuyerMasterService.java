@@ -8,6 +8,7 @@ import D.A.P.ERP.payload.request.BuyerMasterCreateRequest;
 import D.A.P.ERP.payload.request.BuyerMasterUpdateRequest;
 import D.A.P.ERP.payload.response.BuyerMasterResponse;
 import D.A.P.ERP.repo.BuyerMasterRepository;
+import D.A.P.ERP.utils.ChangeTracker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -53,6 +54,7 @@ public class BuyerMasterService extends BaseService {
     @Transactional
     public BuyerMasterResponse updateByUid(String uid, BuyerMasterUpdateRequest request) {
         BuyerMaster buyer = findByUid(uid);
+        List<String> changedFields = ChangeTracker.changedFields(request, buyer);
 
         if (request.buyerCode() != null && !request.buyerCode().equals(buyer.getBuyerCode())) {
             validateUniqueBuyerCode(request.buyerCode());
@@ -62,15 +64,16 @@ public class BuyerMasterService extends BaseService {
 
         // flush so @PreUpdate sets lastModifiedDate before the response is built
         BuyerMaster updated = buyerMasterRepository.saveAndFlush(buyer);
-        log.info("Buyer updated: uid={}", uid);
+        log.info("Buyer updated: uid={}, buyerCode={}, changedFields={}", uid, updated.getBuyerCode(), changedFields);
 
         return buyerMasterMapper.toResponse(updated);
     }
 
     @Transactional
     public void deleteByUid(String uid) {
-        buyerMasterRepository.delete(findByUid(uid));
-        log.info("Buyer deleted: uid={}", uid);
+        BuyerMaster buyer = findByUid(uid);
+        buyerMasterRepository.delete(buyer);
+        log.info("Buyer deleted: uid={}, buyerCode={}", uid, buyer.getBuyerCode());
     }
 
     private BuyerMaster findByUid(String uid) {

@@ -1,5 +1,6 @@
 package D.A.P.ERP.controller;
 
+import D.A.P.ERP.payload.request.PasswordUpdateRequest;
 import D.A.P.ERP.payload.request.UserMasterCreateRequest;
 import D.A.P.ERP.payload.request.UserMasterUpdateRequest;
 import D.A.P.ERP.payload.response.MessageResponse;
@@ -9,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -28,6 +30,7 @@ public class UserMasterController {
     private final UserMasterService userMasterService;
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<UserMasterResponse> create(@Valid @RequestBody UserMasterCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(userMasterService.create(request));
     }
@@ -43,9 +46,18 @@ public class UserMasterController {
     }
 
     @PatchMapping("/{uid}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<UserMasterResponse> updateByUid(@PathVariable String uid,
                                                           @Valid @RequestBody UserMasterUpdateRequest request) {
         return ResponseEntity.ok(userMasterService.updateByUid(uid, request));
+    }
+
+    @PatchMapping("/{uid}/password")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
+    public ResponseEntity<MessageResponse> updatePassword(@PathVariable String uid,
+                                                          @Valid @RequestBody PasswordUpdateRequest request) {
+        userMasterService.updatePassword(uid, request);
+        return ResponseEntity.ok(MessageResponse.of(HttpStatus.OK.value(), "Password updated successfully for uid: " + uid));
     }
 
     @DeleteMapping("/{uid}")
