@@ -16,7 +16,7 @@ public class CurrentUser extends User {
 
     public CurrentUser(UserMaster user) {
         super(user.getLoginId(), user.getPasswordHash(),
-                AuthorityUtils.createAuthorityList("ROLE_" + user.getRole().name()));
+                AuthorityUtils.createAuthorityList("ROLE_" + user.getRole().getRoleName()));
         this.user = user;
     }
 }

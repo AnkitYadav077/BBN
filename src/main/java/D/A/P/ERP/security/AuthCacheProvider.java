@@ -35,4 +35,10 @@ public class AuthCacheProvider {
         authCache.invalidate(loginId);
         log.debug("Auth cache evicted: loginId={}", loginId);
     }
+
+    // used when a change affects many users at once, e.g. a role is renamed
+    public void evictAll() {
+        authCache.invalidateAll();
+        log.debug("Auth cache cleared");
+    }
 }

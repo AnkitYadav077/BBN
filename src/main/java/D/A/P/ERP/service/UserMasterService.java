@@ -1,16 +1,17 @@
 package D.A.P.ERP.service;
 
+import D.A.P.ERP.entity.RoleMaster;
 import D.A.P.ERP.entity.UserMaster;
 import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.UserMasterMapper;
-import D.A.P.ERP.enums.Role;
 import D.A.P.ERP.payload.request.PasswordUpdateRequest;
 import D.A.P.ERP.payload.request.SuperAdminCreateRequest;
 import D.A.P.ERP.payload.request.UserMasterCreateRequest;
 import D.A.P.ERP.payload.request.UserMasterUpdateRequest;
 import D.A.P.ERP.payload.response.UserMasterResponse;
+import D.A.P.ERP.repo.RoleMasterRepository;
 import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.security.AuthCacheProvider;
 import D.A.P.ERP.utils.ChangeTracker;
@@ -35,6 +36,7 @@ public class UserMasterService extends BaseService {
     private static final String RESOURCE = "User";
 
     private final UserMasterRepository userMasterRepository;
+    private final RoleMasterRepository roleMasterRepository;
     private final UserMasterMapper userMasterMapper;
     private final PasswordEncoder passwordEncoder;
     private final AuthCacheProvider authCacheProvider;
@@ -45,9 +47,10 @@ public class UserMasterService extends BaseService {
                 request.password(), request.confirmPassword());
 
         UserMaster superAdmin = userMasterMapper.toEntity(request);
+        superAdmin.setRole(roleMasterRepository.findByRoleName(RoleMaster.SUPER_ADMIN)
+                .orElseThrow(() -> new IllegalStateException("Default SUPER_ADMIN role is missing")));
+        // BaseEntity fills createdBy with the logged-in user; null for the default super admin at startup
         superAdmin.setPasswordHash(passwordEncoder.encode(request.password()));
-        // null for the default super admin created at startup
-        superAdmin.setCreatedByAdmin(getCurrentUser());
 
         UserMaster saved = userMasterRepository.save(superAdmin);
         log.info("Super admin created: uid={}, loginId={}", saved.getUid(), saved.getLoginId());
@@ -61,14 +64,15 @@ public class UserMasterService extends BaseService {
         if (admin == null) {
             throw new AuthenticationCredentialsNotFoundException("Login is required to create a user");
         }
-        rejectSuperAdminRole(request.role());
+        RoleMaster role = findRoleByUid(request.roleUid());
+        rejectSuperAdminRole(role);
 
         validateNewUser(request.email(), request.loginId(), request.phoneNo(),
                 request.password(), request.confirmPassword());
 
         UserMaster user = userMasterMapper.toEntity(request);
+        user.setRole(role);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setCreatedByAdmin(admin);
 
         UserMaster saved = userMasterRepository.save(user);
         log.info("User created: uid={}, loginId={}, adminUid={}", saved.getUid(), saved.getLoginId(), admin.getUid());
@@ -94,8 +98,11 @@ public class UserMasterService extends BaseService {
     public UserMasterResponse updateByUid(String uid, UserMasterUpdateRequest request) {
         UserMaster user = findByUid(uid);
         List<String> changedFields = ChangeTracker.changedFields(request, user);
-        if (request.role() != null && request.role() != user.getRole()) {
-            validateRoleChange(user, request.role());
+        if (request.roleUid() != null && !request.roleUid().equals(user.getRole().getUid())) {
+            RoleMaster newRole = findRoleByUid(request.roleUid());
+            validateRoleChange(user, newRole);
+            user.setRole(newRole);
+            changedFields.add("role");
         }
 
         if (request.email() != null && !request.email().equals(user.getEmail())) {
@@ -130,7 +137,7 @@ public class UserMasterService extends BaseService {
         UserMaster target = findByUid(uid);
         boolean ownPassword = actor.getId().equals(target.getId());
 
-        if (!ownPassword && target.getRole() == Role.SUPER_ADMIN && actor.getRole() != Role.SUPER_ADMIN) {
+        if (!ownPassword && isSuperAdmin(target) && !isSuperAdmin(actor)) {
             log.warn("Password update denied: {} tried to change super admin password uid={}", actor.getLoginId(), uid);
             throw new AccessDeniedException("Only a super admin can change a super admin's password");
         }
@@ -154,7 +161,7 @@ public class UserMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         UserMaster user = findByUid(uid);
-        if (userMasterRepository.existsByCreatedByAdmin(user)) {
+        if (userMasterRepository.existsByCreatedBy(user)) {
             throw new BadRequestException("Cannot delete user with uid " + uid + " because it has created users");
         }
 
@@ -172,24 +179,33 @@ public class UserMasterService extends BaseService {
      * Nobody can change their own role. An ADMIN cannot change a SUPER_ADMIN's role.
      * Sending the user's current role is not a change and is allowed.
      */
-    private void validateRoleChange(UserMaster target, Role newRole) {
+    private void validateRoleChange(UserMaster target, RoleMaster newRole) {
         UserMaster actor = getCurrentUser();
         if (actor == null) {
             throw new AuthenticationCredentialsNotFoundException("Login is required to change a role");
         }
         if (actor.getId().equals(target.getId())) {
-            log.warn("Role change denied: {} tried to change own role to {}", actor.getLoginId(), newRole);
+            log.warn("Role change denied: {} tried to change own role to {}", actor.getLoginId(), newRole.getRoleName());
             throw new BadRequestException("You cannot change your own role");
         }
-        if (target.getRole() == Role.SUPER_ADMIN && actor.getRole() != Role.SUPER_ADMIN) {
+        if (isSuperAdmin(target) && !isSuperAdmin(actor)) {
             log.warn("Role change denied: {} tried to change super admin role uid={}", actor.getLoginId(), target.getUid());
             throw new AccessDeniedException("Only a super admin can change a super admin's role");
         }
         rejectSuperAdminRole(newRole);
     }
 
-    private void rejectSuperAdminRole(Role role) {
-        if (role == Role.SUPER_ADMIN) {
+    private RoleMaster findRoleByUid(String roleUid) {
+        return roleMasterRepository.findByUid(roleUid)
+                .orElseThrow(() -> new ResourceNotFoundException("Role", "uid", roleUid));
+    }
+
+    private static boolean isSuperAdmin(UserMaster user) {
+        return RoleMaster.SUPER_ADMIN.equals(user.getRole().getRoleName());
+    }
+
+    private void rejectSuperAdminRole(RoleMaster role) {
+        if (RoleMaster.SUPER_ADMIN.equals(role.getRoleName())) {
             throw new BadRequestException("SUPER_ADMIN role can only be given with /api/v1/superadmin");
         }
     }

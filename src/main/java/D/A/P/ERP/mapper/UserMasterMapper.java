@@ -20,33 +20,39 @@ import java.util.Optional;
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface UserMasterMapper {
 
-    // passwordHash and createdByAdmin are set by the service
+    // role and passwordHash are set by the service; createdBy is filled by BaseEntity
     @IgnoreBaseEntityFields
+    @Mapping(target = "role", ignore = true)
     @Mapping(target = "passwordHash", ignore = true)
     @Mapping(target = "passwordChangedAt", ignore = true)
-    @Mapping(target = "createdByAdmin", ignore = true)
     UserMaster toEntity(UserMasterCreateRequest request);
 
     @IgnoreBaseEntityFields
-    @Mapping(target = "role", constant = "SUPER_ADMIN")
+    @Mapping(target = "role", ignore = true)
     @Mapping(target = "passwordHash", ignore = true)
     @Mapping(target = "passwordChangedAt", ignore = true)
-    @Mapping(target = "createdByAdmin", ignore = true)
     UserMaster toEntity(SuperAdminCreateRequest request);
 
-    // login id, password and creating admin are fixed after creation
+    // login id and password are fixed after creation; role is checked and set by the service
     @IgnoreBaseEntityFields
+    @Mapping(target = "role", ignore = true)
     @Mapping(target = "loginId", ignore = true)
     @Mapping(target = "passwordHash", ignore = true)
     @Mapping(target = "passwordChangedAt", ignore = true)
-    @Mapping(target = "createdByAdmin", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntity(UserMasterUpdateRequest request, @MappingTarget UserMaster user);
 
-    @Mapping(target = "createdByAdminUid", source = "createdByAdmin.uid")
+    @Mapping(target = "role", source = "role.roleName")
+    @Mapping(target = "roleUid", source = "role.uid")
+    @Mapping(target = "createdByUid", source = "createdBy")
     UserMasterResponse toResponse(UserMaster user);
 
     List<UserMasterResponse> toResponseList(List<UserMaster> users);
+
+    // createdBy is an Optional<UserMaster> on the audited base entity
+    default String toUid(Optional<UserMaster> user) {
+        return user.map(UserMaster::getUid).orElse(null);
+    }
 
     default LocalDateTime unwrap(Optional<LocalDateTime> value) {
         return value.orElse(null);

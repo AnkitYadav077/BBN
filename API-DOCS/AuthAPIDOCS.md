@@ -22,22 +22,24 @@ In Postman: **Authorization** tab → Type **Bearer Token** → paste the token.
 
 ## Default super admin
 
-When the application starts and there is no super admin in the database, it creates one:
+When the application starts it creates the `SUPER_ADMIN` and `ADMIN` roles if they do not exist, and, if there is no super admin user, it creates one:
 
 | Field | Value |
 |---|---|
 | `loginId` | `superadmin` |
 | `password` | `SuperAdmin@123` (or the `ERP_SUPER_ADMIN_PASSWORD` environment variable) |
 
-Log in with this super admin first, then create other users. Change this password before going live.
+Log in with this super admin first, then create roles (`POST /api/v1/roles`) and users. Change this password before going live.
 
 ## Roles
 
+Roles are stored in the database and managed with the Role Master API (see [RoleMasterAPIDOCS.md](RoleMasterAPIDOCS.md)). `SUPER_ADMIN` and `ADMIN` are created at startup. These two role names have special permissions:
+
 | Role | Can do |
 |---|---|
-| `SUPER_ADMIN` | Everything, including `POST /api/v1/superadmin` and `POST /api/v1/users` |
-| `ADMIN` | Everything except `POST /api/v1/superadmin` (returns `403`) |
-| `MANAGER`, `EMPLOYEE` | All other `/api/` APIs. `POST /api/v1/superadmin` and `POST /api/v1/users` return `403` |
+| `SUPER_ADMIN` | Everything, including `POST /api/v1/superadmin` |
+| `ADMIN` | Manage roles and users. Cannot create super admins (`403`) or change a super admin's role or password (`403`) |
+| Any other role, e.g. `MANAGER` | APIs open to every logged-in user, e.g. Buyer Master and viewing users. Role and user management return `403` |
 
 ---
 
@@ -76,11 +78,12 @@ POST /public/v1/auth/login
     "username": "Super Admin",
     "email": "superadmin@erp.local",
     "role": "SUPER_ADMIN",
+    "roleUid": "01K5D0Z9Y8X7W6V5T4S3R2Q1PN",
     "unit": null,
     "department": null,
     "phoneNo": null,
     "loginId": "superadmin",
-    "createdByAdminUid": null,
+    "createdByUid": null,
     "createdDate": "2026-09-17T11:22:38",
     "lastModifiedDate": null
   }
@@ -126,7 +129,7 @@ The token is encrypted, so its contents cannot be read by the client. After it e
 
 ## Notes for developers
 
-- If a user's details or role are changed with `PATCH /api/v1/users/{uid}`, the change applies to their next request; they do not need to log in again.
+- If a user's details or role are changed with `PATCH /api/v1/users/{uid}`, the change applies to their next request; they do not need to log in again. The same applies when a role is renamed with `PATCH /api/v1/roles/{uid}`.
 - If a user is deleted, their existing token stops working immediately.
 - If a user's password is changed with `PATCH /api/v1/users/{uid}/password`, all their existing tokens stop working; they must log in again.
-- `created_by_id` and `last_modified_by_id` on every table are now filled automatically with the logged-in user.
+- `created_by_id` and `last_modified_by_id` on every table are filled automatically with the logged-in user. For users this is also what `createdByUid` shows.

@@ -1,7 +1,7 @@
 package D.A.P.ERP.repo;
 
+import D.A.P.ERP.entity.RoleMaster;
 import D.A.P.ERP.entity.UserMaster;
-import D.A.P.ERP.enums.Role;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -10,14 +10,15 @@ import java.util.Optional;
 
 public interface UserMasterRepository extends JpaRepository<UserMaster, Long> {
 
-    // fetch the admin in the same query so mapping createdByAdminUid does not trigger extra queries
-    @EntityGraph(attributePaths = "createdByAdmin")
+    // fetch the role and creator in the same query: the role is needed for permission checks and
+    // responses, and the creator for createdByUid
+    @EntityGraph(attributePaths = {"role", "createdBy"})
     Optional<UserMaster> findByUid(String uid);
 
-    @EntityGraph(attributePaths = "createdByAdmin")
+    @EntityGraph(attributePaths = {"role", "createdBy"})
     Optional<UserMaster> findByLoginId(String loginId);
 
-    @EntityGraph(attributePaths = "createdByAdmin")
+    @EntityGraph(attributePaths = {"role", "createdBy"})
     @Override
     List<UserMaster> findAll();
 
@@ -27,7 +28,9 @@ public interface UserMasterRepository extends JpaRepository<UserMaster, Long> {
 
     boolean existsByPhoneNo(String phoneNo);
 
-    boolean existsByCreatedByAdmin(UserMaster admin);
+    boolean existsByCreatedBy(UserMaster creator);
 
-    boolean existsByRole(Role role);
+    boolean existsByRole(RoleMaster role);
+
+    boolean existsByRole_RoleName(String roleName);
 }

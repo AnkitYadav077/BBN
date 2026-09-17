@@ -1,7 +1,5 @@
 package D.A.P.ERP.payload.response;
 
-import D.A.P.ERP.enums.Role;
-
 import java.time.LocalDateTime;
 
 public record UserMasterResponse(
@@ -9,12 +7,13 @@ public record UserMasterResponse(
         String uid,
         String username,
         String email,
-        Role role,
+        String role,
+        String roleUid,
         String unit,
         String department,
         String phoneNo,
         String loginId,
-        String createdByAdminUid,
+        String createdByUid,
         LocalDateTime createdDate,
         LocalDateTime lastModifiedDate
 ) {

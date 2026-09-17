@@ -37,7 +37,7 @@ public class JwtTokenProvider {
         String jwt = Jwts.builder()
                 .subject(user.getLoginId())
                 .claim("uid", user.getUid())
-                .claim("role", user.getRole().name())
+                .claim("role", user.getRole().getRoleName())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(authProperties.tokenValidity())))
                 .signWith(signingKey)

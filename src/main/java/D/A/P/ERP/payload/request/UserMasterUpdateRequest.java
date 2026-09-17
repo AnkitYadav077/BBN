@@ -1,6 +1,5 @@
 package D.A.P.ERP.payload.request;
 
-import D.A.P.ERP.enums.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -16,7 +15,8 @@ public record UserMasterUpdateRequest(
         @Email @Size(max = 128)
         String email,
 
-        Role role,
+        @Size(min = 1, max = 64)
+        String roleUid,
 
         @Size(max = 100)
         String unit,
