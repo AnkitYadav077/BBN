@@ -38,8 +38,8 @@ Roles are stored in the database and managed with the Role Master API (see [Role
 | Role | Can do |
 |---|---|
 | `SUPER_ADMIN` | Everything, including `POST /api/v1/superadmin` |
-| `ADMIN` | Manage roles and users. Cannot create super admins (`403`) or change a super admin's role or password (`403`) |
-| Any other role, e.g. `MANAGER` | APIs open to every logged-in user, e.g. Buyer Master and viewing users. Role and user management return `403` |
+| `ADMIN` | Manage roles, users and buyers. Cannot create super admins (`403`) or change a super admin's role or password (`403`) |
+| Any other role, e.g. `MANAGER` | Only the APIs open to every logged-in user, for example viewing users (`GET /api/v1/users`). Role, user and buyer management return `403` |
 
 ---
 

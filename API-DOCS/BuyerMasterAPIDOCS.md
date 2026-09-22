@@ -4,7 +4,7 @@ Manages buyers (customers): create, view, list, update and delete.
 
 - **Base URL:** `http://localhost:8080/api/v1/buyers`
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
-- **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)). Any logged-in role can use these APIs.
+- **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)). **Only a logged-in `SUPER_ADMIN` or `ADMIN` can use these APIs**; every other role gets `403`.
 
 ## Identifiers
 
@@ -323,6 +323,7 @@ These can happen on any endpoint:
 | Status | When | `message` |
 |---|---|---|
 | 401 | Token missing, invalid or expired | `Authentication token is missing` / `Invalid or expired token` |
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | Wrong URL, for example a typo in the path | `No API found for path: /api/v1/...` |
 | 405 | Wrong HTTP method for the URL, for example `PUT` | `PUT method is not supported for this API` |
 | 409 | The database rejected the save because of a duplicate unique value (rare, for example two identical requests at the same moment) | `Request conflicts with existing data` |
