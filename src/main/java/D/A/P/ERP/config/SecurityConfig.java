@@ -63,10 +63,10 @@ public class SecurityConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-        log.info("Only allowing requests from [{}]", authProperties.allowedOrigin());
+        log.info("Only allowing requests from {}", authProperties.allowedOrigins());
 
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.addAllowedOriginPattern(authProperties.allowedOrigin());
+        configuration.setAllowedOriginPatterns(authProperties.allowedOrigins());
         configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE,
                 HttpHeaders.ACCEPT, "X-Requested-With"));
