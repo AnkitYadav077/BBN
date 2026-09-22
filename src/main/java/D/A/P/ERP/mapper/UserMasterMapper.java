@@ -33,7 +33,7 @@ public interface UserMasterMapper {
     @Mapping(target = "passwordChangedAt", ignore = true)
     UserMaster toEntity(SuperAdminCreateRequest request);
 
-    // login id and password are fixed after creation; role is checked and set by the service
+    // login id and password have their own APIs; role is checked and set by the service
     @IgnoreBaseEntityFields
     @Mapping(target = "role", ignore = true)
     @Mapping(target = "loginId", ignore = true)

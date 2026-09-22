@@ -1,5 +1,6 @@
 package D.A.P.ERP.controller;
 
+import D.A.P.ERP.payload.request.LoginIdUpdateRequest;
 import D.A.P.ERP.payload.request.PasswordUpdateRequest;
 import D.A.P.ERP.payload.request.UserMasterCreateRequest;
 import D.A.P.ERP.payload.request.UserMasterUpdateRequest;
@@ -58,6 +59,14 @@ public class UserMasterController {
                                                           @Valid @RequestBody PasswordUpdateRequest request) {
         userMasterService.updatePassword(uid, request);
         return ResponseEntity.ok(MessageResponse.of(HttpStatus.OK.value(), "Password updated successfully for uid: " + uid));
+    }
+
+    @PatchMapping("/{uid}/login-id")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
+    public ResponseEntity<MessageResponse> updateLoginId(@PathVariable String uid,
+                                                         @Valid @RequestBody LoginIdUpdateRequest request) {
+        userMasterService.updateLoginId(uid, request);
+        return ResponseEntity.ok(MessageResponse.of(HttpStatus.OK.value(), "Login id updated successfully for uid: " + uid));
     }
 
     @DeleteMapping("/{uid}")

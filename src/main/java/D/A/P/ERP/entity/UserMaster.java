@@ -39,7 +39,7 @@ public class UserMaster extends BaseEntity {
     @Column(unique = true, length = 15)
     private String phoneNo;
 
-    @Column(nullable = false, unique = true, updatable = false, length = 64)
+    @Column(nullable = false, unique = true, length = 64)
     private String loginId;
 
     @Column(nullable = false, length = 100)

@@ -6,6 +6,7 @@ import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.UserMasterMapper;
+import D.A.P.ERP.payload.request.LoginIdUpdateRequest;
 import D.A.P.ERP.payload.request.PasswordUpdateRequest;
 import D.A.P.ERP.payload.request.SuperAdminCreateRequest;
 import D.A.P.ERP.payload.request.UserMasterCreateRequest;
@@ -156,6 +157,44 @@ public class UserMasterService extends BaseService {
         authCacheProvider.evict(target.getLoginId());
 
         log.info("Password updated: uid={}, loginId={}, ownPassword={}", uid, target.getLoginId(), ownPassword);
+    }
+
+    /**
+     * SUPER_ADMIN and ADMIN can change their own login id (current password required) and other users' login ids.
+     * An ADMIN cannot change a SUPER_ADMIN's login id. All existing tokens of the user stop working.
+     */
+    @Transactional
+    public void updateLoginId(String uid, LoginIdUpdateRequest request) {
+        UserMaster actor = getCurrentUser();
+        if (actor == null) {
+            throw new AuthenticationCredentialsNotFoundException("Login is required to update a login id");
+        }
+
+        UserMaster target = findByUid(uid);
+        boolean ownLoginId = actor.getId().equals(target.getId());
+
+        if (!ownLoginId && isSuperAdmin(target) && !isSuperAdmin(actor)) {
+            log.warn("Login id update denied: {} tried to change super admin login id uid={}", actor.getLoginId(), uid);
+            throw new AccessDeniedException("Only a super admin can change a super admin's login id");
+        }
+        if (ownLoginId && (request.currentPassword() == null
+                || !passwordEncoder.matches(request.currentPassword(), target.getPasswordHash()))) {
+            throw new BadRequestException("Current password is incorrect");
+        }
+        if (request.newLoginId().equals(target.getLoginId())) {
+            throw new BadRequestException("New login id must be different from the current login id");
+        }
+        validateUniqueLoginId(request.newLoginId());
+
+        String oldLoginId = target.getLoginId();
+        target.setLoginId(request.newLoginId());
+        userMasterRepository.saveAndFlush(target);
+        // evict both ids: the old one so tokens holding it are not served from the cache
+        authCacheProvider.evict(oldLoginId);
+        authCacheProvider.evict(target.getLoginId());
+
+        log.info("Login id updated: uid={}, oldLoginId={}, newLoginId={}, ownLoginId={}",
+                uid, oldLoginId, target.getLoginId(), ownLoginId);
     }
 
     @Transactional

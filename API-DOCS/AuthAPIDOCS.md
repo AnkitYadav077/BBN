@@ -132,4 +132,5 @@ The token is encrypted, so its contents cannot be read by the client. After it e
 - If a user's details or role are changed with `PATCH /api/v1/users/{uid}`, the change applies to their next request; they do not need to log in again. The same applies when a role is renamed with `PATCH /api/v1/roles/{uid}`.
 - If a user is deleted, their existing token stops working immediately.
 - If a user's password is changed with `PATCH /api/v1/users/{uid}/password`, all their existing tokens stop working; they must log in again.
+- If a user's login id is changed with `PATCH /api/v1/users/{uid}/login-id`, all their existing tokens stop working too; they must log in again with the new login id.
 - `created_by_id` and `last_modified_by_id` on every table are filled automatically with the logged-in user. For users this is also what `createdByUid` shows.

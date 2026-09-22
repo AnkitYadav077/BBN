@@ -59,7 +59,8 @@ public class JwtTokenProvider {
                 .parseSignedClaims(jwt)
                 .getPayload();
 
-        return new TokenClaims(claims.getSubject(), claims.getIssuedAt().toInstant());
+        return new TokenClaims(claims.getSubject(), claims.get("uid", String.class),
+                claims.getIssuedAt().toInstant());
     }
 
     public long getTokenValiditySeconds() {

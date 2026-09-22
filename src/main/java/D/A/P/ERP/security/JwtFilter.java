@@ -54,6 +54,7 @@ public class JwtFilter extends OncePerRequestFilter {
         try {
             TokenClaims claims = jwtTokenProvider.parse(authHeader.substring(BEARER_PREFIX.length()));
             JwtAuthenticationToken authentication = loadAuthentication(claims.loginId());
+            rejectIfNotSameUser(claims, authentication.getPrincipal());
             rejectIfIssuedBeforePasswordChange(claims, authentication.getPrincipal());
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
@@ -79,6 +80,13 @@ public class JwtFilter extends OncePerRequestFilter {
         authCacheProvider.put(loginId, authentication);
 
         return authentication;
+    }
+
+    // a login id can be changed and later reused by someone else: the token must still point at the same user
+    private void rejectIfNotSameUser(TokenClaims claims, CurrentUser currentUser) {
+        if (!currentUser.getUser().getUid().equals(claims.uid())) {
+            throw new JwtException("Token login id now belongs to a different user");
+        }
     }
 
     // a password change logs the user out everywhere: older tokens stop working
