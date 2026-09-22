@@ -1,5 +1,6 @@
 package D.A.P.ERP.service;
 
+import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.RoleMaster;
 import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
@@ -32,6 +33,7 @@ public class RoleMasterService extends BaseService {
     private final UserMasterRepository userMasterRepository;
     private final RoleMasterMapper roleMasterMapper;
     private final AuthCacheProvider authCacheProvider;
+    private final AuditService auditService;
 
     /**
      * Creates the default SUPER_ADMIN and ADMIN roles at startup if they do not exist yet.
@@ -58,6 +60,7 @@ public class RoleMasterService extends BaseService {
         role.setRoleName(roleName);
 
         RoleMaster saved = roleMasterRepository.save(role);
+        auditService.recordCreate(RESOURCE, saved.getUid(), saved.getRoleName());
         log.info("Role created: uid={}, roleName={}", saved.getUid(), saved.getRoleName());
 
         return roleMasterMapper.toResponse(saved);
@@ -83,6 +86,8 @@ public class RoleMasterService extends BaseService {
         validateUniqueRoleName(newName);
 
         role.setRoleName(newName);
+        auditService.recordUpdate(RESOURCE, uid, newName, List.of(new AuditChange("roleName", oldName, newName)));
+
         // flush so @PreUpdate sets lastModifiedDate before the response is built
         RoleMaster updated = roleMasterRepository.saveAndFlush(role);
         // logged-in users with this role must pick up the new name for permission checks
@@ -100,6 +105,7 @@ public class RoleMasterService extends BaseService {
             throw new BadRequestException("Cannot delete role " + role.getRoleName() + " because users have this role");
         }
 
+        auditService.recordDelete(RESOURCE, uid, role.getRoleName());
         roleMasterRepository.delete(role);
         log.info("Role deleted: uid={}, roleName={}", uid, role.getRoleName());
     }

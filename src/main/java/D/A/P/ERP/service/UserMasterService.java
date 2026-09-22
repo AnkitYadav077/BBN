@@ -1,5 +1,6 @@
 package D.A.P.ERP.service;
 
+import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.DepartmentMaster;
 import D.A.P.ERP.entity.RoleMaster;
 import D.A.P.ERP.entity.UserMaster;
@@ -44,6 +45,7 @@ public class UserMasterService extends BaseService {
     private final UserMasterMapper userMasterMapper;
     private final PasswordEncoder passwordEncoder;
     private final AuthCacheProvider authCacheProvider;
+    private final AuditService auditService;
 
     @Transactional
     public UserMasterResponse createSuperAdmin(SuperAdminCreateRequest request) {
@@ -58,6 +60,7 @@ public class UserMasterService extends BaseService {
         superAdmin.setPasswordHash(passwordEncoder.encode(request.password()));
 
         UserMaster saved = userMasterRepository.save(superAdmin);
+        auditService.recordCreate(RESOURCE, saved.getUid(), saved.getUsername());
         log.info("Super admin created: uid={}, loginId={}", saved.getUid(), saved.getLoginId());
 
         return userMasterMapper.toResponse(saved);
@@ -81,6 +84,7 @@ public class UserMasterService extends BaseService {
         user.setPasswordHash(passwordEncoder.encode(request.password()));
 
         UserMaster saved = userMasterRepository.save(user);
+        auditService.recordCreate(RESOURCE, saved.getUid(), saved.getUsername());
         log.info("User created: uid={}, loginId={}, adminUid={}", saved.getUid(), saved.getLoginId(), admin.getUid());
 
         return userMasterMapper.toResponse(saved);
@@ -103,18 +107,20 @@ public class UserMasterService extends BaseService {
     @Transactional
     public UserMasterResponse updateByUid(String uid, UserMasterUpdateRequest request) {
         UserMaster user = findByUid(uid);
-        List<String> changedFields = ChangeTracker.changedFields(request, user);
+        List<AuditChange> changes = ChangeTracker.changes(request, user);
         if (request.roleUid() != null && !request.roleUid().equals(user.getRole().getUid())) {
             RoleMaster newRole = findRoleByUid(request.roleUid());
             validateRoleChange(user, newRole);
+            changes.add(new AuditChange("role", user.getRole().getRoleName(), newRole.getRoleName()));
             user.setRole(newRole);
-            changedFields.add("role");
         }
 
         String currentDepartmentUid = user.getDepartment() != null ? user.getDepartment().getUid() : null;
         if (request.departmentUid() != null && !request.departmentUid().equals(currentDepartmentUid)) {
-            user.setDepartment(findDepartmentByUid(request.departmentUid()));
-            changedFields.add("department");
+            DepartmentMaster newDepartment = findDepartmentByUid(request.departmentUid());
+            String oldDepartmentName = user.getDepartment() != null ? user.getDepartment().getDepartmentName() : null;
+            changes.add(new AuditChange("department", oldDepartmentName, newDepartment.getDepartmentName()));
+            user.setDepartment(newDepartment);
         }
 
         if (request.email() != null && !request.email().equals(user.getEmail())) {
@@ -125,12 +131,14 @@ public class UserMasterService extends BaseService {
         }
 
         userMasterMapper.updateEntity(request, user);
+        auditService.recordUpdate(RESOURCE, uid, user.getUsername(), changes);
 
         // flush so @PreUpdate sets lastModifiedDate before the response is built
         UserMaster updated = userMasterRepository.saveAndFlush(user);
         // logged-in sessions of this user must pick up the new role/details
         authCacheProvider.evict(updated.getLoginId());
-        log.info("User updated: uid={}, loginId={}, changedFields={}", uid, updated.getLoginId(), changedFields);
+        log.info("User updated: uid={}, loginId={}, changedFields={}", uid, updated.getLoginId(),
+                ChangeTracker.fieldNames(changes));
 
         return userMasterMapper.toResponse(updated);
     }
@@ -164,6 +172,9 @@ public class UserMasterService extends BaseService {
 
         target.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         target.setPasswordChangedAt(Instant.now());
+        auditService.recordUpdate(RESOURCE, uid, target.getUsername(), List.of(
+                new AuditChange("password", AuditService.HIDDEN_VALUE, AuditService.HIDDEN_VALUE)));
+
         userMasterRepository.saveAndFlush(target);
         authCacheProvider.evict(target.getLoginId());
 
@@ -199,6 +210,9 @@ public class UserMasterService extends BaseService {
 
         String oldLoginId = target.getLoginId();
         target.setLoginId(request.newLoginId());
+        auditService.recordUpdate(RESOURCE, uid, target.getUsername(),
+                List.of(new AuditChange("loginId", oldLoginId, target.getLoginId())));
+
         userMasterRepository.saveAndFlush(target);
         // evict both ids: the old one so tokens holding it are not served from the cache
         authCacheProvider.evict(oldLoginId);
@@ -215,6 +229,7 @@ public class UserMasterService extends BaseService {
             throw new BadRequestException("Cannot delete user with uid " + uid + " because it has created users");
         }
 
+        auditService.recordDelete(RESOURCE, uid, user.getUsername());
         userMasterRepository.delete(user);
         authCacheProvider.evict(user.getLoginId());
         log.info("User deleted: uid={}, loginId={}", uid, user.getLoginId());

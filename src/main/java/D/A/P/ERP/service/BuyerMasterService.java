@@ -1,5 +1,6 @@
 package D.A.P.ERP.service;
 
+import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.BuyerMaster;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
@@ -26,12 +27,14 @@ public class BuyerMasterService extends BaseService {
 
     private final BuyerMasterRepository buyerMasterRepository;
     private final BuyerMasterMapper buyerMasterMapper;
+    private final AuditService auditService;
 
     @Transactional
     public BuyerMasterResponse create(BuyerMasterCreateRequest request) {
         validateUniqueBuyerCode(request.buyerCode());
 
         BuyerMaster saved = buyerMasterRepository.save(buyerMasterMapper.toEntity(request));
+        auditService.recordCreate(RESOURCE, saved.getUid(), saved.getBuyerName());
         log.info("Buyer created: uid={}, buyerCode={}", saved.getUid(), saved.getBuyerCode());
 
         return buyerMasterMapper.toResponse(saved);
@@ -54,17 +57,19 @@ public class BuyerMasterService extends BaseService {
     @Transactional
     public BuyerMasterResponse updateByUid(String uid, BuyerMasterUpdateRequest request) {
         BuyerMaster buyer = findByUid(uid);
-        List<String> changedFields = ChangeTracker.changedFields(request, buyer);
+        List<AuditChange> changes = ChangeTracker.changes(request, buyer);
 
         if (request.buyerCode() != null && !request.buyerCode().equals(buyer.getBuyerCode())) {
             validateUniqueBuyerCode(request.buyerCode());
         }
 
         buyerMasterMapper.updateEntity(request, buyer);
+        auditService.recordUpdate(RESOURCE, uid, buyer.getBuyerName(), changes);
 
         // flush so @PreUpdate sets lastModifiedDate before the response is built
         BuyerMaster updated = buyerMasterRepository.saveAndFlush(buyer);
-        log.info("Buyer updated: uid={}, buyerCode={}, changedFields={}", uid, updated.getBuyerCode(), changedFields);
+        log.info("Buyer updated: uid={}, buyerCode={}, changedFields={}", uid, updated.getBuyerCode(),
+                ChangeTracker.fieldNames(changes));
 
         return buyerMasterMapper.toResponse(updated);
     }
@@ -72,6 +77,7 @@ public class BuyerMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         BuyerMaster buyer = findByUid(uid);
+        auditService.recordDelete(RESOURCE, uid, buyer.getBuyerName());
         buyerMasterRepository.delete(buyer);
         log.info("Buyer deleted: uid={}, buyerCode={}", uid, buyer.getBuyerCode());
     }

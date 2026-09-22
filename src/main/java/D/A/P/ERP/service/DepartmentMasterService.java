@@ -1,5 +1,6 @@
 package D.A.P.ERP.service;
 
+import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.DepartmentMaster;
 import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
@@ -26,6 +27,7 @@ public class DepartmentMasterService extends BaseService {
 
     private final DepartmentMasterRepository departmentMasterRepository;
     private final UserMasterRepository userMasterRepository;
+    private final AuditService auditService;
     private final DepartmentMasterMapper departmentMasterMapper;
 
     @Transactional
@@ -37,6 +39,7 @@ public class DepartmentMasterService extends BaseService {
         department.setDepartmentName(departmentName);
 
         DepartmentMaster saved = departmentMasterRepository.save(department);
+        auditService.recordCreate(RESOURCE, saved.getUid(), saved.getDepartmentName());
         log.info("Department created: uid={}, departmentName={}", saved.getUid(), saved.getDepartmentName());
 
         return departmentMasterMapper.toResponse(saved);
@@ -64,6 +67,9 @@ public class DepartmentMasterService extends BaseService {
         }
 
         department.setDepartmentName(newName);
+        auditService.recordUpdate(RESOURCE, uid, newName,
+                List.of(new AuditChange("departmentName", oldName, newName)));
+
         // flush so @PreUpdate sets lastModifiedDate before the response is built
         DepartmentMaster updated = departmentMasterRepository.saveAndFlush(department);
         log.info("Department updated: uid={}, departmentName {} -> {}", uid, oldName, newName);
@@ -79,6 +85,7 @@ public class DepartmentMasterService extends BaseService {
                     + " because users are in this department");
         }
 
+        auditService.recordDelete(RESOURCE, uid, department.getDepartmentName());
         departmentMasterRepository.delete(department);
         log.info("Department deleted: uid={}, departmentName={}", uid, department.getDepartmentName());
     }
