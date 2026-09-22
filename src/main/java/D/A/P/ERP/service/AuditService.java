@@ -14,8 +14,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,9 +22,10 @@ import java.util.Locale;
 /**
  * Writes and reads the audit log.
  * <p>
- * Each entry is written as {@link AuditStatus#PENDING} in its own transaction and flipped to
- * {@link AuditStatus#DONE} once the audited change commits. If that change is rolled back, the
- * entry stays PENDING, so a failed attempt is still visible instead of vanishing.
+ * Writing joins the caller's transaction on purpose: if the change is rolled back, its entry is
+ * rolled back with it, so the log only ever shows changes that really happened. Every entry is
+ * therefore {@link AuditStatus#DONE}; {@link AuditStatus#PENDING} is reserved for the approval
+ * flow, where a change will wait for an admin to accept it.
  */
 @Slf4j
 @Service
@@ -39,12 +38,13 @@ public class AuditService extends BaseService {
 
     private final AuditLogRepository auditLogRepository;
     private final AuditLogMapper auditLogMapper;
-    private final AuditWriter auditWriter;
 
+    @Transactional
     public void recordCreate(String entityType, String entityUid, String entityName) {
         record(entityType, entityUid, entityName, AuditAction.CREATE, List.of());
     }
 
+    @Transactional
     public void recordUpdate(String entityType, String entityUid, String entityName, List<AuditChange> changes) {
         if (changes.isEmpty()) {
             return;
@@ -52,6 +52,7 @@ public class AuditService extends BaseService {
         record(entityType, entityUid, entityName, AuditAction.UPDATE, changes);
     }
 
+    @Transactional
     public void recordDelete(String entityType, String entityUid, String entityName) {
         record(entityType, entityUid, entityName, AuditAction.DELETE, List.of());
     }
@@ -73,6 +74,7 @@ public class AuditService extends BaseService {
         entry.setEntityUid(entityUid);
         entry.setEntityName(entityName);
         entry.setAction(action);
+        entry.setStatus(AuditStatus.DONE);
         entry.getChanges().addAll(changes);
 
         UserMaster actor = getCurrentUser();
@@ -82,22 +84,7 @@ public class AuditService extends BaseService {
             entry.setPerformedByLoginId(actor.getLoginId());
         }
 
-        Long id = auditWriter.savePending(entry).getId();
-        markDoneWhenChangeCommits(id);
-    }
-
-    private void markDoneWhenChangeCommits(Long id) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            // no surrounding transaction to wait for, so the change is already final
-            auditWriter.markDone(id);
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                auditWriter.markDone(id);
-            }
-        });
+        auditLogRepository.save(entry);
     }
 
     private static AuditAction parseAction(String action) {

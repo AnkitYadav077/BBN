@@ -20,16 +20,16 @@ Every create, update and delete on User, Role, Department and Buyer writes one e
 
 An update that changes nothing (sending the same values again) writes no entry at all.
 
-**`status` - did the change go through?**
+**`status`**
 
 | Status | Meaning |
 |---|---|
-| `DONE` | The change was committed to the database |
-| `PENDING` | The entry was written but the change never committed, so it did **not** happen |
+| `DONE` | The change was applied |
+| `PENDING` | Waiting for an admin to approve the change |
 
-The entry is written as `PENDING` in its own database transaction, before the change is saved, and is flipped to `DONE` once the change commits. That is why a failed change still leaves a trace instead of disappearing.
+**Every entry written today is `DONE`.** `PENDING` is reserved for the approval flow that is not built yet, where an update or a delete will wait until an admin accepts it. The field and its filter already exist so nothing has to change here when that arrives.
 
-In practice almost every entry is `DONE`, because each API validates before it writes. `PENDING` shows up when the database itself rejects the write - for example two identical requests arriving at the same moment and hitting a unique index, or a row that is still referenced by another table.
+A change that fails writes no entry at all: the log entry is saved in the same transaction as the change, so if the change is rolled back the entry goes with it. The log therefore only ever shows what really happened.
 
 **Who made the change**
 
@@ -85,7 +85,7 @@ A password change is recorded as a change to the field `password` with both valu
 | `entityUid` | String | `uid` of the changed record |
 | `entityName` | String / null | Readable name of the record: username, role name, department name or buyer name |
 | `action` | String | `CREATE`, `UPDATE` or `DELETE` |
-| `status` | String | `DONE` or `PENDING` (see above) |
+| `status` | String | `DONE` today; `PENDING` once the approval flow exists (see above) |
 | `changes` | Array | Empty for `CREATE` and `DELETE`; one entry per changed field for `UPDATE` |
 | `changes[].field` | String | Name of the field that changed |
 | `changes[].oldValue` | String / null | Value before the change; `null` if the field was empty |
@@ -114,7 +114,7 @@ GET /api/v1/audit-logs
 | `entityType` | String | any | `User`, `Role`, `Department` or `Buyer`. Case does not matter |
 | `entityUid` | String | any | Show only the history of one record |
 | `action` | String | any | `CREATE`, `UPDATE` or `DELETE`. Case does not matter |
-| `status` | String | any | `DONE` or `PENDING`. Case does not matter |
+| `status` | String | any | `DONE` or `PENDING`. Case does not matter. Everything is `DONE` until the approval flow exists |
 | `performedByUid` | String | any | Show only what one user changed |
 | `from` | DateTime | any | Only entries at or after this time, e.g. `2026-09-01T00:00:00` |
 | `to` | DateTime | any | Only entries at or before this time |
@@ -127,7 +127,7 @@ GET /api/v1/audit-logs
 GET /api/v1/audit-logs?entityType=User&limit=20
 GET /api/v1/audit-logs?entityUid=01K5B90A7F3K2P8W4Y6H1J9MNB
 GET /api/v1/audit-logs?action=DELETE
-GET /api/v1/audit-logs?status=PENDING
+GET /api/v1/audit-logs?status=DONE
 GET /api/v1/audit-logs?performedByUid=01K5B8Z3Q4M7X9V2N6T8R1C0DE
 GET /api/v1/audit-logs?from=2026-09-01T00:00:00&to=2026-09-30T23:59:59
 ```

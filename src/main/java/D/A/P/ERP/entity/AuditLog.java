@@ -51,10 +51,10 @@ public class AuditLog extends CustomAbstractPersistable<Long> {
     @Column(nullable = false, length = 10)
     private AuditAction action;
 
-    // PENDING until the audited change is committed; an entry stuck on PENDING means it never was
+    // always DONE today; PENDING is reserved for the approval flow
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
-    private AuditStatus status = AuditStatus.PENDING;
+    private AuditStatus status = AuditStatus.DONE;
 
     // empty for CREATE and DELETE: there the action itself is the whole story
     @ElementCollection(fetch = FetchType.LAZY)
