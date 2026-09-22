@@ -20,22 +20,25 @@ import java.util.Optional;
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface UserMasterMapper {
 
-    // role and passwordHash are set by the service; createdBy is filled by BaseEntity
+    // role, department and passwordHash are set by the service; createdBy is filled by BaseEntity
     @IgnoreBaseEntityFields
     @Mapping(target = "role", ignore = true)
+    @Mapping(target = "department", ignore = true)
     @Mapping(target = "passwordHash", ignore = true)
     @Mapping(target = "passwordChangedAt", ignore = true)
     UserMaster toEntity(UserMasterCreateRequest request);
 
     @IgnoreBaseEntityFields
     @Mapping(target = "role", ignore = true)
+    @Mapping(target = "department", ignore = true)
     @Mapping(target = "passwordHash", ignore = true)
     @Mapping(target = "passwordChangedAt", ignore = true)
     UserMaster toEntity(SuperAdminCreateRequest request);
 
-    // login id and password have their own APIs; role is checked and set by the service
+    // login id and password have their own APIs; role and department are checked and set by the service
     @IgnoreBaseEntityFields
     @Mapping(target = "role", ignore = true)
+    @Mapping(target = "department", ignore = true)
     @Mapping(target = "loginId", ignore = true)
     @Mapping(target = "passwordHash", ignore = true)
     @Mapping(target = "passwordChangedAt", ignore = true)
@@ -44,6 +47,8 @@ public interface UserMasterMapper {
 
     @Mapping(target = "role", source = "role.roleName")
     @Mapping(target = "roleUid", source = "role.uid")
+    @Mapping(target = "department", source = "department.departmentName")
+    @Mapping(target = "departmentUid", source = "department.uid")
     @Mapping(target = "createdByUid", source = "createdBy")
     UserMasterResponse toResponse(UserMaster user);
 

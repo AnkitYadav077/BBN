@@ -1,5 +1,6 @@
 package D.A.P.ERP.repo;
 
+import D.A.P.ERP.entity.DepartmentMaster;
 import D.A.P.ERP.entity.RoleMaster;
 import D.A.P.ERP.entity.UserMaster;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -10,15 +11,15 @@ import java.util.Optional;
 
 public interface UserMasterRepository extends JpaRepository<UserMaster, Long> {
 
-    // fetch the role and creator in the same query: the role is needed for permission checks and
-    // responses, and the creator for createdByUid
-    @EntityGraph(attributePaths = {"role", "createdBy"})
+    // fetch the role, department and creator in the same query: the role is needed for permission
+    // checks and responses, the department for responses, and the creator for createdByUid
+    @EntityGraph(attributePaths = {"role", "department", "createdBy"})
     Optional<UserMaster> findByUid(String uid);
 
-    @EntityGraph(attributePaths = {"role", "createdBy"})
+    @EntityGraph(attributePaths = {"role", "department", "createdBy"})
     Optional<UserMaster> findByLoginId(String loginId);
 
-    @EntityGraph(attributePaths = {"role", "createdBy"})
+    @EntityGraph(attributePaths = {"role", "department", "createdBy"})
     @Override
     List<UserMaster> findAll();
 
@@ -31,6 +32,8 @@ public interface UserMasterRepository extends JpaRepository<UserMaster, Long> {
     boolean existsByCreatedBy(UserMaster creator);
 
     boolean existsByRole(RoleMaster role);
+
+    boolean existsByDepartment(DepartmentMaster department);
 
     boolean existsByRole_RoleName(String roleName);
 }

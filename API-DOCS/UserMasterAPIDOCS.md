@@ -61,6 +61,7 @@ POST, GET and PATCH return users in this shape (DELETE returns a message). The p
   "roleUid": "01K5D1C4E6G8J0M2P4R6T8V0XY",
   "unit": "Unit 1",
   "department": "Accounts",
+  "departmentUid": "01K5E2B3C4D5E6F7G8H9J0KMNP",
   "phoneNo": "9876543210",
   "loginId": "rahul.sharma",
   "createdByUid": "01K5B8Z3Q4M7X9V2N6T8R1C0DE",
@@ -78,7 +79,8 @@ POST, GET and PATCH return users in this shape (DELETE returns a message). The p
 | `role` | String | Name of the user's role, e.g. `SUPER_ADMIN`, `ADMIN`, `EMPLOYEE` |
 | `roleUid` | String | `uid` of the user's role (see [RoleMasterAPIDOCS.md](RoleMasterAPIDOCS.md)) |
 | `unit` | String / null | Unit the user belongs to |
-| `department` | String / null | Department the user belongs to |
+| `department` | String / null | Name of the user's department; `null` if the user has none |
+| `departmentUid` | String / null | `uid` of the user's department (see [DepartmentMasterAPIDOCS.md](DepartmentMasterAPIDOCS.md)) |
 | `phoneNo` | String / null | Phone number (unique) |
 | `loginId` | String | Login id (unique, cannot be changed) |
 | `createdByUid` | String / null | `uid` of the logged-in user who created this user; `null` only for the default super admin created at startup |
@@ -102,7 +104,7 @@ POST /api/v1/superadmin
   "username": "Amit Super Admin",
   "email": "amit.superadmin@company.com",
   "unit": "Head Office",
-  "department": "IT",
+  "departmentUid": "01K5E2C4D5E6F7G8H9J0KMNPQR",
   "phoneNo": "9000000001",
   "loginId": "amit.superadmin",
   "password": "Super@1234",
@@ -115,7 +117,7 @@ POST /api/v1/superadmin
 | `username` | Yes | Max 100 characters |
 | `email` | Yes | Valid email, max 128 characters, must not already exist |
 | `unit` | No | Max 100 characters |
-| `department` | No | Max 100 characters |
+| `departmentUid` | No | `uid` of an existing department (see [DepartmentMasterAPIDOCS.md](DepartmentMasterAPIDOCS.md)); `404` if it does not exist |
 | `phoneNo` | No | 10 to 15 digits only, must not already exist |
 | `loginId` | Yes | Max 64 characters, must not already exist |
 | `password` | Yes | 8 to 64 characters |
@@ -133,6 +135,7 @@ POST /api/v1/superadmin
   "roleUid": "01K5D0Z9Y8X7W6V5T4S3R2Q1PN",
   "unit": "Head Office",
   "department": "IT",
+  "departmentUid": "01K5E2C4D5E6F7G8H9J0KMNPQR",
   "phoneNo": "9000000001",
   "loginId": "amit.superadmin",
   "createdByUid": "01K5B7A1B2C3D4E5F6G7H8J9KM",
@@ -154,6 +157,7 @@ POST /api/v1/superadmin
 | 409 | Email already used | `User already exists with email: amit.superadmin@company.com` |
 | 409 | Login id already used | `User already exists with loginId: amit.superadmin` |
 | 409 | Phone number already used | `User already exists with phoneNo: 9000000001` |
+| 404 | No department with this `departmentUid` | `Department not found with uid: 01K5E2C4D5E6F7G8H9J0KMNPQR` |
 
 ---
 
@@ -173,7 +177,7 @@ POST /api/v1/users
   "email": "rahul.sharma@company.com",
   "roleUid": "01K5D1C4E6G8J0M2P4R6T8V0XY",
   "unit": "Unit 1",
-  "department": "Accounts",
+  "departmentUid": "01K5E2B3C4D5E6F7G8H9J0KMNP",
   "phoneNo": "9876543210",
   "loginId": "rahul.sharma",
   "password": "Secret@123",
@@ -187,7 +191,7 @@ POST /api/v1/users
 | `email` | Yes | Valid email, max 128 characters, must not already exist |
 | `roleUid` | Yes | `uid` of an existing role from `GET /api/v1/roles`. The `SUPER_ADMIN` role is not allowed here |
 | `unit` | No | Max 100 characters |
-| `department` | No | Max 100 characters |
+| `departmentUid` | No | `uid` of an existing department (see [DepartmentMasterAPIDOCS.md](DepartmentMasterAPIDOCS.md)); `404` if it does not exist |
 | `phoneNo` | No | 10 to 15 digits only, must not already exist |
 | `loginId` | Yes | Max 64 characters, must not already exist |
 | `password` | Yes | 8 to 64 characters |
@@ -206,6 +210,7 @@ Returns the created [user object](#user-object-response), with `createdByUid` se
 | 400 | `roleUid` is the `SUPER_ADMIN` role | `SUPER_ADMIN role can only be given with /api/v1/superadmin` |
 | 400 | Invalid JSON | `Malformed request body` |
 | 404 | No role with this `roleUid` | `Role not found with uid: 01K5D1C4E6G8J0M2P4R6T8V0XY` |
+| 404 | No department with this `departmentUid` | `Department not found with uid: 01K5E2B3C4D5E6F7G8H9J0KMNP` |
 | 415 | Body not sent as JSON | `Content-Type must be application/json` |
 | 401 | Token missing, invalid or expired | `Authentication token is missing` / `Invalid or expired token` |
 | 403 | Your role is not allowed to use this API | `You do not have permission to access this API` |
@@ -260,6 +265,7 @@ GET /api/v1/users
     "roleUid": "01K5D0Z9Y8X7W6V5T4S3R2Q1PN",
     "unit": "Head Office",
     "department": "IT",
+    "departmentUid": "01K5E2C4D5E6F7G8H9J0KMNPQR",
     "phoneNo": "9000000001",
     "loginId": "superadmin",
     "createdByUid": null,
@@ -275,6 +281,7 @@ GET /api/v1/users
     "roleUid": "01K5D1C4E6G8J0M2P4R6T8V0XY",
     "unit": "Unit 1",
     "department": "Accounts",
+    "departmentUid": "01K5E2B3C4D5E6F7G8H9J0KMNP",
     "phoneNo": "9876543210",
     "loginId": "rahul.sharma",
     "createdByUid": "01K5B8Z3Q4M7X9V2N6T8R1C0DE",
@@ -307,7 +314,7 @@ PATCH /api/v1/users/01K5B90A7F3K2P8W4Y6H1J9MNB
 
 ```json
 {
-  "department": "Finance",
+  "departmentUid": "01K5E2D5E6F7G8H9J0KMNPQRST",
   "phoneNo": "9988776655"
 }
 ```
@@ -318,7 +325,7 @@ PATCH /api/v1/users/01K5B90A7F3K2P8W4Y6H1J9MNB
 | `email` | Valid email, max 128 characters, must not belong to another user |
 | `roleUid` | `uid` of an existing role (not the `SUPER_ADMIN` role); see role change rules above |
 | `unit` | Max 100 characters |
-| `department` | Max 100 characters |
+| `departmentUid` | `uid` of an existing department; `404` if it does not exist |
 | `phoneNo` | 10 to 15 digits only, must not belong to another user |
 
 **Success: `200 OK`**
@@ -335,6 +342,7 @@ Returns the updated [user object](#user-object-response), with `lastModifiedDate
   "roleUid": "01K5D1C4E6G8J0M2P4R6T8V0XY",
   "unit": "Unit 1",
   "department": "Finance",
+  "departmentUid": "01K5E2D5E6F7G8H9J0KMNPQRST",
   "phoneNo": "9988776655",
   "loginId": "rahul.sharma",
   "createdByUid": "01K5B8Z3Q4M7X9V2N6T8R1C0DE",
@@ -352,6 +360,7 @@ Returns the updated [user object](#user-object-response), with `lastModifiedDate
 | 400 | You try to change your own role | `You cannot change your own role` |
 | 400 | Invalid JSON | `Malformed request body` |
 | 404 | No role with this `roleUid` | `Role not found with uid: 01K5D1C4E6G8J0M2P4R6T8V0XY` |
+| 404 | No department with this `departmentUid` | `Department not found with uid: 01K5E2B3C4D5E6F7G8H9J0KMNP` |
 | 403 | Your role is not allowed to use this API | `You do not have permission to access this API` |
 | 403 | An `ADMIN` tries to change a `SUPER_ADMIN`'s role | `You do not have permission to access this API` |
 | 415 | Body not sent as JSON | `Content-Type must be application/json` |

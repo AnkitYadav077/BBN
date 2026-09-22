@@ -11,6 +11,7 @@ public record UserMasterResponse(
         String roleUid,
         String unit,
         String department,
+        String departmentUid,
         String phoneNo,
         String loginId,
         String createdByUid,

@@ -33,8 +33,9 @@ public class UserMaster extends BaseEntity {
     @Column(length = 100)
     private String unit;
 
-    @Column(length = 100)
-    private String department;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "department_id")
+    private DepartmentMaster department;
 
     @Column(unique = true, length = 15)
     private String phoneNo;

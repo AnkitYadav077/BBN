@@ -1,12 +1,14 @@
 package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.DepartmentMaster;
+import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.DepartmentMasterMapper;
 import D.A.P.ERP.payload.request.DepartmentMasterRequest;
 import D.A.P.ERP.payload.response.DepartmentMasterResponse;
 import D.A.P.ERP.repo.DepartmentMasterRepository;
+import D.A.P.ERP.repo.UserMasterRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,7 @@ public class DepartmentMasterService extends BaseService {
     private static final String RESOURCE = "Department";
 
     private final DepartmentMasterRepository departmentMasterRepository;
+    private final UserMasterRepository userMasterRepository;
     private final DepartmentMasterMapper departmentMasterMapper;
 
     @Transactional
@@ -71,6 +74,10 @@ public class DepartmentMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         DepartmentMaster department = findByUid(uid);
+        if (userMasterRepository.existsByDepartment(department)) {
+            throw new BadRequestException("Cannot delete department " + department.getDepartmentName()
+                    + " because users are in this department");
+        }
 
         departmentMasterRepository.delete(department);
         log.info("Department deleted: uid={}, departmentName={}", uid, department.getDepartmentName());
