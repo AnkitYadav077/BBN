@@ -2,6 +2,7 @@ package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.CurrencyMaster;
+import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.CurrencyMasterMapper;
@@ -9,6 +10,7 @@ import D.A.P.ERP.payload.request.CurrencyMasterCreateRequest;
 import D.A.P.ERP.payload.request.CurrencyMasterUpdateRequest;
 import D.A.P.ERP.payload.response.CurrencyMasterResponse;
 import D.A.P.ERP.repo.CurrencyMasterRepository;
+import D.A.P.ERP.repo.SROrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,7 @@ public class CurrencyMasterService extends BaseService {
     private static final String RESOURCE = "Currency";
 
     private final CurrencyMasterRepository currencyMasterRepository;
+    private final SROrderRepository srOrderRepository;
     private final CurrencyMasterMapper currencyMasterMapper;
     private final AuditService auditService;
 
@@ -93,6 +96,10 @@ public class CurrencyMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         CurrencyMaster currency = findByUid(uid);
+        if (srOrderRepository.existsByCurrency(currency)) {
+            throw new BadRequestException("Cannot delete currency " + currency.getCurrencyCode()
+                    + " because SR orders use it");
+        }
 
         auditService.recordDelete(RESOURCE, uid, currency.getCurrencyCode());
         currencyMasterRepository.delete(currency);

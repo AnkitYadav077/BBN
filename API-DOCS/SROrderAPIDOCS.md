@@ -9,11 +9,12 @@ Manages SR orders: create, list, read, update and delete.
 
 ## How it works
 
-An order points at one buyer and at up to three users (merchandiser, marketing head, product head). All four are chosen by `uid`, never by name:
+An order points at one buyer, one currency and up to three users (merchandiser, marketing head, product head). All of them are chosen by `uid`, never by name or code:
 
 | Field | Comes from |
 |---|---|
 | `buyerUid` | [BuyerMasterAPIDOCS.md](BuyerMasterAPIDOCS.md) - `GET /api/v1/buyers` |
+| `currencyUid` | [CurrencyMasterAPIDOCS.md](CurrencyMasterAPIDOCS.md) - `GET /api/v1/currencies` |
 | `merchandiserUid`, `marketingHeadUid`, `productHeadUid` | [UserMasterAPIDOCS.md](UserMasterAPIDOCS.md) - `GET /api/v1/users` |
 
 Responses give both the name and the uid for each of them, so a list can be shown without a second call.
@@ -62,6 +63,7 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
   "buyer": "H and M",
   "buyerUid": "01M5H2K45DY0X8M3844N0ATC68",
   "currency": "USD",
+  "currencyUid": "01M5HWFJ41EW8VT5HMMRVENH1Z",
   "buyerOrderNo": "PO-9001",
   "orderDate": "2026-10-22",
   "deliveryBy": "2026-12-15",
@@ -83,7 +85,8 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
 | `uid` | String | Unique public id, used in URLs |
 | `buyer` | String | Name of the buyer |
 | `buyerUid` | String | `uid` of the buyer |
-| `currency` | String / null | 3-letter currency code, e.g. `USD` |
+| `currency` | String / null | Code of the currency, e.g. `USD` |
+| `currencyUid` | String / null | `uid` of the currency |
 | `buyerOrderNo` | String | The buyer's own PO number |
 | `orderDate` | Date / null | When the order was placed |
 | `deliveryBy` | Date | When it must be delivered |
@@ -110,7 +113,7 @@ POST /api/v1/sr-orders
 ```json
 {
   "buyerUid": "01M5H2K45DY0X8M3844N0ATC68",
-  "currency": "USD",
+  "currencyUid": "01M5HWFJ41EW8VT5HMMRVENH1Z",
   "buyerOrderNo": "PO-9001",
   "orderDate": "2026-10-22",
   "deliveryBy": "2026-12-15",
@@ -124,7 +127,7 @@ POST /api/v1/sr-orders
 | Field | Required | Rules |
 |---|---|---|
 | `buyerUid` | Yes | `uid` of an existing buyer; `404` if it does not exist |
-| `currency` | No | Exactly 3 capital letters, e.g. `USD`. `usd` is rejected |
+| `currencyUid` | No | `uid` of an existing currency; `404` if it does not exist |
 | `buyerOrderNo` | Yes | Max 100 characters |
 | `orderDate` | No | `yyyy-MM-dd` |
 | `deliveryBy` | Yes | `yyyy-MM-dd` |
@@ -143,6 +146,7 @@ POST /api/v1/sr-orders
 | 400 | Invalid JSON, or a date that is not `yyyy-MM-dd` | `Malformed request body` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No buyer with this `buyerUid` | `Buyer not found with uid: NOPE123` |
+| 404 | No currency with this `currencyUid` | `Currency not found with uid: NOPE123` |
 | 404 | No user with one of the three user uids | `User not found with uid: NOPE123` |
 | 415 | Body not sent as JSON | `Content-Type must be application/json` |
 
@@ -166,6 +170,7 @@ GET /api/v1/sr-orders
     "buyer": "H and M",
     "buyerUid": "01M5H2K45DY0X8M3844N0ATC68",
     "currency": "USD",
+    "currencyUid": "01M5HWFJ41EW8VT5HMMRVENH1Z",
     "buyerOrderNo": "PO-9001",
     "orderDate": "2026-10-22",
     "deliveryBy": "2026-12-15",
@@ -225,7 +230,7 @@ PATCH /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG
 
 ```json
 {
-  "currency": "EUR",
+  "currencyUid": "01M5HWFJBAX1838AXXBH2ATXHZ",
   "deliveryBy": "2027-01-20",
   "productHeadUid": "01M5H2K82Y5GTNQQW083ZC9125"
 }
@@ -244,7 +249,7 @@ PATCH /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG
 | 400 | A value breaks its rules | `Validation failed` (details in `errors`) |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No order with this uid | `SR order not found with uid: 01M5H2KAK8TJ748AP9YSEDNGHG` |
-| 404 | No buyer or user with a uid you sent | `Buyer not found with uid: NOPE123` / `User not found with uid: NOPE123` |
+| 404 | No buyer, currency or user with a uid you sent | `Buyer not found with uid: NOPE123` / `Currency not found with uid: NOPE123` / `User not found with uid: NOPE123` |
 
 ---
 

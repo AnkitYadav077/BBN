@@ -10,6 +10,7 @@ public record SROrderResponse(
         String buyer,
         String buyerUid,
         String currency,
+        String currencyUid,
         String buyerOrderNo,
         LocalDate orderDate,
         LocalDate deliveryBy,

@@ -27,9 +27,9 @@ public class SROrder extends BaseEntity {
     @JoinColumn(name = "buyer_id", nullable = false)
     private BuyerMaster buyer;
 
-    // ISO 4217 code, e.g. USD, EUR, INR
-    @Column(length = 3)
-    private String currency;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "currency_id")
+    private CurrencyMaster currency;
 
     // the buyer's own PO number
     @Column(nullable = false, length = 100)
