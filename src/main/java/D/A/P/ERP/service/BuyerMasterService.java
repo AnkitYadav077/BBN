@@ -2,6 +2,7 @@ package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.BuyerMaster;
+import D.A.P.ERP.entity.CurrencyMaster;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.BuyerMasterMapper;
@@ -9,6 +10,7 @@ import D.A.P.ERP.payload.request.BuyerMasterCreateRequest;
 import D.A.P.ERP.payload.request.BuyerMasterUpdateRequest;
 import D.A.P.ERP.payload.response.BuyerMasterResponse;
 import D.A.P.ERP.repo.BuyerMasterRepository;
+import D.A.P.ERP.repo.CurrencyMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +28,7 @@ public class BuyerMasterService extends BaseService {
     private static final String RESOURCE = "Buyer";
 
     private final BuyerMasterRepository buyerMasterRepository;
+    private final CurrencyMasterRepository currencyMasterRepository;
     private final BuyerMasterMapper buyerMasterMapper;
     private final AuditService auditService;
 
@@ -33,7 +36,10 @@ public class BuyerMasterService extends BaseService {
     public BuyerMasterResponse create(BuyerMasterCreateRequest request) {
         validateUniqueBuyerCode(request.buyerCode());
 
-        BuyerMaster saved = buyerMasterRepository.save(buyerMasterMapper.toEntity(request));
+        BuyerMaster buyer = buyerMasterMapper.toEntity(request);
+        buyer.setCurrency(findCurrencyByUid(request.currencyUid()));
+
+        BuyerMaster saved = buyerMasterRepository.save(buyer);
         auditService.recordCreate(RESOURCE, saved.getUid(), saved.getBuyerName());
         log.info("Buyer created: uid={}, buyerCode={}", saved.getUid(), saved.getBuyerCode());
 
@@ -63,6 +69,13 @@ public class BuyerMasterService extends BaseService {
             validateUniqueBuyerCode(request.buyerCode());
         }
 
+        if (request.currencyUid() != null && !request.currencyUid().equals(buyer.getCurrency().getUid())) {
+            CurrencyMaster newCurrency = findCurrencyByUid(request.currencyUid());
+            changes.add(new AuditChange("currency", buyer.getCurrency().getCurrencyCode(),
+                    newCurrency.getCurrencyCode()));
+            buyer.setCurrency(newCurrency);
+        }
+
         buyerMasterMapper.updateEntity(request, buyer);
         auditService.recordUpdate(RESOURCE, uid, buyer.getBuyerName(), changes);
 
@@ -85,6 +98,11 @@ public class BuyerMasterService extends BaseService {
     private BuyerMaster findByUid(String uid) {
         return buyerMasterRepository.findByUid(uid)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, "uid", uid));
+    }
+
+    private CurrencyMaster findCurrencyByUid(String currencyUid) {
+        return currencyMasterRepository.findByUid(currencyUid)
+                .orElseThrow(() -> new ResourceNotFoundException("Currency", "uid", currencyUid));
     }
 
     private void validateUniqueBuyerCode(String buyerCode) {

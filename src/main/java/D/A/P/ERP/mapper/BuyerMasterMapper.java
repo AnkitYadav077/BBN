@@ -6,6 +6,7 @@ import D.A.P.ERP.payload.request.BuyerMasterUpdateRequest;
 import D.A.P.ERP.payload.response.BuyerMasterResponse;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.NullValuePropertyMappingStrategy;
@@ -18,13 +19,18 @@ import java.util.Optional;
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface BuyerMasterMapper {
 
+    // the currency is looked up by uid in the service
     @IgnoreBaseEntityFields
+    @Mapping(target = "currency", ignore = true)
     BuyerMaster toEntity(BuyerMasterCreateRequest request);
 
     @IgnoreBaseEntityFields
+    @Mapping(target = "currency", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntity(BuyerMasterUpdateRequest request, @MappingTarget BuyerMaster buyer);
 
+    @Mapping(target = "currency", source = "currency.currencyCode")
+    @Mapping(target = "currencyUid", source = "currency.uid")
     BuyerMasterResponse toResponse(BuyerMaster buyer);
 
     List<BuyerMasterResponse> toResponseList(List<BuyerMaster> buyers);

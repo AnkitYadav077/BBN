@@ -52,6 +52,7 @@ POST, GET and PATCH return buyers in this shape (DELETE returns a message).
   "paymentTerm": "60 days from BL date",
   "ecgc": "ECGC/POL/2026/1234",
   "currency": "USD",
+  "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A",
   "createdDate": "2026-09-17T10:30:00",
   "lastModifiedDate": null
 }
@@ -73,7 +74,8 @@ POST, GET and PATCH return buyers in this shape (DELETE returns a message).
 | `bankAddress` | String / null | Buyer's bank address |
 | `paymentTerm` | String / null | Payment term, for example `60 days from BL date` |
 | `ecgc` | String / null | ECGC details, for example policy or approval number |
-| `currency` | String | 3-letter currency code, for example `USD`, `EUR`, `INR` |
+| `currency` | String | Code of the buyer's currency, for example `USD` |
+| `currencyUid` | String | `uid` of the currency (see [CurrencyMasterAPIDOCS.md](CurrencyMasterAPIDOCS.md)) |
 | `createdDate` | DateTime | When the buyer was created |
 | `lastModifiedDate` | DateTime / null | When the buyer was last updated; `null` if never updated |
 
@@ -103,7 +105,7 @@ POST /api/v1/buyers
   "bankAddress": "Kungsträdgårdsgatan 8, Stockholm",
   "paymentTerm": "60 days from BL date",
   "ecgc": "ECGC/POL/2026/1234",
-  "currency": "USD"
+  "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A"
 }
 ```
 
@@ -121,7 +123,7 @@ POST /api/v1/buyers
 | `bankAddress` | No | Max 500 characters |
 | `paymentTerm` | No | Max 100 characters |
 | `ecgc` | No | Max 100 characters |
-| `currency` | Yes | Exactly 3 capital letters, for example `USD` |
+| `currencyUid` | Yes | `uid` of an existing currency (see [CurrencyMasterAPIDOCS.md](CurrencyMasterAPIDOCS.md)); `404` if it does not exist |
 
 **Success: `201 Created`**
 
@@ -190,6 +192,7 @@ GET /api/v1/buyers
     "paymentTerm": "60 days from BL date",
     "ecgc": "ECGC/POL/2026/1234",
     "currency": "USD",
+    "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A",
     "createdDate": "2026-09-17T10:30:00",
     "lastModifiedDate": null
   },
@@ -209,6 +212,7 @@ GET /api/v1/buyers
     "paymentTerm": "90 days DA",
     "ecgc": null,
     "currency": "GBP",
+    "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A",
     "createdDate": "2026-09-17T11:05:00",
     "lastModifiedDate": null
   }
@@ -230,7 +234,7 @@ PATCH /api/v1/buyers/01K5C2M8R4T6V9X1Z3B5D7F9HK
 ```json
 {
   "paymentTerm": "45 days from BL date",
-  "currency": "EUR"
+  "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A"
 }
 ```
 
@@ -248,7 +252,7 @@ PATCH /api/v1/buyers/01K5C2M8R4T6V9X1Z3B5D7F9HK
 | `bankAddress` | Max 500 characters |
 | `paymentTerm` | Max 100 characters |
 | `ecgc` | Max 100 characters |
-| `currency` | Exactly 3 capital letters, for example `USD` |
+| `currencyUid` | `uid` of an existing currency; `404` if it does not exist |
 
 **Success: `200 OK`**
 
@@ -271,6 +275,7 @@ Returns the updated [buyer object](#buyer-object-response), with `lastModifiedDa
   "paymentTerm": "45 days from BL date",
   "ecgc": "ECGC/POL/2026/1234",
   "currency": "EUR",
+  "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A",
   "createdDate": "2026-09-17T10:30:00",
   "lastModifiedDate": "2026-09-17T12:15:00"
 }
@@ -351,7 +356,7 @@ All errors listed above use this format:
   "errors": {
     "buyerCode": "must not be blank",
     "email": "must be a well-formed email address",
-    "currency": "must be a 3-letter currency code like USD"
+    "currencyUid": "must not be blank"
   },
   "timestamp": "2026-09-17T10:30:00"
 }

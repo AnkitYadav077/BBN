@@ -18,6 +18,7 @@ public record BuyerMasterResponse(
         String paymentTerm,
         String ecgc,
         String currency,
+        String currencyUid,
         LocalDateTime createdDate,
         LocalDateTime lastModifiedDate
 ) {

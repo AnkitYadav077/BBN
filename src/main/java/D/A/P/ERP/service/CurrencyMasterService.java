@@ -9,6 +9,7 @@ import D.A.P.ERP.mapper.CurrencyMasterMapper;
 import D.A.P.ERP.payload.request.CurrencyMasterCreateRequest;
 import D.A.P.ERP.payload.request.CurrencyMasterUpdateRequest;
 import D.A.P.ERP.payload.response.CurrencyMasterResponse;
+import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.CurrencyMasterRepository;
 import D.A.P.ERP.repo.SROrderRepository;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,7 @@ public class CurrencyMasterService extends BaseService {
 
     private final CurrencyMasterRepository currencyMasterRepository;
     private final SROrderRepository srOrderRepository;
+    private final BuyerMasterRepository buyerMasterRepository;
     private final CurrencyMasterMapper currencyMasterMapper;
     private final AuditService auditService;
 
@@ -99,6 +101,10 @@ public class CurrencyMasterService extends BaseService {
         if (srOrderRepository.existsByCurrency(currency)) {
             throw new BadRequestException("Cannot delete currency " + currency.getCurrencyCode()
                     + " because SR orders use it");
+        }
+        if (buyerMasterRepository.existsByCurrency(currency)) {
+            throw new BadRequestException("Cannot delete currency " + currency.getCurrencyCode()
+                    + " because buyers use it");
         }
 
         auditService.recordDelete(RESOURCE, uid, currency.getCurrencyCode());

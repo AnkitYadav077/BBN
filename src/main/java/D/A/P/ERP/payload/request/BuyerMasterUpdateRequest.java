@@ -1,7 +1,6 @@
 package D.A.P.ERP.payload.request;
 
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -45,7 +44,7 @@ public record BuyerMasterUpdateRequest(
         @Size(max = 100)
         String ecgc,
 
-        @Pattern(regexp = "^[A-Z]{3}$", message = "must be a 3-letter currency code like USD")
-        String currency
+        @Size(min = 1, max = 64)
+        String currencyUid
 ) {
 }
