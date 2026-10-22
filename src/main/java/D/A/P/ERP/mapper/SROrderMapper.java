@@ -1,0 +1,60 @@
+package D.A.P.ERP.mapper;
+
+import D.A.P.ERP.entity.SROrder;
+import D.A.P.ERP.payload.request.SROrderCreateRequest;
+import D.A.P.ERP.payload.request.SROrderUpdateRequest;
+import D.A.P.ERP.payload.response.SROrderResponse;
+import org.mapstruct.BeanMapping;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingConstants;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.Named;
+import org.mapstruct.NullValuePropertyMappingStrategy;
+import org.mapstruct.ReportingPolicy;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+@Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface SROrderMapper {
+
+    // the buyer and the three users are looked up by uid in the service
+    @IgnoreBaseEntityFields
+    @Mapping(target = "buyer", ignore = true)
+    @Mapping(target = "merchandiser", ignore = true)
+    @Mapping(target = "marketingHead", ignore = true)
+    @Mapping(target = "productHead", ignore = true)
+    SROrder toEntity(SROrderCreateRequest request);
+
+    @IgnoreBaseEntityFields
+    @Mapping(target = "buyer", ignore = true)
+    @Mapping(target = "merchandiser", ignore = true)
+    @Mapping(target = "marketingHead", ignore = true)
+    @Mapping(target = "productHead", ignore = true)
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    void updateEntity(SROrderUpdateRequest request, @MappingTarget SROrder order);
+
+    @Mapping(target = "id", source = "id", qualifiedByName = "prefixedId")
+    @Mapping(target = "buyer", source = "buyer.buyerName")
+    @Mapping(target = "buyerUid", source = "buyer.uid")
+    @Mapping(target = "merchandiser", source = "merchandiser.username")
+    @Mapping(target = "merchandiserUid", source = "merchandiser.uid")
+    @Mapping(target = "marketingHead", source = "marketingHead.username")
+    @Mapping(target = "marketingHeadUid", source = "marketingHead.uid")
+    @Mapping(target = "productHead", source = "productHead.username")
+    @Mapping(target = "productHeadUid", source = "productHead.uid")
+    SROrderResponse toResponse(SROrder order);
+
+    List<SROrderResponse> toResponseList(List<SROrder> orders);
+
+    @Named("prefixedId")
+    default String prefixedId(Long id) {
+        return id == null ? null : SROrder.ID_PREFIX + id;
+    }
+
+    default LocalDateTime unwrap(Optional<LocalDateTime> value) {
+        return value.orElse(null);
+    }
+}

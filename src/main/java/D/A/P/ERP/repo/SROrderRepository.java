@@ -1,0 +1,19 @@
+package D.A.P.ERP.repo;
+
+import D.A.P.ERP.entity.SROrder;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface SROrderRepository extends JpaRepository<SROrder, Long> {
+
+    // the buyer and the three users are all shown in the response, so fetch them in the same query
+    @EntityGraph(attributePaths = {"buyer", "merchandiser", "marketingHead", "productHead"})
+    Optional<SROrder> findByUid(String uid);
+
+    @EntityGraph(attributePaths = {"buyer", "merchandiser", "marketingHead", "productHead"})
+    @Override
+    List<SROrder> findAll();
+}
