@@ -2,7 +2,7 @@
 
 Shows what was changed in the master data, who changed it and when.
 
-- **Base URL:** `http://localhost:8080/api/v1/audit-logs`
+- **Base URL:** `https://erp-production-2e6f.up.railway.app/api/v1/audit-logs` - running it locally, the host is `http://localhost:8080` instead
 - **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)).
 - **Who can use it:** Only a logged-in `SUPER_ADMIN` or `ADMIN`. Every other role gets `403`.
 

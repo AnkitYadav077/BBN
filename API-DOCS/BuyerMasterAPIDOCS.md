@@ -2,7 +2,7 @@
 
 Manages buyers (customers): create, view, list, update and delete.
 
-- **Base URL:** `http://localhost:8080/api/v1/buyers`
+- **Base URL:** `https://erp-production-2e6f.up.railway.app/api/v1/buyers` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 - **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)). **Only a logged-in `SUPER_ADMIN` or `ADMIN` can use these APIs**; every other role gets `403`.
 

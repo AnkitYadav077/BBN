@@ -2,7 +2,7 @@
 
 Login and how to call protected APIs.
 
-- **Base URL:** `http://localhost:8080`
+- **Base URL:** `https://erp-production-2e6f.up.railway.app` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 
 ## Public and protected APIs
