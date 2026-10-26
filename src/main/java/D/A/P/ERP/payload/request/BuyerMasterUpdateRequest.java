@@ -1,6 +1,8 @@
 package D.A.P.ERP.payload.request;
 
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -19,6 +21,15 @@ public record BuyerMasterUpdateRequest(
 
         @Size(max = 100)
         String city,
+
+        @Size(max = 100)
+        String state,
+
+        @Size(max = 20)
+        String postalCode,
+
+        @Size(max = 500)
+        String deliveryAddress,
 
         @Size(min = 1, max = 100)
         String country,
@@ -43,6 +54,12 @@ public record BuyerMasterUpdateRequest(
 
         @Size(max = 100)
         String ecgc,
+
+        @Size(max = 50)
+        String gstVatNo,
+
+        @PositiveOrZero @Digits(integer = 16, fraction = 2)
+        java.math.BigDecimal creditLimit,
 
         @Size(min = 1, max = 64)
         String currencyUid

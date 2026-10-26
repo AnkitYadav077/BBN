@@ -229,6 +229,11 @@ public class UserMasterService extends BaseService {
             throw new BadRequestException("Cannot delete user with uid " + uid + " because it has created users");
         }
 
+        if (departmentMasterRepository.existsByHead(user)) {
+            throw new BadRequestException("Cannot delete user " + user.getUsername()
+                    + " because they are the head of a department");
+        }
+
         auditService.recordDelete(RESOURCE, uid, user.getUsername());
         userMasterRepository.delete(user);
         authCacheProvider.evict(user.getLoginId());

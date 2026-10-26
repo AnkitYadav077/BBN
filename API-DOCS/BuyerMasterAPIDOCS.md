@@ -43,6 +43,9 @@ POST, GET and PATCH return buyers in this shape (DELETE returns a message).
   "buyerCode": "BUY-001",
   "address": "Mäster Samuelsgatan 46A",
   "city": "Stockholm",
+  "state": "Stockholm County",
+  "postalCode": "11144",
+  "deliveryAddress": "Warehouse 7, Gothenburg Port",
   "country": "Sweden",
   "contactPerson": "Erik Johansson",
   "email": "erik.johansson@hm.com",
@@ -51,6 +54,8 @@ POST, GET and PATCH return buyers in this shape (DELETE returns a message).
   "bankAddress": "Kungsträdgårdsgatan 8, Stockholm",
   "paymentTerm": "60 days from BL date",
   "ecgc": "ECGC/POL/2026/1234",
+  "gstVatNo": "SE556042722401",
+  "creditLimit": 250000.50,
   "currency": "USD",
   "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A",
   "createdDate": "2026-09-17T10:30:00",
@@ -66,6 +71,9 @@ POST, GET and PATCH return buyers in this shape (DELETE returns a message).
 | `buyerCode` | String | Unique buyer code |
 | `address` | String / null | Buyer address |
 | `city` | String / null | City |
+| `state` | String / null | State or province |
+| `postalCode` | String / null | Postal or ZIP code |
+| `deliveryAddress` | String / null | Where the goods go, when that is not the main address |
 | `country` | String | Country |
 | `contactPerson` | String / null | Name of the contact person at the buyer |
 | `email` | String / null | Contact email address |
@@ -74,6 +82,8 @@ POST, GET and PATCH return buyers in this shape (DELETE returns a message).
 | `bankAddress` | String / null | Buyer's bank address |
 | `paymentTerm` | String / null | Payment term, for example `60 days from BL date` |
 | `ecgc` | String / null | ECGC details, for example policy or approval number |
+| `gstVatNo` | String / null | GST number in India, VAT number elsewhere |
+| `creditLimit` | Number / null | How much the buyer may owe at once, in their currency |
 | `currency` | String | Code of the buyer's currency, for example `USD` |
 | `currencyUid` | String | `uid` of the currency (see [CurrencyMasterAPIDOCS.md](CurrencyMasterAPIDOCS.md)) |
 | `createdDate` | DateTime | When the buyer was created |
@@ -97,6 +107,9 @@ POST /api/v1/buyers
   "buyerCode": "BUY-001",
   "address": "Mäster Samuelsgatan 46A",
   "city": "Stockholm",
+  "state": "Stockholm County",
+  "postalCode": "11144",
+  "deliveryAddress": "Warehouse 7, Gothenburg Port",
   "country": "Sweden",
   "contactPerson": "Erik Johansson",
   "email": "erik.johansson@hm.com",
@@ -105,6 +118,8 @@ POST /api/v1/buyers
   "bankAddress": "Kungsträdgårdsgatan 8, Stockholm",
   "paymentTerm": "60 days from BL date",
   "ecgc": "ECGC/POL/2026/1234",
+  "gstVatNo": "SE556042722401",
+  "creditLimit": 250000.50,
   "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A"
 }
 ```
@@ -115,6 +130,9 @@ POST /api/v1/buyers
 | `buyerCode` | Yes | Max 50 characters, must not already exist |
 | `address` | No | Max 500 characters |
 | `city` | No | Max 100 characters |
+| `state` | No | Max 100 characters |
+| `postalCode` | No | Max 20 characters |
+| `deliveryAddress` | No | Max 500 characters |
 | `country` | Yes | Max 100 characters |
 | `contactPerson` | No | Max 100 characters |
 | `email` | No | Valid email, max 128 characters |
@@ -123,6 +141,8 @@ POST /api/v1/buyers
 | `bankAddress` | No | Max 500 characters |
 | `paymentTerm` | No | Max 100 characters |
 | `ecgc` | No | Max 100 characters |
+| `gstVatNo` | No | Max 50 characters |
+| `creditLimit` | No | 0 or more, up to 2 decimals |
 | `currencyUid` | Yes | `uid` of an existing currency (see [CurrencyMasterAPIDOCS.md](CurrencyMasterAPIDOCS.md)); `404` if it does not exist |
 
 **Success: `201 Created`**
@@ -183,6 +203,9 @@ GET /api/v1/buyers
     "buyerCode": "BUY-001",
     "address": "Mäster Samuelsgatan 46A",
     "city": "Stockholm",
+    "state": "Stockholm County",
+    "postalCode": "11144",
+    "deliveryAddress": "Warehouse 7, Gothenburg Port",
     "country": "Sweden",
     "contactPerson": "Erik Johansson",
     "email": "erik.johansson@hm.com",
@@ -191,6 +214,8 @@ GET /api/v1/buyers
     "bankAddress": "Kungsträdgårdsgatan 8, Stockholm",
     "paymentTerm": "60 days from BL date",
     "ecgc": "ECGC/POL/2026/1234",
+    "gstVatNo": "SE556042722401",
+    "creditLimit": 250000.50,
     "currency": "USD",
     "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A",
     "createdDate": "2026-09-17T10:30:00",
@@ -203,6 +228,9 @@ GET /api/v1/buyers
     "buyerCode": "BUY-002",
     "address": "Waterside House, 35 North Wharf Road",
     "city": "London",
+    "state": "Stockholm County",
+    "postalCode": "11144",
+    "deliveryAddress": "Warehouse 7, Gothenburg Port",
     "country": "United Kingdom",
     "contactPerson": "Sarah Wilson",
     "email": "sarah.wilson@marks-and-spencer.com",
@@ -211,6 +239,8 @@ GET /api/v1/buyers
     "bankAddress": "8 Canada Square, London",
     "paymentTerm": "90 days DA",
     "ecgc": null,
+    "gstVatNo": "SE556042722401",
+    "creditLimit": 250000.50,
     "currency": "GBP",
     "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A",
     "createdDate": "2026-09-17T11:05:00",
@@ -244,6 +274,9 @@ PATCH /api/v1/buyers/01K5C2M8R4T6V9X1Z3B5D7F9HK
 | `buyerCode` | 1 to 50 characters, must not belong to another buyer |
 | `address` | Max 500 characters |
 | `city` | Max 100 characters |
+| `state` | Max 100 characters |
+| `postalCode` | Max 20 characters |
+| `deliveryAddress` | Max 500 characters |
 | `country` | 1 to 100 characters |
 | `contactPerson` | Max 100 characters |
 | `email` | Valid email, max 128 characters |
@@ -252,6 +285,8 @@ PATCH /api/v1/buyers/01K5C2M8R4T6V9X1Z3B5D7F9HK
 | `bankAddress` | Max 500 characters |
 | `paymentTerm` | Max 100 characters |
 | `ecgc` | Max 100 characters |
+| `gstVatNo` | Max 50 characters |
+| `creditLimit` | 0 or more, up to 2 decimals |
 | `currencyUid` | `uid` of an existing currency; `404` if it does not exist |
 
 **Success: `200 OK`**
@@ -266,6 +301,9 @@ Returns the updated [buyer object](#buyer-object-response), with `lastModifiedDa
   "buyerCode": "BUY-001",
   "address": "Mäster Samuelsgatan 46A",
   "city": "Stockholm",
+  "state": "Stockholm County",
+  "postalCode": "11144",
+  "deliveryAddress": "Warehouse 7, Gothenburg Port",
   "country": "Sweden",
   "contactPerson": "Erik Johansson",
   "email": "erik.johansson@hm.com",
@@ -274,6 +312,8 @@ Returns the updated [buyer object](#buyer-object-response), with `lastModifiedDa
   "bankAddress": "Kungsträdgårdsgatan 8, Stockholm",
   "paymentTerm": "45 days from BL date",
   "ecgc": "ECGC/POL/2026/1234",
+  "gstVatNo": "SE556042722401",
+  "creditLimit": 250000.50,
   "currency": "EUR",
   "currencyUid": "01M5HX01JHW88ZP4A7X0M7H86A",
   "createdDate": "2026-09-17T10:30:00",

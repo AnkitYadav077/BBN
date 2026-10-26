@@ -120,7 +120,7 @@ POST /api/v1/superadmin
 | `departmentUid` | No | `uid` of an existing department (see [DepartmentMasterAPIDOCS.md](DepartmentMasterAPIDOCS.md)); `404` if it does not exist |
 | `phoneNo` | No | 10 to 15 digits only, must not already exist |
 | `loginId` | Yes | Max 64 characters, must not already exist |
-| `password` | Yes | 8 to 64 characters |
+| `password` | Yes | 4 to 64 characters |
 | `confirmPassword` | Yes | Must be the same as `password` |
 
 **Success: `201 Created`**
@@ -194,7 +194,7 @@ POST /api/v1/users
 | `departmentUid` | No | `uid` of an existing department (see [DepartmentMasterAPIDOCS.md](DepartmentMasterAPIDOCS.md)); `404` if it does not exist |
 | `phoneNo` | No | 10 to 15 digits only, must not already exist |
 | `loginId` | Yes | Max 64 characters, must not already exist |
-| `password` | Yes | 8 to 64 characters |
+| `password` | Yes | 4 to 64 characters |
 | `confirmPassword` | Yes | Must be the same as `password` |
 
 **Success: `201 Created`**
@@ -439,7 +439,7 @@ Changing another user's password (`currentPassword` is not needed):
 | Field | Required | Rules |
 |---|---|---|
 | `currentPassword` | Only for your own password | Must be your current password |
-| `newPassword` | Yes | 8 to 64 characters, must be different from the current password |
+| `newPassword` | Yes | 4 to 64 characters, must be different from the current password |
 | `confirmPassword` | Yes | Must be the same as `newPassword` |
 
 **Success: `200 OK`**

@@ -1,6 +1,7 @@
 package D.A.P.ERP.controller;
 
-import D.A.P.ERP.payload.request.DepartmentMasterRequest;
+import D.A.P.ERP.payload.request.DepartmentMasterCreateRequest;
+import D.A.P.ERP.payload.request.DepartmentMasterUpdateRequest;
 import D.A.P.ERP.payload.response.DepartmentMasterResponse;
 import D.A.P.ERP.payload.response.MessageResponse;
 import D.A.P.ERP.service.DepartmentMasterService;
@@ -29,8 +30,13 @@ public class DepartmentMasterController {
     private final DepartmentMasterService departmentMasterService;
 
     @PostMapping
-    public ResponseEntity<DepartmentMasterResponse> create(@Valid @RequestBody DepartmentMasterRequest request) {
+    public ResponseEntity<DepartmentMasterResponse> create(@Valid @RequestBody DepartmentMasterCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(departmentMasterService.create(request));
+    }
+
+    @GetMapping("/{uid}")
+    public ResponseEntity<DepartmentMasterResponse> getByUid(@PathVariable String uid) {
+        return ResponseEntity.ok(departmentMasterService.getByUid(uid));
     }
 
     @GetMapping
@@ -40,7 +46,7 @@ public class DepartmentMasterController {
 
     @PatchMapping("/{uid}")
     public ResponseEntity<DepartmentMasterResponse> updateByUid(@PathVariable String uid,
-                                                                @Valid @RequestBody DepartmentMasterRequest request) {
+                                                                @Valid @RequestBody DepartmentMasterUpdateRequest request) {
         return ResponseEntity.ok(departmentMasterService.updateByUid(uid, request));
     }
 

@@ -28,7 +28,7 @@ public record SuperAdminCreateRequest(
         @NotBlank @Size(max = 64)
         String loginId,
 
-        @NotBlank @Size(min = 8, max = 64)
+        @NotBlank @Size(min = 4, max = 64)
         String password,
 
         @NotBlank

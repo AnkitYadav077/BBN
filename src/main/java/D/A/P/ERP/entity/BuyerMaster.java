@@ -11,6 +11,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Entity
 @Table(name = "buyer_master")
 @Getter
@@ -30,8 +32,18 @@ public class BuyerMaster extends BaseEntity {
     @Column(length = 100)
     private String city;
 
+    @Column(length = 100)
+    private String state;
+
+    @Column(length = 20)
+    private String postalCode;
+
     @Column(nullable = false, length = 100)
     private String country;
+
+    // where the goods go, when that is not the main address
+    @Column(length = 500)
+    private String deliveryAddress;
 
     @Column(length = 100)
     private String contactPerson;
@@ -53,6 +65,14 @@ public class BuyerMaster extends BaseEntity {
 
     @Column(length = 100)
     private String ecgc;
+
+    // GST number in India, VAT number elsewhere
+    @Column(length = 50)
+    private String gstVatNo;
+
+    // how much the buyer may owe at once, in the buyer's currency
+    @Column(precision = 18, scale = 2)
+    private BigDecimal creditLimit;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "currency_id", nullable = false)
