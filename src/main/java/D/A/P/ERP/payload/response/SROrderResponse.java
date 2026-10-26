@@ -4,8 +4,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record SROrderResponse(
-        // the database id with SR- in front, e.g. SR-1
-        String id,
+        Long id,
+        // the internal order number with SR- in front, e.g. SR-1
+        String ion,
         String uid,
         String buyer,
         String buyerUid,

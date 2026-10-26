@@ -41,6 +41,8 @@ public class SROrderService extends BaseService {
     @Transactional
     public SROrderResponse create(SROrderCreateRequest request) {
         SROrder order = srOrderMapper.toEntity(request);
+        // the next number in the series; the unique column stops two orders ever sharing one
+        order.setIon(srOrderRepository.highestIon() + 1);
         order.setBuyer(findBuyerByUid(request.buyerUid()));
         order.setCurrency(findCurrencyByUidOrNull(request.currencyUid()));
         order.setMerchandiser(findUserByUidOrNull(request.merchandiserUid()));
@@ -49,8 +51,8 @@ public class SROrderService extends BaseService {
 
         SROrder saved = srOrderRepository.save(order);
         auditService.recordCreate(RESOURCE, saved.getUid(), saved.getBuyerOrderNo());
-        log.info("SR order created: uid={}, id={}{}, buyerOrderNo={}", saved.getUid(), SROrder.ID_PREFIX,
-                saved.getId(), saved.getBuyerOrderNo());
+        log.info("SR order created: uid={}, ion={}{}, buyerOrderNo={}", saved.getUid(), SROrder.ION_PREFIX,
+                saved.getIon(), saved.getBuyerOrderNo());
 
         return srOrderMapper.toResponse(saved);
     }

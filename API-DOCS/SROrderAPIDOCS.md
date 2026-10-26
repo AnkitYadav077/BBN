@@ -25,10 +25,15 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 
 | Field | Type | Example | Used by |
 |---|---|---|---|
-| `id` | String | `SR-1` | Shown to people. The database id with `SR-` in front |
+| `id` | Number | `5` | Internal database id (not used in any URL) |
+| `ion` | String | `SR-1` | Internal order number, shown to people |
 | `uid` | String (ULID, 26 chars) | `01M5H2KAK8TJ748AP9YSEDNGHG` | GET by uid, PATCH, DELETE |
 
-**`id` is for display only.** The database stores the plain number (`1`); the API puts `SR-` in front of it on the way out. It is **not** accepted in any URL - every URL uses `uid`.
+**`ion` is the internal order number.** The server hands out 1, 2, 3 ... as orders are created and stores the plain number; the API puts `SR-` in front of it on the way out, so the first order reads as `SR-1`.
+
+It is **unique and never reused**: deleting `SR-2` does not free that number up, the next order still gets `SR-4`. It never changes once set - a PATCH cannot touch it. It is separate from `id` on purpose, so the series can be renumbered later without touching the primary key.
+
+Neither `id` nor `ion` is accepted in a URL - **every URL uses `uid`**.
 
 ## Dates
 
@@ -58,7 +63,8 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
 
 ```json
 {
-  "id": "SR-1",
+  "id": 5,
+  "ion": "SR-1",
   "uid": "01M5H2KAK8TJ748AP9YSEDNGHG",
   "buyer": "H and M",
   "buyerUid": "01M5H2K45DY0X8M3844N0ATC68",
@@ -81,7 +87,8 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | String | Display id, e.g. `SR-1` |
+| `id` | Number | Database id |
+| `ion` | String | Internal order number with `SR-` in front, e.g. `SR-1` |
 | `uid` | String | Unique public id, used in URLs |
 | `buyer` | String | Name of the buyer |
 | `buyerUid` | String | `uid` of the buyer |
@@ -165,7 +172,8 @@ GET /api/v1/sr-orders
 ```json
 [
   {
-    "id": "SR-1",
+    "id": 5,
+    "ion": "SR-1",
     "uid": "01M5H2KAK8TJ748AP9YSEDNGHG",
     "buyer": "H and M",
     "buyerUid": "01M5H2K45DY0X8M3844N0ATC68",
@@ -205,7 +213,7 @@ Returns `[]` when no order exists yet.
 GET /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG
 ```
 
-Use the `uid`, not the `SR-1` id.
+Use the `uid`, not the `id` or the `SR-1` internal order number.
 
 **Success: `200 OK`** - returns the [order object](#order-object-response).
 

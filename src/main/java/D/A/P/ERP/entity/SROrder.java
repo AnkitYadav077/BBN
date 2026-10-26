@@ -20,8 +20,15 @@ import java.time.LocalDate;
 @NoArgsConstructor
 public class SROrder extends BaseEntity {
 
-    /** Put in front of the database id in responses, so id 1 is shown as SR-1. */
-    public static final String ID_PREFIX = "SR-";
+    /** Put in front of the internal order number in responses, so ION 1 is shown as SR-1. */
+    public static final String ION_PREFIX = "SR-";
+
+    /**
+     * Internal order number: 1, 2, 3 ... handed out by the service, separate from the database id
+     * so it can be renumbered later without touching the primary key.
+     */
+    @Column(nullable = false, unique = true)
+    private Long ion;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "buyer_id", nullable = false)

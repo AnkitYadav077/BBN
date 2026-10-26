@@ -22,6 +22,7 @@ public interface SROrderMapper {
 
     // the buyer, the currency and the three users are looked up by uid in the service
     @IgnoreBaseEntityFields
+    @Mapping(target = "ion", ignore = true)
     @Mapping(target = "buyer", ignore = true)
     @Mapping(target = "currency", ignore = true)
     @Mapping(target = "merchandiser", ignore = true)
@@ -30,6 +31,7 @@ public interface SROrderMapper {
     SROrder toEntity(SROrderCreateRequest request);
 
     @IgnoreBaseEntityFields
+    @Mapping(target = "ion", ignore = true)
     @Mapping(target = "buyer", ignore = true)
     @Mapping(target = "currency", ignore = true)
     @Mapping(target = "merchandiser", ignore = true)
@@ -38,7 +40,7 @@ public interface SROrderMapper {
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntity(SROrderUpdateRequest request, @MappingTarget SROrder order);
 
-    @Mapping(target = "id", source = "id", qualifiedByName = "prefixedId")
+    @Mapping(target = "ion", source = "ion", qualifiedByName = "prefixedIon")
     @Mapping(target = "buyer", source = "buyer.buyerName")
     @Mapping(target = "buyerUid", source = "buyer.uid")
     @Mapping(target = "currency", source = "currency.currencyCode")
@@ -53,9 +55,9 @@ public interface SROrderMapper {
 
     List<SROrderResponse> toResponseList(List<SROrder> orders);
 
-    @Named("prefixedId")
-    default String prefixedId(Long id) {
-        return id == null ? null : SROrder.ID_PREFIX + id;
+    @Named("prefixedIon")
+    default String prefixedIon(Long ion) {
+        return ion == null ? null : SROrder.ION_PREFIX + ion;
     }
 
     default LocalDateTime unwrap(Optional<LocalDateTime> value) {
