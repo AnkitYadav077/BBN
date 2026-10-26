@@ -9,6 +9,7 @@ import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.ShapeMaster;
 import D.A.P.ERP.entity.SizeMaster;
 import D.A.P.ERP.entity.UnitMaster;
+import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.SKUMasterMapper;
@@ -19,6 +20,7 @@ import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.ItemTypeMasterRepository;
 import D.A.P.ERP.repo.LoomTypeMasterRepository;
+import D.A.P.ERP.repo.OrderedItemRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.ShapeMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
@@ -49,6 +51,7 @@ public class SKUMasterService extends BaseService {
     private final LoomTypeMasterRepository loomTypeMasterRepository;
     private final ShapeMasterRepository shapeMasterRepository;
     private final UnitMasterRepository unitMasterRepository;
+    private final OrderedItemRepository orderedItemRepository;
     private final SKUMasterMapper skuMasterMapper;
     private final AuditService auditService;
 
@@ -132,6 +135,10 @@ public class SKUMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         SKUMaster sku = findByUid(uid);
+        if (orderedItemRepository.existsBySku(sku)) {
+            throw new BadRequestException("Cannot delete SKU " + sku.getItemCode()
+                    + " because SR orders have it on a line");
+        }
 
         auditService.recordDelete(RESOURCE, uid, sku.getItemCode());
         skuMasterRepository.delete(sku);

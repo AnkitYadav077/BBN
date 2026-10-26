@@ -19,6 +19,23 @@ An order points at one buyer, one currency and up to three users (merchandiser, 
 
 Responses give both the name and the uid for each of them, so a list can be shown without a second call.
 
+### The lines of an order
+
+An order has **lines**, one per SKU being ordered. The SKU brings the unchanging details; the quantity, rate and progress change from order to order, so they live on the line.
+
+Lines have no API of their own - they are reached through the order:
+
+| What you want | Call |
+|---|---|
+| Create an order together with its lines | `POST /api/v1/sr-orders` with `items` |
+| Add one line to an order that already exists | `POST /api/v1/sr-orders/{uid}/items` |
+| Change one line | `PATCH /api/v1/sr-orders/{uid}/items/{itemUid}` |
+| Remove one line | `DELETE /api/v1/sr-orders/{uid}/items/{itemUid}` |
+
+**Each call touches only the line it names.** Adding a fifth line leaves the other four exactly as they were - same rows, same `uid`s - and updating one line does not rewrite the rest. The order's own `PATCH` does not accept `items` at all, so there is no way to wipe the table and write it back.
+
+Deleting the order deletes its lines with it.
+
 Every create, update and delete is written to the audit log (see [AuditLogAPIDOCS.md](AuditLogAPIDOCS.md)).
 
 ## Identifiers
@@ -54,6 +71,9 @@ A date picker showing `dd-mm-yyyy` must convert before sending: `15-12-2026` goe
 | 3 | GET | `/api/v1/sr-orders/{uid}` | Get one order |
 | 4 | PATCH | `/api/v1/sr-orders/{uid}` | Update an order |
 | 5 | DELETE | `/api/v1/sr-orders/{uid}` | Delete an order |
+| 6 | POST | `/api/v1/sr-orders/{uid}/items` | Add one line |
+| 7 | PATCH | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Update one line |
+| 8 | DELETE | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Remove one line |
 
 ---
 
@@ -80,6 +100,21 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
   "marketingHeadUid": "01M5H2KADD7NYH4NCPH1CHPH5X",
   "productHead": null,
   "productHeadUid": null,
+  "items": [
+    {
+      "uid": "01M5VPHX2YPHG10X8JF361GXJQ",
+      "sku": "SK-2001",
+      "skuUid": "01M5VPGTW9B0NE5HJFY8D7QT8X",
+      "styleName": "Style 1",
+      "qty": 10.000,
+      "rate": 1.0000,
+      "prodHead": "Prod Head One",
+      "prodHeadUid": "01M5VP8VFKJ2K6B2NDGEZN4N8A",
+      "orderPercent": 60.00,
+      "prodPercent": 25.00,
+      "remarks": "First lot"
+    }
+  ],
   "createdDate": "2026-10-22T11:21:00.200595",
   "lastModifiedDate": null
 }
@@ -103,6 +138,7 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
 | `marketingHead` | String / null | Name of the marketing head |
 | `marketingHeadUid` | String / null | `uid` of the marketing head |
 | `productHead` | String / null | Name of the product head |
+| `items` | Array | The [lines](#line-object-response) of the order, oldest first; `[]` when it has none |
 | `productHeadUid` | String / null | `uid` of the product head |
 | `createdDate` | DateTime | When the order was created |
 | `lastModifiedDate` | DateTime / null | When it was last updated; `null` if never updated |
@@ -127,7 +163,11 @@ POST /api/v1/sr-orders
   "exFactory": "2026-12-01",
   "merchandiserUid": "01M5H2K82Y5GTNQQW083ZC9125",
   "marketingHeadUid": "01M5H2KADD7NYH4NCPH1CHPH5X",
-  "productHeadUid": null
+  "productHeadUid": null,
+  "items": [
+    { "skuUid": "01M5VPGTW9B0NE5HJFY8D7QT8X", "qty": 10, "rate": 1 },
+    { "skuUid": "01M5VPGTYRAYY6J1VKXT302QT0", "qty": 20, "rate": 2 }
+  ]
 }
 ```
 
@@ -142,6 +182,7 @@ POST /api/v1/sr-orders
 | `merchandiserUid` | No | `uid` of an existing user; `404` if it does not exist |
 | `marketingHeadUid` | No | `uid` of an existing user; `404` if it does not exist |
 | `productHeadUid` | No | `uid` of an existing user; `404` if it does not exist |
+| `items` | No | The lines to create with the order. Each one follows the rules in [section 6](#6-add-one-line). Leave it out for an order with no lines yet |
 
 **Success: `201 Created`** - returns the [order object](#order-object-response).
 
@@ -230,6 +271,8 @@ Use the `uid`, not the `id` or the `SR-1` internal order number.
 
 Send only the fields you want to change. A field left out stays as it is; **a field sent as `null` is also left as it is**, so this API cannot clear a value back to empty.
 
+**`items` is not accepted here.** Lines are added, changed and removed one at a time through sections 6 to 8; anything sent as `items` is ignored.
+
 **Request**
 
 ```
@@ -287,6 +330,154 @@ DELETE /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG
 |---|---|---|
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No order with this uid | `SR order not found with uid: 01M5H2KAK8TJ748AP9YSEDNGHG` |
+
+---
+
+## Line object (response)
+
+Lines come back inside the order, in the order they were added:
+
+```json
+{
+  "uid": "01M5VPHX2YPHG10X8JF361GXJQ",
+  "sku": "SK-2001",
+  "skuUid": "01M5VPGTW9B0NE5HJFY8D7QT8X",
+  "styleName": "Style 1",
+  "qty": 10.000,
+  "rate": 1.0000,
+  "prodHead": "Prod Head One",
+  "prodHeadUid": "01M5VP8VFKJ2K6B2NDGEZN4N8A",
+  "orderPercent": 60.00,
+  "prodPercent": 25.00,
+  "remarks": "First lot"
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `uid` | String | Unique id of the line, used in the line URLs |
+| `sku` | String | Item code of the SKU |
+| `skuUid` | String | `uid` of the SKU |
+| `styleName` | String | Style name of the SKU, so the table can show it without another call |
+| `qty` | Number / null | Quantity ordered |
+| `rate` | Number / null | Rate for this order |
+| `prodHead` | String / null | Name of the production head for this line |
+| `prodHeadUid` | String / null | `uid` of that user |
+| `orderPercent` | Number / null | Order percentage, 0 to 100 |
+| `prodPercent` | Number / null | Production percentage, 0 to 100 |
+| `remarks` | String / null | Free text |
+
+---
+
+## 6. Add one line
+
+Adds a line to an order that already exists. **Nothing else on the order is touched** - no line is deleted and written back.
+
+**Request**
+
+```
+POST /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
+```
+
+```json
+{
+  "skuUid": "01M5VPGV7Z6T29030R38B8X3F1",
+  "qty": 50,
+  "rate": 5,
+  "prodHeadUid": "01M5VP8VFKJ2K6B2NDGEZN4N8A",
+  "orderPercent": 40,
+  "prodPercent": 0,
+  "remarks": "Added later"
+}
+```
+
+| Field | Required | Rules |
+|---|---|---|
+| `skuUid` | Yes | `uid` of an existing SKU; `404` if it does not exist |
+| `qty` | No | 0 or more, up to 3 decimals |
+| `rate` | No | 0 or more, up to 4 decimals |
+| `prodHeadUid` | No | `uid` of an existing user; `404` if it does not exist |
+| `orderPercent` | No | 0 to 100, up to 2 decimals |
+| `prodPercent` | No | 0 to 100, up to 2 decimals |
+| `remarks` | No | Max 500 characters |
+
+**Success: `201 Created`** - returns the whole [order object](#order-object-response) with the new line in `items`, so the table can be redrawn from one response.
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 400 | `skuUid` missing, or a value breaks its rules | `Validation failed` (details in `errors`) |
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+| 404 | No order with this uid | `SR order not found with uid: 01M5H2KAK8TJ748AP9YSEDNGHG` |
+| 404 | No SKU or user with a uid you sent | `SKU not found with uid: NOPE123` |
+
+---
+
+## 7. Update one line
+
+Changes **only the line named in the URL**, and only the fields sent. Every other line is left exactly as it is.
+
+**Request**
+
+```
+PATCH /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items/01M5VPHX35GPWA1X8Z735G36MZ
+```
+
+```json
+{
+  "qty": 222,
+  "remarks": "Revised"
+}
+```
+
+| Field | Required | Rules |
+|---|---|---|
+| every field | No | Same rules as adding a line. A field left out, or sent as `null`, stays as it is |
+
+Sending a different `skuUid` swaps the SKU on that line.
+
+**Success: `200 OK`** - returns the whole [order object](#order-object-response).
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 400 | A value breaks its rules | `Validation failed` (details in `errors`) |
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+| 404 | No order with this uid | `SR order not found with uid: 01M5H2KAK8TJ748AP9YSEDNGHG` |
+| 404 | This order has no line with that uid | `SR order line not found with uid: NOPE123` |
+| 404 | No SKU or user with a uid you sent | `SKU not found with uid: NOPE123` |
+
+---
+
+## 8. Remove one line
+
+Removes **only that line**. The rest of the order stays as it is.
+
+**Request**
+
+```
+DELETE /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items/01M5VPHX38DDBCDJG73JGW8XEC
+```
+
+**Success: `200 OK`**
+
+```json
+{
+  "status": 200,
+  "message": "SR order line deleted successfully with uid: 01M5VPHX38DDBCDJG73JGW8XEC",
+  "timestamp": "2026-10-26T14:22:42.802910"
+}
+```
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+| 404 | No order with this uid | `SR order not found with uid: 01M5H2KAK8TJ748AP9YSEDNGHG` |
+| 404 | This order has no line with that uid | `SR order line not found with uid: NOPE123` |
 
 ---
 

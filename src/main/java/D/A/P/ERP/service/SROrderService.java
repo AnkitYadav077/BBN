@@ -3,15 +3,20 @@ package D.A.P.ERP.service;
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.BuyerMaster;
 import D.A.P.ERP.entity.CurrencyMaster;
+import D.A.P.ERP.entity.OrderedItem;
+import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.SROrder;
 import D.A.P.ERP.entity.UserMaster;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.SROrderMapper;
+import D.A.P.ERP.payload.request.OrderedItemRequest;
+import D.A.P.ERP.payload.request.OrderedItemUpdateRequest;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SROrderUpdateRequest;
 import D.A.P.ERP.payload.response.SROrderResponse;
 import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.CurrencyMasterRepository;
+import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SROrderRepository;
 import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
@@ -20,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -35,6 +41,7 @@ public class SROrderService extends BaseService {
     private final BuyerMasterRepository buyerMasterRepository;
     private final CurrencyMasterRepository currencyMasterRepository;
     private final UserMasterRepository userMasterRepository;
+    private final SKUMasterRepository skuMasterRepository;
     private final SROrderMapper srOrderMapper;
     private final AuditService auditService;
 
@@ -48,6 +55,7 @@ public class SROrderService extends BaseService {
         order.setMerchandiser(findUserByUidOrNull(request.merchandiserUid()));
         order.setMarketingHead(findUserByUidOrNull(request.marketingHeadUid()));
         order.setProductHead(findUserByUidOrNull(request.productHeadUid()));
+        buildItems(request.items()).forEach(order::addItem);
 
         SROrder saved = srOrderRepository.save(order);
         auditService.recordCreate(RESOURCE, saved.getUid(), saved.getBuyerOrderNo());
@@ -125,6 +133,145 @@ public class SROrderService extends BaseService {
         UserMaster newUser = findUserByUid(newUid);
         changes.add(new AuditChange(fieldName, current != null ? current.getUsername() : null, newUser.getUsername()));
         setter.accept(newUser);
+    }
+
+    /**
+     * Adds one line to an order. Nothing already on the order is touched - no line is deleted
+     * and rewritten to make room for it.
+     */
+    @Transactional
+    public SROrderResponse addItem(String orderUid, OrderedItemRequest request) {
+        SROrder order = findByUid(orderUid);
+
+        OrderedItem item = new OrderedItem();
+        item.setSku(findSkuByUid(request.skuUid()));
+        item.setQty(request.qty());
+        item.setRate(request.rate());
+        item.setProdHead(findUserByUidOrNull(request.prodHeadUid()));
+        item.setOrderPercent(request.orderPercent());
+        item.setProdPercent(request.prodPercent());
+        item.setRemarks(request.remarks());
+        order.addItem(item);
+
+        auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(),
+                List.of(new AuditChange("itemAdded", null, describe(item))));
+
+        SROrder saved = srOrderRepository.saveAndFlush(order);
+        log.info("SR order line added: orderUid={}, sku={}", orderUid, item.getSku().getItemCode());
+
+        return srOrderMapper.toResponse(saved);
+    }
+
+    /**
+     * Updates one line. Only the fields sent change, and only on that line.
+     */
+    @Transactional
+    public SROrderResponse updateItem(String orderUid, String itemUid, OrderedItemUpdateRequest request) {
+        SROrder order = findByUid(orderUid);
+        OrderedItem item = findItem(order, itemUid);
+
+        List<AuditChange> changes = ChangeTracker.changes(request, item);
+        if (request.skuUid() != null && !request.skuUid().equals(item.getSku().getUid())) {
+            SKUMaster newSku = findSkuByUid(request.skuUid());
+            changes.add(new AuditChange("sku", item.getSku().getItemCode(), newSku.getItemCode()));
+            item.setSku(newSku);
+        }
+        String currentProdHeadUid = item.getProdHead() != null ? item.getProdHead().getUid() : null;
+        if (request.prodHeadUid() != null && !request.prodHeadUid().equals(currentProdHeadUid)) {
+            UserMaster newProdHead = findUserByUid(request.prodHeadUid());
+            changes.add(new AuditChange("prodHead",
+                    item.getProdHead() != null ? item.getProdHead().getUsername() : null,
+                    newProdHead.getUsername()));
+            item.setProdHead(newProdHead);
+        }
+        if (request.qty() != null) {
+            item.setQty(request.qty());
+        }
+        if (request.rate() != null) {
+            item.setRate(request.rate());
+        }
+        if (request.orderPercent() != null) {
+            item.setOrderPercent(request.orderPercent());
+        }
+        if (request.prodPercent() != null) {
+            item.setProdPercent(request.prodPercent());
+        }
+        if (request.remarks() != null) {
+            item.setRemarks(request.remarks());
+        }
+        if (changes.isEmpty()) {
+            return srOrderMapper.toResponse(order);
+        }
+
+        // each change names its line, so one order's history stays readable
+        List<AuditChange> labelled = changes.stream()
+                .map(change -> new AuditChange(item.getSku().getItemCode() + "." + change.getFieldName(),
+                        change.getOldValue(), change.getNewValue()))
+                .toList();
+        auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(), labelled);
+
+        SROrder saved = srOrderRepository.saveAndFlush(order);
+        log.info("SR order line updated: orderUid={}, itemUid={}, changedFields={}", orderUid, itemUid,
+                ChangeTracker.fieldNames(changes));
+
+        return srOrderMapper.toResponse(saved);
+    }
+
+    /**
+     * Removes one line from an order and leaves the rest alone.
+     */
+    @Transactional
+    public void deleteItem(String orderUid, String itemUid) {
+        SROrder order = findByUid(orderUid);
+        OrderedItem item = findItem(order, itemUid);
+
+        auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(),
+                List.of(new AuditChange("itemRemoved", describe(item), null)));
+
+        order.removeItem(item);
+        srOrderRepository.saveAndFlush(order);
+        log.info("SR order line removed: orderUid={}, itemUid={}", orderUid, itemUid);
+    }
+
+    private OrderedItem findItem(SROrder order, String itemUid) {
+        return order.getItems().stream()
+                .filter(line -> itemUid.equals(line.getUid()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("SR order line", "uid", itemUid));
+    }
+
+    // "SKU-1001 x 500" - enough to recognise the line in the audit trail
+    private static String describe(OrderedItem item) {
+        String qty = item.getQty() == null ? "" : " x " + item.getQty().stripTrailingZeros().toPlainString();
+        return item.getSku().getItemCode() + qty;
+    }
+
+    /**
+     * Turns the lines from the request into entities. Every uid in them is checked here, so a
+     * typo fails the whole order rather than saving half of it.
+     */
+    private List<OrderedItem> buildItems(List<OrderedItemRequest> requested) {
+        if (requested == null || requested.isEmpty()) {
+            return List.of();
+        }
+        List<OrderedItem> items = new ArrayList<>(requested.size());
+        for (OrderedItemRequest line : requested) {
+            OrderedItem item = new OrderedItem();
+            item.setSku(findSkuByUid(line.skuUid()));
+            item.setQty(line.qty());
+            item.setRate(line.rate());
+            item.setProdHead(findUserByUidOrNull(line.prodHeadUid()));
+            item.setOrderPercent(line.orderPercent());
+            item.setProdPercent(line.prodPercent());
+            item.setRemarks(line.remarks());
+            items.add(item);
+        }
+        return items;
+    }
+
+    private SKUMaster findSkuByUid(String skuUid) {
+        return skuMasterRepository.findByUid(skuUid)
+                .orElseThrow(() -> new ResourceNotFoundException("SKU", "uid", skuUid));
     }
 
     private SROrder findByUid(String uid) {

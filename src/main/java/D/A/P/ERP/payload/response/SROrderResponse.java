@@ -2,6 +2,7 @@ package D.A.P.ERP.payload.response;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record SROrderResponse(
         Long id,
@@ -22,6 +23,7 @@ public record SROrderResponse(
         String marketingHeadUid,
         String productHead,
         String productHeadUid,
+        List<OrderedItemResponse> items,
         LocalDateTime createdDate,
         LocalDateTime lastModifiedDate
 ) {

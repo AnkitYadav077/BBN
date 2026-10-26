@@ -1,5 +1,7 @@
 package D.A.P.ERP.controller;
 
+import D.A.P.ERP.payload.request.OrderedItemRequest;
+import D.A.P.ERP.payload.request.OrderedItemUpdateRequest;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SROrderUpdateRequest;
 import D.A.P.ERP.payload.response.MessageResponse;
@@ -55,5 +57,27 @@ public class SROrderController {
         srOrderService.deleteByUid(uid);
         return ResponseEntity.ok(
                 MessageResponse.of(HttpStatus.OK.value(), "SR order deleted successfully with uid: " + uid));
+    }
+
+    // the lines of an order live under it; they have no resource of their own
+
+    @PostMapping("/{uid}/items")
+    public ResponseEntity<SROrderResponse> addItem(@PathVariable String uid,
+                                                   @Valid @RequestBody OrderedItemRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(srOrderService.addItem(uid, request));
+    }
+
+    @PatchMapping("/{uid}/items/{itemUid}")
+    public ResponseEntity<SROrderResponse> updateItem(@PathVariable String uid,
+                                                      @PathVariable String itemUid,
+                                                      @Valid @RequestBody OrderedItemUpdateRequest request) {
+        return ResponseEntity.ok(srOrderService.updateItem(uid, itemUid, request));
+    }
+
+    @DeleteMapping("/{uid}/items/{itemUid}")
+    public ResponseEntity<MessageResponse> deleteItem(@PathVariable String uid, @PathVariable String itemUid) {
+        srOrderService.deleteItem(uid, itemUid);
+        return ResponseEntity.ok(
+                MessageResponse.of(HttpStatus.OK.value(), "SR order line deleted successfully with uid: " + itemUid));
     }
 }

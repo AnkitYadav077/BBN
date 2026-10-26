@@ -1,17 +1,25 @@
 package D.A.P.ERP.entity;
 
 import D.A.P.ERP.entity.core.BaseEntity;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import org.hibernate.annotations.BatchSize;
+
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "sr_order")
@@ -60,4 +68,26 @@ public class SROrder extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "product_head_id")
     private UserMaster productHead;
+
+    /**
+     * The lines of this order. They belong to it: saving the order saves them, deleting the order
+     * deletes them, and a line dropped from this list is deleted too.
+     */
+    @OneToMany(mappedBy = "srOrder", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
+    @BatchSize(size = 50)
+    private List<OrderedItem> items = new ArrayList<>();
+
+    public void addItem(OrderedItem item) {
+        item.setSrOrder(this);
+        items.add(item);
+    }
+
+    /**
+     * Drops the line from the list, which deletes its row because the list uses orphanRemoval.
+     */
+    public void removeItem(OrderedItem item) {
+        items.remove(item);
+        item.setSrOrder(null);
+    }
 }
