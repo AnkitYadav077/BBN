@@ -13,6 +13,7 @@ import D.A.P.ERP.payload.request.OrderedItemRequest;
 import D.A.P.ERP.payload.request.OrderedItemUpdateRequest;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SROrderUpdateRequest;
+import D.A.P.ERP.payload.response.OrderedItemResponse;
 import D.A.P.ERP.payload.response.SROrderResponse;
 import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.CurrencyMasterRepository;
@@ -133,6 +134,16 @@ public class SROrderService extends BaseService {
         UserMaster newUser = findUserByUid(newUid);
         changes.add(new AuditChange(fieldName, current != null ? current.getUsername() : null, newUser.getUsername()));
         setter.accept(newUser);
+    }
+
+    /**
+     * Every line of one order, oldest first.
+     */
+    public List<OrderedItemResponse> getItems(String orderUid) {
+        SROrder order = findByUid(orderUid);
+        log.info("SR order lines fetched: orderUid={}, count={}", orderUid, order.getItems().size());
+
+        return srOrderMapper.toItemResponseList(order.getItems());
     }
 
     /**

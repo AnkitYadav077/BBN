@@ -66,6 +66,8 @@ public interface SROrderMapper {
     @Mapping(target = "prodHeadUid", source = "prodHead.uid")
     OrderedItemResponse toItemResponse(OrderedItem item);
 
+    List<OrderedItemResponse> toItemResponseList(List<OrderedItem> items);
+
     @Named("prefixedIon")
     default String prefixedIon(Long ion) {
         return ion == null ? null : SROrder.ION_PREFIX + ion;

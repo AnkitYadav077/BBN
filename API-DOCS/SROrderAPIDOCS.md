@@ -28,6 +28,7 @@ Lines have no API of their own - they are reached through the order:
 | What you want | Call |
 |---|---|
 | Create an order together with its lines | `POST /api/v1/sr-orders` with `items` |
+| Get just the lines of one order | `GET /api/v1/sr-orders/{uid}/items` |
 | Add one line to an order that already exists | `POST /api/v1/sr-orders/{uid}/items` |
 | Change one line | `PATCH /api/v1/sr-orders/{uid}/items/{itemUid}` |
 | Remove one line | `DELETE /api/v1/sr-orders/{uid}/items/{itemUid}` |
@@ -71,9 +72,10 @@ A date picker showing `dd-mm-yyyy` must convert before sending: `15-12-2026` goe
 | 3 | GET | `/api/v1/sr-orders/{uid}` | Get one order |
 | 4 | PATCH | `/api/v1/sr-orders/{uid}` | Update an order |
 | 5 | DELETE | `/api/v1/sr-orders/{uid}` | Delete an order |
-| 6 | POST | `/api/v1/sr-orders/{uid}/items` | Add one line |
-| 7 | PATCH | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Update one line |
-| 8 | DELETE | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Remove one line |
+| 6 | GET | `/api/v1/sr-orders/{uid}/items` | Get every line of one order |
+| 7 | POST | `/api/v1/sr-orders/{uid}/items` | Add one line |
+| 8 | PATCH | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Update one line |
+| 9 | DELETE | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Remove one line |
 
 ---
 
@@ -182,7 +184,7 @@ POST /api/v1/sr-orders
 | `merchandiserUid` | No | `uid` of an existing user; `404` if it does not exist |
 | `marketingHeadUid` | No | `uid` of an existing user; `404` if it does not exist |
 | `productHeadUid` | No | `uid` of an existing user; `404` if it does not exist |
-| `items` | No | The lines to create with the order. Each one follows the rules in [section 6](#6-add-one-line). Leave it out for an order with no lines yet |
+| `items` | No | The lines to create with the order. Each one follows the rules in [section 7](#7-add-one-line). Leave it out for an order with no lines yet |
 
 **Success: `201 Created`** - returns the [order object](#order-object-response).
 
@@ -271,7 +273,7 @@ Use the `uid`, not the `id` or the `SR-1` internal order number.
 
 Send only the fields you want to change. A field left out stays as it is; **a field sent as `null` is also left as it is**, so this API cannot clear a value back to empty.
 
-**`items` is not accepted here.** Lines are added, changed and removed one at a time through sections 6 to 8; anything sent as `items` is ignored.
+**`items` is not accepted here.** Lines are added, changed and removed one at a time through sections 7 to 9; anything sent as `items` is ignored.
 
 **Request**
 
@@ -369,7 +371,61 @@ Lines come back inside the order, in the order they were added:
 
 ---
 
-## 6. Add one line
+## 6. Get the lines of one order
+
+Returns just the lines, without the rest of the order. The whole order already carries them, so use this when the lines are all you need - filling the items table on their own, or refreshing it.
+
+**Request**
+
+```
+GET /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
+```
+
+**Success: `200 OK`**
+
+```json
+[
+  {
+    "uid": "01M5VQ5FQGZX1BA81GVCR8HXMH",
+    "sku": "DEMO-A",
+    "skuUid": "01M5VQ5F933ZYZ7K6ZVYYHKRGH",
+    "styleName": "Style A",
+    "qty": 10.000,
+    "rate": 1.5000,
+    "prodHead": null,
+    "prodHeadUid": null,
+    "orderPercent": null,
+    "prodPercent": null,
+    "remarks": null
+  },
+  {
+    "uid": "01M5VQ5FQMYY2ZXGQ9364R1VFD",
+    "sku": "DEMO-B",
+    "skuUid": "01M5VQ5FBPW5RPRGQ5EGVJKAS5",
+    "styleName": "Style B",
+    "qty": 20.000,
+    "rate": 2.5000,
+    "prodHead": null,
+    "prodHeadUid": null,
+    "orderPercent": null,
+    "prodPercent": null,
+    "remarks": null
+  }
+]
+```
+
+Oldest line first. Returns `[]` when the order has no lines.
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+| 404 | No order with this uid | `SR order not found with uid: NOPE123` |
+
+---
+
+## 7. Add one line
 
 Adds a line to an order that already exists. **Nothing else on the order is touched** - no line is deleted and written back.
 
@@ -414,7 +470,7 @@ POST /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
 
 ---
 
-## 7. Update one line
+## 8. Update one line
 
 Changes **only the line named in the URL**, and only the fields sent. Every other line is left exactly as it is.
 
@@ -451,7 +507,7 @@ Sending a different `skuUid` swaps the SKU on that line.
 
 ---
 
-## 8. Remove one line
+## 9. Remove one line
 
 Removes **only that line**. The rest of the order stays as it is.
 

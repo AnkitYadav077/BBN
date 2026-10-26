@@ -5,6 +5,7 @@ import D.A.P.ERP.payload.request.OrderedItemUpdateRequest;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SROrderUpdateRequest;
 import D.A.P.ERP.payload.response.MessageResponse;
+import D.A.P.ERP.payload.response.OrderedItemResponse;
 import D.A.P.ERP.payload.response.SROrderResponse;
 import D.A.P.ERP.service.SROrderService;
 import jakarta.validation.Valid;
@@ -60,6 +61,11 @@ public class SROrderController {
     }
 
     // the lines of an order live under it; they have no resource of their own
+
+    @GetMapping("/{uid}/items")
+    public ResponseEntity<List<OrderedItemResponse>> getItems(@PathVariable String uid) {
+        return ResponseEntity.ok(srOrderService.getItems(uid));
+    }
 
     @PostMapping("/{uid}/items")
     public ResponseEntity<SROrderResponse> addItem(@PathVariable String uid,
