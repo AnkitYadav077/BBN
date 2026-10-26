@@ -17,6 +17,9 @@ public interface SROrderRepository extends JpaRepository<SROrder, Long> {
     Optional<SROrder> findByUid(String uid);
 
     @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead", "productHead"})
+    Optional<SROrder> findByIon(Long ion);
+
+    @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead", "productHead"})
     @Override
     List<SROrder> findAll();
 

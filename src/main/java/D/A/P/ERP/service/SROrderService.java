@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 @Slf4j
@@ -285,9 +286,29 @@ public class SROrderService extends BaseService {
                 .orElseThrow(() -> new ResourceNotFoundException("SKU", "uid", skuUid));
     }
 
-    private SROrder findByUid(String uid) {
-        return srOrderRepository.findByUid(uid)
-                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, "uid", uid));
+    /**
+     * Finds an order by whichever way it was named: its uid, or its internal order number with or
+     * without the SR- in front. A uid is a 26 character ULID, so the three can never be confused.
+     */
+    private SROrder findByUid(String reference) {
+        Long ion = asIon(reference);
+        Optional<SROrder> found = ion != null
+                ? srOrderRepository.findByIon(ion)
+                : srOrderRepository.findByUid(reference);
+
+        return found.orElseThrow(() -> new ResourceNotFoundException(RESOURCE,
+                ion != null ? "ion" : "uid", reference));
+    }
+
+    // "SR-1" and "1" both mean internal order number 1; anything else is a uid
+    private static Long asIon(String reference) {
+        String digits = reference.regionMatches(true, 0, SROrder.ION_PREFIX, 0, SROrder.ION_PREFIX.length())
+                ? reference.substring(SROrder.ION_PREFIX.length())
+                : reference;
+        if (digits.isEmpty() || digits.length() > 18 || !digits.chars().allMatch(Character::isDigit)) {
+            return null;
+        }
+        return Long.valueOf(digits);
     }
 
     private BuyerMaster findBuyerByUid(String buyerUid) {

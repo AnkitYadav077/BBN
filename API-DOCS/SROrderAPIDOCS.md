@@ -51,7 +51,21 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 
 It is **unique and never reused**: deleting `SR-2` does not free that number up, the next order still gets `SR-4`. It never changes once set - a PATCH cannot touch it. It is separate from `id` on purpose, so the series can be renumbered later without touching the primary key.
 
-Neither `id` nor `ion` is accepted in a URL - **every URL uses `uid`**.
+### Naming an order in a URL
+
+Anywhere a URL asks for an order, **three forms all work**:
+
+| Form | Example |
+|---|---|
+| The internal order number with its prefix | `/api/v1/sr-orders/SR-1` |
+| The same number on its own | `/api/v1/sr-orders/1` |
+| The uid | `/api/v1/sr-orders/01M5VQCBA1F2WSQ1DB6K3NC34F` |
+
+`SR-1` and `sr-1` are the same; case does not matter. A uid is a 26 character ULID, so it can never be mistaken for a number, and the server works out which one you meant.
+
+The plain database `id` is **not** accepted anywhere - it is in the response only so you can see it.
+
+A wrong number gives `SR order not found with ion: SR-99`, a wrong uid gives `SR order not found with uid: ...`.
 
 ## Dates
 
