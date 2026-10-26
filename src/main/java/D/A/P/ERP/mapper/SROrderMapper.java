@@ -25,6 +25,7 @@ public interface SROrderMapper {
     // the buyer, the currency and the three users are looked up by uid in the service
     @IgnoreBaseEntityFields
     @Mapping(target = "ion", ignore = true)
+    @Mapping(target = "approved", ignore = true)
     @Mapping(target = "buyer", ignore = true)
     @Mapping(target = "currency", ignore = true)
     @Mapping(target = "merchandiser", ignore = true)
@@ -35,6 +36,7 @@ public interface SROrderMapper {
 
     @IgnoreBaseEntityFields
     @Mapping(target = "ion", ignore = true)
+    @Mapping(target = "approved", ignore = true)
     @Mapping(target = "buyer", ignore = true)
     @Mapping(target = "currency", ignore = true)
     @Mapping(target = "merchandiser", ignore = true)
@@ -45,6 +47,7 @@ public interface SROrderMapper {
     void updateEntity(SROrderUpdateRequest request, @MappingTarget SROrder order);
 
     @Mapping(target = "ion", source = "ion", qualifiedByName = "prefixedIon")
+    @Mapping(target = "isApprove", source = "approved")
     @Mapping(target = "buyer", source = "buyer.buyerName")
     @Mapping(target = "buyerUid", source = "buyer.uid")
     @Mapping(target = "currency", source = "currency.currencyCode")

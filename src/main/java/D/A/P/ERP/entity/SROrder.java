@@ -38,6 +38,13 @@ public class SROrder extends BaseEntity {
     @Column(nullable = false, unique = true)
     private Long ion;
 
+    /**
+     * A new order starts unapproved. An admin or super admin approves it, and nothing sets it
+     * back: see SROrderService#approve.
+     */
+    @Column(name = "is_approve", nullable = false)
+    private boolean approved;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "buyer_id", nullable = false)
     private BuyerMaster buyer;

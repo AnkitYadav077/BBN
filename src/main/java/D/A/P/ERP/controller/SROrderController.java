@@ -37,6 +37,22 @@ public class SROrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(srOrderService.create(request));
     }
 
+    // these two sit before /{uid} on purpose: Spring matches a fixed path ahead of a placeholder
+    @GetMapping("/approved")
+    public ResponseEntity<List<SROrderResponse>> getApproved() {
+        return ResponseEntity.ok(srOrderService.getByApproved(true));
+    }
+
+    @GetMapping("/unapproved")
+    public ResponseEntity<List<SROrderResponse>> getUnapproved() {
+        return ResponseEntity.ok(srOrderService.getByApproved(false));
+    }
+
+    @PatchMapping("/{uid}/approve")
+    public ResponseEntity<SROrderResponse> approve(@PathVariable String uid) {
+        return ResponseEntity.ok(srOrderService.approve(uid));
+    }
+
     @GetMapping("/{uid}")
     public ResponseEntity<SROrderResponse> getByUid(@PathVariable String uid) {
         return ResponseEntity.ok(srOrderService.getByUid(uid));

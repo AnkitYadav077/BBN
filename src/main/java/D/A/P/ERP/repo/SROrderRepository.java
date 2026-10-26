@@ -25,6 +25,9 @@ public interface SROrderRepository extends JpaRepository<SROrder, Long> {
 
     boolean existsByCurrency(CurrencyMaster currency);
 
+    @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead", "productHead"})
+    List<SROrder> findByApproved(boolean approved);
+
     @Query("select coalesce(max(o.ion), 0) from SROrder o")
     long highestIon();
 }

@@ -37,6 +37,14 @@ Lines have no API of their own - they are reached through the order:
 
 Deleting the order deletes its lines with it.
 
+### Approval
+
+A new order starts **unapproved** (`isApprove: false`). An admin or super admin approves it with section 6, and from then on it shows up in the approved list.
+
+**There is no way to unapprove.** Once an order is approved it stays approved; nothing in the API sets the flag back. Approving one that is already approved changes nothing and writes no second audit entry, so the button can safely be pressed twice.
+
+Who approved it and when is in the audit log, as an `isApprove: false -> true` entry against that order.
+
 Every create, update and delete is written to the audit log (see [AuditLogAPIDOCS.md](AuditLogAPIDOCS.md)).
 
 ## Identifiers
@@ -86,10 +94,13 @@ A date picker showing `dd-mm-yyyy` must convert before sending: `15-12-2026` goe
 | 3 | GET | `/api/v1/sr-orders/{uid}` | Get one order |
 | 4 | PATCH | `/api/v1/sr-orders/{uid}` | Update an order |
 | 5 | DELETE | `/api/v1/sr-orders/{uid}` | Delete an order |
-| 6 | GET | `/api/v1/sr-orders/{uid}/items` | Get every line of one order |
-| 7 | POST | `/api/v1/sr-orders/{uid}/items` | Add one line |
-| 8 | PATCH | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Update one line |
-| 9 | DELETE | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Remove one line |
+| 6 | PATCH | `/api/v1/sr-orders/{uid}/approve` | Approve an order |
+| 7 | GET | `/api/v1/sr-orders/approved` | Get the approved orders |
+| 8 | GET | `/api/v1/sr-orders/unapproved` | Get the orders still waiting |
+| 9 | GET | `/api/v1/sr-orders/{uid}/items` | Get every line of one order |
+| 10 | POST | `/api/v1/sr-orders/{uid}/items` | Add one line |
+| 11 | PATCH | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Update one line |
+| 12 | DELETE | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Remove one line |
 
 ---
 
@@ -102,6 +113,7 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
   "id": 5,
   "ion": "SR-1",
   "uid": "01M5H2KAK8TJ748AP9YSEDNGHG",
+  "isApprove": false,
   "buyer": "H and M",
   "buyerUid": "01M5H2K45DY0X8M3844N0ATC68",
   "currency": "USD",
@@ -141,6 +153,7 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
 | `id` | Number | Database id |
 | `ion` | String | Internal order number with `SR-` in front, e.g. `SR-1` |
 | `uid` | String | Unique public id, used in URLs |
+| `isApprove` | Boolean | `false` until an admin approves the order |
 | `buyer` | String | Name of the buyer |
 | `buyerUid` | String | `uid` of the buyer |
 | `currency` | String / null | Code of the currency, e.g. `USD` |
@@ -198,7 +211,7 @@ POST /api/v1/sr-orders
 | `merchandiserUid` | No | `uid` of an existing user; `404` if it does not exist |
 | `marketingHeadUid` | No | `uid` of an existing user; `404` if it does not exist |
 | `productHeadUid` | No | `uid` of an existing user; `404` if it does not exist |
-| `items` | No | The lines to create with the order. Each one follows the rules in [section 7](#7-add-one-line). Leave it out for an order with no lines yet |
+| `items` | No | The lines to create with the order. Each one follows the rules in [section 10](#10-add-one-line). Leave it out for an order with no lines yet |
 
 **Success: `201 Created`** - returns the [order object](#order-object-response).
 
@@ -232,6 +245,7 @@ GET /api/v1/sr-orders
     "id": 5,
     "ion": "SR-1",
     "uid": "01M5H2KAK8TJ748AP9YSEDNGHG",
+    "isApprove": true,
     "buyer": "H and M",
     "buyerUid": "01M5H2K45DY0X8M3844N0ATC68",
     "currency": "USD",
@@ -287,7 +301,7 @@ Use the `uid`, not the `id` or the `SR-1` internal order number.
 
 Send only the fields you want to change. A field left out stays as it is; **a field sent as `null` is also left as it is**, so this API cannot clear a value back to empty.
 
-**`items` is not accepted here.** Lines are added, changed and removed one at a time through sections 7 to 9; anything sent as `items` is ignored.
+**`items` is not accepted here.** Lines are added, changed and removed one at a time through sections 10 to 12; anything sent as `items` is ignored.
 
 **Request**
 
@@ -385,7 +399,68 @@ Lines come back inside the order, in the order they were added:
 
 ---
 
-## 6. Get the lines of one order
+## 6. Approve an order
+
+Marks the order approved. Only `SUPER_ADMIN` and `ADMIN` can reach this API at all, so anyone who can call it may approve.
+
+**Request**
+
+```
+PATCH /api/v1/sr-orders/SR-1/approve
+```
+
+No body. The order can be named by `SR-1`, `1` or its `uid`, like everywhere else.
+
+**Success: `200 OK`** - returns the [order object](#order-object-response) with `isApprove` now `true`.
+
+Approving an order that is already approved returns it unchanged and writes nothing to the audit log.
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+| 404 | No order with this uid or number | `SR order not found with uid: NOPE123` |
+
+---
+
+## 7. Get the approved orders
+
+**Request**
+
+```
+GET /api/v1/sr-orders/approved
+```
+
+**Success: `200 OK`** - an array of [order objects](#order-object-response), every one with `isApprove: true`. Returns `[]` when none are approved yet.
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+
+---
+
+## 8. Get the orders still waiting
+
+**Request**
+
+```
+GET /api/v1/sr-orders/unapproved
+```
+
+**Success: `200 OK`** - an array of [order objects](#order-object-response), every one with `isApprove: false`. Returns `[]` when nothing is waiting.
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+
+---
+
+## 9. Get the lines of one order
 
 Returns just the lines, without the rest of the order. The whole order already carries them, so use this when the lines are all you need - filling the items table on their own, or refreshing it.
 
@@ -439,7 +514,7 @@ Oldest line first. Returns `[]` when the order has no lines.
 
 ---
 
-## 7. Add one line
+## 10. Add one line
 
 Adds a line to an order that already exists. **Nothing else on the order is touched** - no line is deleted and written back.
 
@@ -484,7 +559,7 @@ POST /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
 
 ---
 
-## 8. Update one line
+## 11. Update one line
 
 Changes **only the line named in the URL**, and only the fields sent. Every other line is left exactly as it is.
 
@@ -521,7 +596,7 @@ Sending a different `skuUid` swaps the SKU on that line.
 
 ---
 
-## 9. Remove one line
+## 12. Remove one line
 
 Removes **only that line**. The rest of the order stays as it is.
 

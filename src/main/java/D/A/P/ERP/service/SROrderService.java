@@ -81,6 +81,37 @@ public class SROrderService extends BaseService {
         return srOrderMapper.toResponseList(orders);
     }
 
+    /**
+     * Orders an admin has approved, or the ones still waiting.
+     */
+    public List<SROrderResponse> getByApproved(boolean approved) {
+        List<SROrder> orders = srOrderRepository.findByApproved(approved);
+        log.info("SR orders fetched by approval: approved={}, count={}", approved, orders.size());
+
+        return srOrderMapper.toResponseList(orders);
+    }
+
+    /**
+     * Marks an order approved. Approving one that is already approved changes nothing and writes
+     * no audit entry, so the button can be pressed twice without leaving a confusing trail.
+     */
+    @Transactional
+    public SROrderResponse approve(String orderUid) {
+        SROrder order = findByUid(orderUid);
+        if (order.isApproved()) {
+            return srOrderMapper.toResponse(order);
+        }
+
+        order.setApproved(true);
+        auditService.recordUpdate(RESOURCE, order.getUid(), order.getBuyerOrderNo(),
+                List.of(new AuditChange("isApprove", false, true)));
+
+        SROrder saved = srOrderRepository.saveAndFlush(order);
+        log.info("SR order approved: uid={}, ion={}{}", saved.getUid(), SROrder.ION_PREFIX, saved.getIon());
+
+        return srOrderMapper.toResponse(saved);
+    }
+
     @Transactional
     public SROrderResponse updateByUid(String uid, SROrderUpdateRequest request) {
         SROrder order = findByUid(uid);

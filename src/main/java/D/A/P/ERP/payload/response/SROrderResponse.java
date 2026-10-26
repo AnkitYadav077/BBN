@@ -9,6 +9,7 @@ public record SROrderResponse(
         // the internal order number with SR- in front, e.g. SR-1
         String ion,
         String uid,
+        boolean isApprove,
         String buyer,
         String buyerUid,
         String currency,
