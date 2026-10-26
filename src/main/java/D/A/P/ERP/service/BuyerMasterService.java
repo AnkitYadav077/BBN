@@ -3,6 +3,7 @@ package D.A.P.ERP.service;
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.BuyerMaster;
 import D.A.P.ERP.entity.CurrencyMaster;
+import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.BuyerMasterMapper;
@@ -11,6 +12,7 @@ import D.A.P.ERP.payload.request.BuyerMasterUpdateRequest;
 import D.A.P.ERP.payload.response.BuyerMasterResponse;
 import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.CurrencyMasterRepository;
+import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +31,7 @@ public class BuyerMasterService extends BaseService {
 
     private final BuyerMasterRepository buyerMasterRepository;
     private final CurrencyMasterRepository currencyMasterRepository;
+    private final SKUMasterRepository skuMasterRepository;
     private final BuyerMasterMapper buyerMasterMapper;
     private final AuditService auditService;
 
@@ -90,6 +93,10 @@ public class BuyerMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         BuyerMaster buyer = findByUid(uid);
+        if (skuMasterRepository.existsByBuyer(buyer)) {
+            throw new BadRequestException("Cannot delete buyer " + buyer.getBuyerName() + " because SKUs use it");
+        }
+
         auditService.recordDelete(RESOURCE, uid, buyer.getBuyerName());
         buyerMasterRepository.delete(buyer);
         log.info("Buyer deleted: uid={}, buyerCode={}", uid, buyer.getBuyerCode());

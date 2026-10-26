@@ -1,0 +1,38 @@
+package D.A.P.ERP.payload.response;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record SKUMasterResponse(
+        Long id,
+        String uid,
+        String styleName,
+        String itemCode,
+        String itemType,
+        String itemTypeUid,
+        String buyerSkuName,
+        String barcodeNo,
+        String buyer,
+        String buyerUid,
+        boolean status,
+        String size,
+        String sizeUid,
+        String colour,
+        String colourUid,
+        String loomType,
+        String loomTypeUid,
+        String shape,
+        String shapeUid,
+        String composition,
+        BigDecimal gsm,
+        BigDecimal fgGsm,
+        BigDecimal weight,
+        BigDecimal blankAreaSqFt,
+        String unit,
+        String unitUid,
+        String hsnCode,
+        String description,
+        LocalDateTime createdDate,
+        LocalDateTime lastModifiedDate
+) {
+}
