@@ -5,8 +5,10 @@ import D.A.P.ERP.entity.BuyerMaster;
 import D.A.P.ERP.entity.ColourMaster;
 import D.A.P.ERP.entity.ItemTypeMaster;
 import D.A.P.ERP.entity.LoomTypeMaster;
+import D.A.P.ERP.entity.PStageMaster;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.ShapeMaster;
+import D.A.P.ERP.entity.SkuPstage;
 import D.A.P.ERP.entity.SizeMaster;
 import D.A.P.ERP.entity.UnitMaster;
 import D.A.P.ERP.exception.BadRequestException;
@@ -14,12 +16,16 @@ import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.SKUMasterMapper;
 import D.A.P.ERP.payload.request.SKUMasterCreateRequest;
+import D.A.P.ERP.payload.request.SkuPstageRequest;
+import D.A.P.ERP.payload.request.SkuPstageUpdateRequest;
 import D.A.P.ERP.payload.request.SKUMasterUpdateRequest;
 import D.A.P.ERP.payload.response.SKUMasterResponse;
+import D.A.P.ERP.payload.response.SkuPstageResponse;
 import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.ItemTypeMasterRepository;
 import D.A.P.ERP.repo.LoomTypeMasterRepository;
+import D.A.P.ERP.repo.PStageMasterRepository;
 import D.A.P.ERP.repo.OrderedItemRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.ShapeMasterRepository;
@@ -51,6 +57,7 @@ public class SKUMasterService extends BaseService {
     private final LoomTypeMasterRepository loomTypeMasterRepository;
     private final ShapeMasterRepository shapeMasterRepository;
     private final UnitMasterRepository unitMasterRepository;
+    private final PStageMasterRepository pstageMasterRepository;
     private final OrderedItemRepository orderedItemRepository;
     private final SKUMasterMapper skuMasterMapper;
     private final AuditService auditService;
@@ -143,6 +150,130 @@ public class SKUMasterService extends BaseService {
         auditService.recordDelete(RESOURCE, uid, sku.getItemCode());
         skuMasterRepository.delete(sku);
         log.info("SKU deleted: uid={}, itemCode={}", uid, sku.getItemCode());
+    }
+
+    /**
+     * Every production stage of one SKU, in the order they run.
+     */
+    public List<SkuPstageResponse> getPstages(String skuUid) {
+        SKUMaster sku = findByUid(skuUid);
+        log.info("SKU stages fetched: skuUid={}, count={}", skuUid, sku.getPstages().size());
+
+        return skuMasterMapper.toPstageResponseList(sku.getPstages());
+    }
+
+    /**
+     * Adds one stage to a SKU. Nothing already on it is touched. Leaving the sequence out puts
+     * the stage at the end.
+     */
+    @Transactional
+    public SKUMasterResponse addPstage(String skuUid, SkuPstageRequest request) {
+        SKUMaster sku = findByUid(skuUid);
+        PStageMaster pstage = findPstage(request.pstageUid());
+        validateStageNotAlreadyOn(sku, pstage, null);
+
+        SkuPstage stage = new SkuPstage();
+        stage.setPstage(pstage);
+        stage.setSequence(request.sequence() != null ? request.sequence() : nextSequence(sku));
+        sku.addPstage(stage);
+
+        auditService.recordUpdate(RESOURCE, skuUid, sku.getItemCode(),
+                List.of(new AuditChange("pstageAdded", null, describe(stage))));
+
+        SKUMaster saved = skuMasterRepository.saveAndFlush(sku);
+        log.info("SKU stage added: skuUid={}, pstage={}, sequence={}", skuUid, pstage.getPstageName(),
+                stage.getSequence());
+
+        return skuMasterMapper.toResponse(saved);
+    }
+
+    /**
+     * Updates one stage of a SKU. Only the fields sent change, and only on that stage.
+     */
+    @Transactional
+    public SKUMasterResponse updatePstage(String skuUid, String stageUid, SkuPstageUpdateRequest request) {
+        SKUMaster sku = findByUid(skuUid);
+        SkuPstage stage = findStage(sku, stageUid);
+        List<AuditChange> changes = new java.util.ArrayList<>();
+
+        if (request.pstageUid() != null && !request.pstageUid().equals(stage.getPstage().getUid())) {
+            PStageMaster newPstage = findPstage(request.pstageUid());
+            validateStageNotAlreadyOn(sku, newPstage, stage);
+            changes.add(new AuditChange("pstage", stage.getPstage().getPstageName(), newPstage.getPstageName()));
+            stage.setPstage(newPstage);
+        }
+        if (request.sequence() != null && !request.sequence().equals(stage.getSequence())) {
+            changes.add(new AuditChange("sequence", stage.getSequence(), request.sequence()));
+            stage.setSequence(request.sequence());
+        }
+        if (changes.isEmpty()) {
+            return skuMasterMapper.toResponse(sku);
+        }
+
+        sku.sortPstages();
+
+        List<AuditChange> labelled = changes.stream()
+                .map(change -> new AuditChange(stage.getPstage().getPstageName() + "." + change.getFieldName(),
+                        change.getOldValue(), change.getNewValue()))
+                .toList();
+        auditService.recordUpdate(RESOURCE, skuUid, sku.getItemCode(), labelled);
+
+        SKUMaster saved = skuMasterRepository.saveAndFlush(sku);
+        log.info("SKU stage updated: skuUid={}, stageUid={}", skuUid, stageUid);
+
+        return skuMasterMapper.toResponse(saved);
+    }
+
+    /**
+     * Removes one stage from a SKU and leaves the rest alone.
+     */
+    @Transactional
+    public void deletePstage(String skuUid, String stageUid) {
+        SKUMaster sku = findByUid(skuUid);
+        SkuPstage stage = findStage(sku, stageUid);
+
+        auditService.recordUpdate(RESOURCE, skuUid, sku.getItemCode(),
+                List.of(new AuditChange("pstageRemoved", describe(stage), null)));
+
+        sku.removePstage(stage);
+        skuMasterRepository.saveAndFlush(sku);
+        log.info("SKU stage removed: skuUid={}, stageUid={}", skuUid, stageUid);
+    }
+
+    private static int nextSequence(SKUMaster sku) {
+        return sku.getPstages().stream()
+                .map(SkuPstage::getSequence)
+                .filter(java.util.Objects::nonNull)
+                .mapToInt(Integer::intValue)
+                .max()
+                .orElse(0) + 1;
+    }
+
+    // the unique index would catch this anyway, as a 409 with no explanation
+    private void validateStageNotAlreadyOn(SKUMaster sku, PStageMaster pstage, SkuPstage ignoring) {
+        boolean clash = sku.getPstages().stream()
+                .filter(existing -> existing != ignoring)
+                .anyMatch(existing -> existing.getPstage().getUid().equals(pstage.getUid()));
+        if (clash) {
+            throw new DuplicateResourceException(RESOURCE + " stage", "pstageName", pstage.getPstageName());
+        }
+    }
+
+    private SkuPstage findStage(SKUMaster sku, String stageUid) {
+        return sku.getPstages().stream()
+                .filter(stage -> stageUid.equals(stage.getUid()))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("SKU stage", "uid", stageUid));
+    }
+
+    private PStageMaster findPstage(String uid) {
+        return pstageMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Production stage", "uid", uid));
+    }
+
+    // "Cutting (1)" - enough to recognise the stage in the audit trail
+    private static String describe(SkuPstage stage) {
+        return stage.getPstage().getPstageName() + " (" + stage.getSequence() + ")";
     }
 
     /**

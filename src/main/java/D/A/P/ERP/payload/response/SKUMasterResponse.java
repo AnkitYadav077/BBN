@@ -2,6 +2,7 @@ package D.A.P.ERP.payload.response;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record SKUMasterResponse(
         Long id,
@@ -32,6 +33,7 @@ public record SKUMasterResponse(
         String unitUid,
         String hsnCode,
         String description,
+        List<SkuPstageResponse> pstages,
         LocalDateTime createdDate,
         LocalDateTime lastModifiedDate
 ) {

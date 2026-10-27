@@ -1,17 +1,25 @@
 package D.A.P.ERP.entity;
 
 import D.A.P.ERP.entity.core.BaseEntity;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import org.hibernate.annotations.BatchSize;
+
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 @Entity
 @Table(name = "sku_master")
@@ -85,4 +93,36 @@ public class SKUMaster extends BaseEntity {
 
     @Column(length = 1000)
     private String description;
+
+    /**
+     * The production stages this SKU runs through, in order. They belong to it: deleting the SKU
+     * deletes them, and a stage dropped from this list is deleted too.
+     */
+    @OneToMany(mappedBy = "sku", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sequence, id")
+    @BatchSize(size = 50)
+    private List<SkuPstage> pstages = new ArrayList<>();
+
+    public void addPstage(SkuPstage stage) {
+        stage.setSku(this);
+        pstages.add(stage);
+        sortPstages();
+    }
+
+    /**
+     * Puts the list back in sequence order. The database does this on every load because of the
+     * OrderBy, but a list changed in memory has to be told.
+     */
+    public void sortPstages() {
+        pstages.sort(Comparator.comparing(SkuPstage::getSequence,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+    }
+
+    /**
+     * Drops the stage from the list, which deletes its row because the list uses orphanRemoval.
+     */
+    public void removePstage(SkuPstage stage) {
+        pstages.remove(stage);
+        stage.setSku(null);
+    }
 }

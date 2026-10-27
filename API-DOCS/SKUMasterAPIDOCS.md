@@ -27,6 +27,19 @@ Only `styleName` and `itemCode` are required. **`itemCode` is unique, ignoring c
 
 `status` is `true` unless you create the SKU with `false`. Use it to retire a SKU without deleting it; nothing in the API filters on it yet, so the frontend decides what to hide.
 
+### Production stages
+
+A SKU also carries the **production stages** it runs through, in order - Cutting, then Fabric Weaving, and so on. They come back as `pstages` on every SKU response, and they have their own endpoints under the SKU:
+
+| What you want | Call |
+|---|---|
+| Get a SKU's stages | `GET /api/v1/skus/{uid}/pstages` |
+| Add one stage | `POST /api/v1/skus/{uid}/pstages` |
+| Change one stage | `PATCH /api/v1/skus/{uid}/pstages/{stageUid}` |
+| Take one stage off | `DELETE /api/v1/skus/{uid}/pstages/{stageUid}` |
+
+Each call touches only the stage it names. The full rules are in [PStageMasterAPIDOCS.md](PStageMasterAPIDOCS.md).
+
 Every create, update and delete is written to the audit log (see [AuditLogAPIDOCS.md](AuditLogAPIDOCS.md)).
 
 ## Identifiers
@@ -80,6 +93,20 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
   "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
   "hsnCode": "57050090",
   "description": "Hand loomed wool rug",
+  "pstages": [
+    {
+      "uid": "01M5Y3J7FFKE71N8EBCX22TGF5",
+      "pstage": "Cutting",
+      "pstageUid": "01M5Y3HK5C85MBNGDEETZ9CBVX",
+      "sequence": 1
+    },
+    {
+      "uid": "01M5Y3J7K2CYDX112V8H1KN0ZP",
+      "pstage": "Fabric Weaving",
+      "pstageUid": "01M5Y3HK95S1KHHFHESB40ERZC",
+      "sequence": 2
+    }
+  ],
   "createdDate": "2026-10-26T13:03:24.376731",
   "lastModifiedDate": null
 }
@@ -108,6 +135,7 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 | `unit` / `unitUid` | String / null | Unit name and uid |
 | `hsnCode` | String / null | HSN code |
 | `description` | String / null | Free text |
+| `pstages` | Array | The production stages this SKU runs through, in sequence order; `[]` when it has none. See [PStageMasterAPIDOCS.md](PStageMasterAPIDOCS.md) |
 | `createdDate` | DateTime | When it was created |
 | `lastModifiedDate` | DateTime / null | When it was last updated; `null` if never updated |
 

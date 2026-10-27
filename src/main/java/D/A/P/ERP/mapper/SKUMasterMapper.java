@@ -1,9 +1,11 @@
 package D.A.P.ERP.mapper;
 
 import D.A.P.ERP.entity.SKUMaster;
+import D.A.P.ERP.entity.SkuPstage;
 import D.A.P.ERP.payload.request.SKUMasterCreateRequest;
 import D.A.P.ERP.payload.request.SKUMasterUpdateRequest;
 import D.A.P.ERP.payload.response.SKUMasterResponse;
+import D.A.P.ERP.payload.response.SkuPstageResponse;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -29,6 +31,7 @@ public interface SKUMasterMapper {
     @Mapping(target = "shape", ignore = true)
     @Mapping(target = "unit", ignore = true)
     @Mapping(target = "status", ignore = true)
+    @Mapping(target = "pstages", ignore = true)
     SKUMaster toEntity(SKUMasterCreateRequest request);
 
     @IgnoreBaseEntityFields
@@ -40,6 +43,7 @@ public interface SKUMasterMapper {
     @Mapping(target = "shape", ignore = true)
     @Mapping(target = "unit", ignore = true)
     @Mapping(target = "status", ignore = true)
+    @Mapping(target = "pstages", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntity(SKUMasterUpdateRequest request, @MappingTarget SKUMaster sku);
 
@@ -60,6 +64,12 @@ public interface SKUMasterMapper {
     SKUMasterResponse toResponse(SKUMaster sku);
 
     List<SKUMasterResponse> toResponseList(List<SKUMaster> skus);
+
+    @Mapping(target = "pstage", source = "pstage.pstageName")
+    @Mapping(target = "pstageUid", source = "pstage.uid")
+    SkuPstageResponse toPstageResponse(SkuPstage stage);
+
+    List<SkuPstageResponse> toPstageResponseList(List<SkuPstage> stages);
 
     default LocalDateTime unwrap(Optional<LocalDateTime> value) {
         return value.orElse(null);

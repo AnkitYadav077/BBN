@@ -1,9 +1,12 @@
 package D.A.P.ERP.controller;
 
 import D.A.P.ERP.payload.request.SKUMasterCreateRequest;
+import D.A.P.ERP.payload.request.SkuPstageRequest;
+import D.A.P.ERP.payload.request.SkuPstageUpdateRequest;
 import D.A.P.ERP.payload.request.SKUMasterUpdateRequest;
 import D.A.P.ERP.payload.response.MessageResponse;
 import D.A.P.ERP.payload.response.SKUMasterResponse;
+import D.A.P.ERP.payload.response.SkuPstageResponse;
 import D.A.P.ERP.service.SKUMasterService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -54,5 +57,32 @@ public class SKUMasterController {
     public ResponseEntity<MessageResponse> deleteByUid(@PathVariable String uid) {
         skuMasterService.deleteByUid(uid);
         return ResponseEntity.ok(MessageResponse.of(HttpStatus.OK.value(), "SKU deleted successfully with uid: " + uid));
+    }
+
+    // the production stages of a SKU live under it; they have no resource of their own
+
+    @GetMapping("/{uid}/pstages")
+    public ResponseEntity<List<SkuPstageResponse>> getPstages(@PathVariable String uid) {
+        return ResponseEntity.ok(skuMasterService.getPstages(uid));
+    }
+
+    @PostMapping("/{uid}/pstages")
+    public ResponseEntity<SKUMasterResponse> addPstage(@PathVariable String uid,
+                                                       @Valid @RequestBody SkuPstageRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(skuMasterService.addPstage(uid, request));
+    }
+
+    @PatchMapping("/{uid}/pstages/{stageUid}")
+    public ResponseEntity<SKUMasterResponse> updatePstage(@PathVariable String uid,
+                                                          @PathVariable String stageUid,
+                                                          @Valid @RequestBody SkuPstageUpdateRequest request) {
+        return ResponseEntity.ok(skuMasterService.updatePstage(uid, stageUid, request));
+    }
+
+    @DeleteMapping("/{uid}/pstages/{stageUid}")
+    public ResponseEntity<MessageResponse> deletePstage(@PathVariable String uid, @PathVariable String stageUid) {
+        skuMasterService.deletePstage(uid, stageUid);
+        return ResponseEntity.ok(
+                MessageResponse.of(HttpStatus.OK.value(), "SKU stage deleted successfully with uid: " + stageUid));
     }
 }
