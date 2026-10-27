@@ -9,51 +9,11 @@ Manages sizes: create, list, read, update and delete.
 
 ## How it works
 
-You send the **unit and the measurements**. The server works out the rest:
+**Every field is entered by hand and stored exactly as sent.** Nothing is worked out from anything else - the name is not built from the measurements, and the two areas are not calculated from the length and width. Whatever the form sends is what the database keeps.
 
-| Field | Who fills it |
-|---|---|
-| `unitUid`, `length`, `width`, `height`, `roundShape`, `shrinkPercent` | You |
-| `sizeName`, `sqMeter`, `sqFt` | The server |
-
-Sending `sizeName`, `sqMeter` or `sqFt` has no effect - those fields are not read from the request. They are worked out again from scratch on every update, so they can never drift away from the measurements.
+The only fields the server fills in are the ones every table has: `id`, `uid`, `createdDate` and `lastModifiedDate`.
 
 The unit comes from [UnitMasterAPIDOCS.md](UnitMasterAPIDOCS.md) - `GET /api/v1/units`.
-
-### How `sizeName` is built
-
-| Measurements | `sizeName` |
-|---|---|
-| unit CM, L 120, W 180 | `120 x 180 CM` |
-| unit CM, L 120, W 180, H 5 | `120 x 180 x 5 CM` |
-| unit CM, L 90, round | `90 CM Round` |
-
-The height is only added when it is more than 0. Trailing zeros are dropped, so `120.000` reads as `120`.
-
-**The unit is written exactly as it is named in Unit Master.** A unit created as `cm` gives `120 x 180 cm`; create it as `CM` if you want capitals.
-
-### How the areas are worked out
-
-| Shape | `sqMeter` |
-|---|---|
-| Normal | length x width, converted to metres |
-| Round | the area of a circle whose **diameter is the length**: pi x (length / 2)^2 |
-
-`sqFt` is `sqMeter` divided by 0.09290304. Both are rounded to 6 decimal places.
-
-Worked examples:
-
-```
-unit CM (0.01 m), L 120, W 180
-  -> 1.2 m x 1.8 m = 2.160000 m2 = 23.250047 sq ft
-
-unit CM, L 90, roundShape true
-  -> radius 0.45 m, pi x 0.45^2 = 0.636173 m2 = 6.847709 sq ft
-```
-
-**Both areas come back `null` when the unit has no `metersPerUnit`**, because then there is nothing to convert with. Fix the unit first (see [UnitMasterAPIDOCS.md](UnitMasterAPIDOCS.md)).
-
-`shrinkPercent` is stored as sent and is **not** used in any calculation.
 
 **A size that any SKU uses cannot be deleted.**
 
@@ -103,16 +63,16 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 |---|---|---|
 | `id` | Number | Database id |
 | `uid` | String | Unique public id |
-| `sizeName` | String | Built by the server from the unit and the measurements |
+| `sizeName` | String | The name, as entered |
 | `unit` | String | Name of the unit |
 | `unitUid` | String | `uid` of the unit |
-| `length` | Number / null | Length in that unit; the diameter when the size is round |
+| `length` | Number / null | Length in that unit |
 | `width` | Number / null | Width in that unit |
 | `height` | Number / null | Height in that unit |
 | `roundShape` | Boolean | `true` for a round size |
-| `shrinkPercent` | Number / null | Stored as sent; not used in any calculation |
-| `sqMeter` | Number / null | Area in square metres; `null` when the unit has no `metersPerUnit` |
-| `sqFt` | Number / null | The same area in square feet |
+| `shrinkPercent` | Number / null | Shrink percentage |
+| `sqMeter` | Number / null | Area in square metres, as entered |
+| `sqFt` | Number / null | Area in square feet, as entered |
 | `createdDate` | DateTime | When it was created |
 | `lastModifiedDate` | DateTime / null | When it was last updated; `null` if never updated |
 
@@ -129,22 +89,28 @@ POST /api/v1/sizes
 ```json
 {
   "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
+  "sizeName": "120 x 180 CM",
   "length": 120,
   "width": 180,
   "height": 0,
   "roundShape": false,
-  "shrinkPercent": 2.5
+  "shrinkPercent": 2.5,
+  "sqMeter": 2.16,
+  "sqFt": 23.250047
 }
 ```
 
 | Field | Required | Rules |
 |---|---|---|
 | `unitUid` | Yes | `uid` of an existing unit; `404` if it does not exist |
-| `length` | No | 0 or more, up to 3 decimals. The diameter when `roundShape` is true |
+| `sizeName` | Yes | Max 150 characters |
+| `length` | No | 0 or more, up to 3 decimals |
 | `width` | No | 0 or more, up to 3 decimals |
-| `height` | No | 0 or more, up to 3 decimals. Added to the name only when above 0 |
+| `height` | No | 0 or more, up to 3 decimals |
 | `roundShape` | No | Defaults to `false` |
 | `shrinkPercent` | No | 0 or more, up to 2 decimals |
+| `sqMeter` | No | 0 or more, up to 6 decimals |
+| `sqFt` | No | 0 or more, up to 6 decimals |
 
 **Success: `201 Created`** - returns the [size object](#size-object-response).
 
@@ -152,7 +118,7 @@ POST /api/v1/sizes
 
 | Status | When | `message` |
 |---|---|---|
-| 400 | `unitUid` missing, or a measurement is negative or has too many decimals | `Validation failed` (details in `errors`) |
+| 400 | `unitUid` or `sizeName` missing, or a number is negative or has too many decimals | `Validation failed` (details in `errors`) |
 | 400 | Invalid JSON | `Malformed request body` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No unit with this `unitUid` | `Unit not found with uid: NOPE123` |
@@ -203,7 +169,7 @@ GET /api/v1/sizes/01M5VJ13B76MV585X83Z57VMMW
 
 Send only what changes. A field left out, or sent as `null`, stays as it is.
 
-**The name and both areas are rebuilt from whatever the size ends up with**, so changing a measurement updates them too.
+**Changing a measurement does not touch the name or the areas.** They are separate fields; send them too if they should change.
 
 **Request**
 

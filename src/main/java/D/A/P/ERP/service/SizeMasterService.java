@@ -18,12 +18,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import java.util.function.Consumer;
 
+/**
+ * Sizes are stored exactly as they are sent. The name and the two areas were worked out here
+ * once; they are plain fields now, so whatever the form sends is what is kept.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -31,12 +33,6 @@ import java.util.Objects;
 public class SizeMasterService extends BaseService {
 
     private static final String RESOURCE = "Size";
-
-    // one square foot in square metres, exactly
-    private static final BigDecimal SQ_METERS_PER_SQ_FOOT = new BigDecimal("0.09290304");
-    private static final BigDecimal TWO = new BigDecimal("2");
-    private static final BigDecimal PI = new BigDecimal("3.14159265358979323846");
-    private static final int AREA_SCALE = 6;
 
     private final SizeMasterRepository sizeMasterRepository;
     private final UnitMasterRepository unitMasterRepository;
@@ -48,17 +44,18 @@ public class SizeMasterService extends BaseService {
     public SizeMasterResponse create(SizeMasterCreateRequest request) {
         SizeMaster size = new SizeMaster();
         size.setUnit(findUnitByUid(request.unitUid()));
+        size.setSizeName(request.sizeName().trim());
         size.setLength(request.length());
         size.setWidth(request.width());
         size.setHeight(request.height());
         size.setRoundShape(Boolean.TRUE.equals(request.roundShape()));
         size.setShrinkPercent(request.shrinkPercent());
-        recalculate(size);
+        size.setSqMeter(request.sqMeter());
+        size.setSqFt(request.sqFt());
 
         SizeMaster saved = sizeMasterRepository.save(size);
         auditService.recordCreate(RESOURCE, saved.getUid(), saved.getSizeName());
-        log.info("Size created: uid={}, sizeName={}, sqMeter={}, sqFt={}", saved.getUid(), saved.getSizeName(),
-                saved.getSqMeter(), saved.getSqFt());
+        log.info("Size created: uid={}, sizeName={}", saved.getUid(), saved.getSizeName());
 
         return sizeMasterMapper.toResponse(saved);
     }
@@ -87,10 +84,19 @@ public class SizeMasterService extends BaseService {
             changes.add(new AuditChange("unit", size.getUnit().getUnitName(), newUnit.getUnitName()));
             size.setUnit(newUnit);
         }
+        if (request.sizeName() != null) {
+            String newName = request.sizeName().trim();
+            if (!newName.equals(size.getSizeName())) {
+                changes.add(new AuditChange("sizeName", size.getSizeName(), newName));
+                size.setSizeName(newName);
+            }
+        }
         applyNumber("length", request.length(), size.getLength(), size::setLength, changes);
         applyNumber("width", request.width(), size.getWidth(), size::setWidth, changes);
         applyNumber("height", request.height(), size.getHeight(), size::setHeight, changes);
         applyNumber("shrinkPercent", request.shrinkPercent(), size.getShrinkPercent(), size::setShrinkPercent, changes);
+        applyNumber("sqMeter", request.sqMeter(), size.getSqMeter(), size::setSqMeter, changes);
+        applyNumber("sqFt", request.sqFt(), size.getSqFt(), size::setSqFt, changes);
         if (request.roundShape() != null && request.roundShape() != size.isRoundShape()) {
             changes.add(new AuditChange("roundShape", size.isRoundShape(), request.roundShape()));
             size.setRoundShape(request.roundShape());
@@ -98,15 +104,6 @@ public class SizeMasterService extends BaseService {
         if (changes.isEmpty()) {
             return sizeMasterMapper.toResponse(size);
         }
-
-        // the name and the areas follow the measurements, so they are built again every time
-        String oldName = size.getSizeName();
-        BigDecimal oldSqMeter = size.getSqMeter();
-        BigDecimal oldSqFt = size.getSqFt();
-        recalculate(size);
-        addIfChanged("sizeName", oldName, size.getSizeName(), changes);
-        addIfChanged("sqMeter", oldSqMeter, size.getSqMeter(), changes);
-        addIfChanged("sqFt", oldSqFt, size.getSqFt(), changes);
 
         auditService.recordUpdate(RESOURCE, uid, size.getSizeName(), changes);
 
@@ -130,71 +127,13 @@ public class SizeMasterService extends BaseService {
         log.info("Size deleted: uid={}, sizeName={}", uid, size.getSizeName());
     }
 
-    /**
-     * Builds the name and both areas from the unit and the measurements.
-     */
-    private void recalculate(SizeMaster size) {
-        size.setSizeName(buildSizeName(size));
-        size.setSqMeter(calculateSqMeter(size));
-        size.setSqFt(size.getSqMeter() == null ? null
-                : size.getSqMeter().divide(SQ_METERS_PER_SQ_FOOT, AREA_SCALE, RoundingMode.HALF_UP));
-    }
-
-    /**
-     * "120 x 180 CM", with the height added when there is one, and "90 CM Round" for a round size.
-     */
-    private static String buildSizeName(SizeMaster size) {
-        String unitName = size.getUnit().getUnitName();
-        if (size.isRoundShape()) {
-            return plain(size.getLength()) + " " + unitName + " Round";
-        }
-
-        StringBuilder name = new StringBuilder(plain(size.getLength())).append(" x ").append(plain(size.getWidth()));
-        if (isPositive(size.getHeight())) {
-            name.append(" x ").append(plain(size.getHeight()));
-        }
-        return name.append(" ").append(unitName).toString();
-    }
-
-    /**
-     * Length times width, or the area of a circle whose diameter is the length when the size is
-     * round. Null when the unit has no metersPerUnit, because then nothing can be converted.
-     */
-    private static BigDecimal calculateSqMeter(SizeMaster size) {
-        BigDecimal metersPerUnit = size.getUnit().getMetersPerUnit();
-        if (metersPerUnit == null) {
-            return null;
-        }
-
-        if (size.isRoundShape()) {
-            if (!isPositive(size.getLength())) {
-                return BigDecimal.ZERO.setScale(AREA_SCALE, RoundingMode.HALF_UP);
-            }
-            BigDecimal radius = size.getLength().multiply(metersPerUnit).divide(TWO, MathContext.DECIMAL64);
-            return PI.multiply(radius).multiply(radius).setScale(AREA_SCALE, RoundingMode.HALF_UP);
-        }
-
-        if (!isPositive(size.getLength()) || !isPositive(size.getWidth())) {
-            return BigDecimal.ZERO.setScale(AREA_SCALE, RoundingMode.HALF_UP);
-        }
-        return size.getLength().multiply(metersPerUnit)
-                .multiply(size.getWidth().multiply(metersPerUnit))
-                .setScale(AREA_SCALE, RoundingMode.HALF_UP);
-    }
-
     private static void applyNumber(String fieldName, BigDecimal newValue, BigDecimal oldValue,
-                                    java.util.function.Consumer<BigDecimal> setter, List<AuditChange> changes) {
+                                    Consumer<BigDecimal> setter, List<AuditChange> changes) {
         if (newValue == null || (oldValue != null && oldValue.compareTo(newValue) == 0)) {
             return;
         }
         changes.add(new AuditChange(fieldName, plainOrNull(oldValue), plain(newValue)));
         setter.accept(newValue);
-    }
-
-    private static void addIfChanged(String fieldName, Object oldValue, Object newValue, List<AuditChange> changes) {
-        if (!Objects.equals(String.valueOf(oldValue), String.valueOf(newValue))) {
-            changes.add(new AuditChange(fieldName, oldValue, newValue));
-        }
     }
 
     private SizeMaster findByUid(String uid) {
@@ -203,21 +142,13 @@ public class SizeMasterService extends BaseService {
     }
 
     private UnitMaster findUnitByUid(String unitUid) {
-        UnitMaster unit = unitMasterRepository.findByUid(unitUid)
+        return unitMasterRepository.findByUid(unitUid)
                 .orElseThrow(() -> new ResourceNotFoundException("Unit", "uid", unitUid));
-        if (unit.getUnitName().isBlank()) {
-            throw new BadRequestException("Unit " + unitUid + " has no name");
-        }
-        return unit;
     }
 
-    private static boolean isPositive(BigDecimal value) {
-        return value != null && value.compareTo(BigDecimal.ZERO) > 0;
-    }
-
-    // 120.000 -> "120", 0.500 -> "0.5", null -> "0"
+    // 120.000 -> "120", 0.500 -> "0.5"
     private static String plain(BigDecimal value) {
-        return value == null ? "0" : value.stripTrailingZeros().toPlainString();
+        return value == null ? null : value.stripTrailingZeros().toPlainString();
     }
 
     private static String plainOrNull(BigDecimal value) {

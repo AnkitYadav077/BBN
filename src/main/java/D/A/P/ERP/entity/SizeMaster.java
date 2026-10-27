@@ -14,8 +14,8 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 /**
- * A size is described by its unit and its measurements. The name and the two areas are worked
- * out by the service from those, never sent in: see SizeMasterService.
+ * A size is described by its unit and its measurements. Every field here is entered by hand,
+ * including the name and the two areas - nothing is worked out from anything else.
  */
 @Entity
 @Table(name = "size_master")
@@ -43,11 +43,10 @@ public class SizeMaster extends BaseEntity {
     @Column(precision = 6, scale = 2)
     private BigDecimal shrinkPercent;
 
-    // built from the unit and the measurements, e.g. "120 x 180 CM"
+    // entered, e.g. "120 x 180 CM"
     @Column(nullable = false, length = 150)
     private String sizeName;
 
-    // empty when the unit has no metersPerUnit, because then the area cannot be worked out
     @Column(precision = 18, scale = 6)
     private BigDecimal sqMeter;
 

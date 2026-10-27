@@ -8,12 +8,15 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 /**
- * sizeName, sqMeter and sqFt are not accepted here: the server works them out.
+ * Every field is stored exactly as sent. Nothing is worked out by the server.
  */
 public record SizeMasterCreateRequest(
 
         @NotBlank @Size(min = 1, max = 64)
         String unitUid,
+
+        @NotBlank @Size(max = 150)
+        String sizeName,
 
         @PositiveOrZero @Digits(integer = 9, fraction = 3)
         BigDecimal length,
@@ -27,6 +30,12 @@ public record SizeMasterCreateRequest(
         Boolean roundShape,
 
         @PositiveOrZero @Digits(integer = 4, fraction = 2)
-        BigDecimal shrinkPercent
+        BigDecimal shrinkPercent,
+
+        @PositiveOrZero @Digits(integer = 12, fraction = 6)
+        BigDecimal sqMeter,
+
+        @PositiveOrZero @Digits(integer = 12, fraction = 6)
+        BigDecimal sqFt
 ) {
 }

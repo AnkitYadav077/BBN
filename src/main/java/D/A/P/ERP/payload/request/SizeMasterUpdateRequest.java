@@ -7,13 +7,15 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
 /**
- * Partial update: only non-null fields are applied. The name and the two areas are worked out
- * again from whatever the size ends up with.
+ * Partial update: only non-null fields are applied, and each is stored exactly as sent.
  */
 public record SizeMasterUpdateRequest(
 
         @Size(min = 1, max = 64)
         String unitUid,
+
+        @Size(min = 1, max = 150)
+        String sizeName,
 
         @PositiveOrZero @Digits(integer = 9, fraction = 3)
         BigDecimal length,
@@ -27,6 +29,12 @@ public record SizeMasterUpdateRequest(
         Boolean roundShape,
 
         @PositiveOrZero @Digits(integer = 4, fraction = 2)
-        BigDecimal shrinkPercent
+        BigDecimal shrinkPercent,
+
+        @PositiveOrZero @Digits(integer = 12, fraction = 6)
+        BigDecimal sqMeter,
+
+        @PositiveOrZero @Digits(integer = 12, fraction = 6)
+        BigDecimal sqFt
 ) {
 }
