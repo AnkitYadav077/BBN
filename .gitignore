@@ -32,3 +32,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Uploaded files (local dev; production writes to the Railway volume) ###
+SKU Image/

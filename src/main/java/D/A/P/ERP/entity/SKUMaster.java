@@ -8,6 +8,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.Getter;
@@ -93,6 +94,27 @@ public class SKUMaster extends BaseEntity {
 
     @Column(length = 1000)
     private String description;
+
+    /**
+     * The one picture of this SKU, or null when nobody has uploaded one. It belongs to the SKU:
+     * deleting the SKU deletes the row, and {@link #setImage} replaces whatever was there.
+     */
+    @OneToOne(mappedBy = "sku", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private SkuImage image;
+
+    /**
+     * Puts the image on the SKU, dropping the one already there. The old row is deleted because
+     * the link uses orphanRemoval; its file is deleted by the service.
+     */
+    public void setImage(SkuImage newImage) {
+        if (image != null) {
+            image.setSku(null);
+        }
+        if (newImage != null) {
+            newImage.setSku(this);
+        }
+        image = newImage;
+    }
 
     /**
      * The production stages this SKU runs through, in order. They belong to it: deleting the SKU

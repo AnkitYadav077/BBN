@@ -36,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -60,10 +61,22 @@ public class SKUMasterService extends BaseService {
     private final PStageMasterRepository pstageMasterRepository;
     private final OrderedItemRepository orderedItemRepository;
     private final SKUMasterMapper skuMasterMapper;
+    private final SkuImageService skuImageService;
     private final AuditService auditService;
 
+    // annotated as well as the method it calls: a self call goes straight past the proxy, so
+    // without this the class level readOnly = true would still be in force
     @Transactional
     public SKUMasterResponse create(SKUMasterCreateRequest request) {
+        return create(request, null);
+    }
+
+    /**
+     * Creates a SKU, with its picture when one was uploaded alongside it. Leaving the image out
+     * is fine; it can be added later through {@code POST /api/v1/skus/{uid}/image}.
+     */
+    @Transactional
+    public SKUMasterResponse create(SKUMasterCreateRequest request, MultipartFile image) {
         validateUniqueItemCode(request.itemCode());
 
         SKUMaster sku = skuMasterMapper.toEntity(request);
@@ -77,10 +90,14 @@ public class SKUMasterService extends BaseService {
         sku.setShape(findOrNull(request.shapeUid(), this::findShape));
         sku.setUnit(findOrNull(request.unitUid(), this::findUnit));
 
+        // saved first because the image is filed under the SKU's uid, which is set on insert
         SKUMaster saved = skuMasterRepository.save(sku);
         auditService.recordCreate(RESOURCE, saved.getUid(), saved.getItemCode());
-        log.info("SKU created: uid={}, itemCode={}, styleName={}", saved.getUid(), saved.getItemCode(),
-                saved.getStyleName());
+        if (image != null && !image.isEmpty()) {
+            skuImageService.attach(saved, image);
+        }
+        log.info("SKU created: uid={}, itemCode={}, styleName={}, withImage={}", saved.getUid(),
+                saved.getItemCode(), saved.getStyleName(), saved.getImage() != null);
 
         return skuMasterMapper.toResponse(saved);
     }
@@ -148,6 +165,8 @@ public class SKUMasterService extends BaseService {
         }
 
         auditService.recordDelete(RESOURCE, uid, sku.getItemCode());
+        // the row goes with the SKU; the file has to be deleted by hand, once this commits
+        skuImageService.deleteFileOf(sku);
         skuMasterRepository.delete(sku);
         log.info("SKU deleted: uid={}, itemCode={}", uid, sku.getItemCode());
     }

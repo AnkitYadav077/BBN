@@ -35,6 +35,19 @@ Lines have no API of their own - they are reached through the order:
 
 **Each call touches only the line it names.** Adding a fifth line leaves the other four exactly as they were - same rows, same `uid`s - and updating one line does not rewrite the rest. The order's own `PATCH` does not accept `items` at all, so there is no way to wipe the table and write it back.
 
+### Pictures on a line
+
+Every line carries the picture of its SKU, as `imagePath` and `imageUrl`, so an order's items table can be drawn with thumbnails from the one response - no extra call per line. Both are `null` when that SKU has no picture.
+
+`imageUrl` is the one to show. It needs the usual `Authorization: Bearer <token>` header, so fetch it and hand the browser a blob rather than pointing an `<img src>` straight at it:
+
+```js
+const res = await fetch(line.imageUrl, { headers: { Authorization: `Bearer ${token}` } });
+img.src = URL.createObjectURL(await res.blob());
+```
+
+Pictures belong to the SKU, not to the order: they are uploaded and changed through the SKU APIs, and a change there shows up on every line using that SKU. See [SKUMasterAPIDOCS.md](SKUMasterAPIDOCS.md#images).
+
 Deleting the order deletes its lines with it.
 
 ### Approval
@@ -134,6 +147,8 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
       "sku": "SK-2001",
       "skuUid": "01M5VPGTW9B0NE5HJFY8D7QT8X",
       "styleName": "Style 1",
+      "imagePath": "01M5VPGTW9B0NE5HJFY8D7QT8X/rugs.webp",
+      "imageUrl": "/api/v1/skus/01M5VPGTW9B0NE5HJFY8D7QT8X/image/file",
       "qty": 10.000,
       "rate": 1.0000,
       "prodHead": "Prod Head One",
@@ -373,6 +388,8 @@ Lines come back inside the order, in the order they were added:
   "sku": "SK-2001",
   "skuUid": "01M5VPGTW9B0NE5HJFY8D7QT8X",
   "styleName": "Style 1",
+  "imagePath": "01M5VPGTW9B0NE5HJFY8D7QT8X/rugs.webp",
+  "imageUrl": "/api/v1/skus/01M5VPGTW9B0NE5HJFY8D7QT8X/image/file",
   "qty": 10.000,
   "rate": 1.0000,
   "prodHead": "Prod Head One",
@@ -389,6 +406,8 @@ Lines come back inside the order, in the order they were added:
 | `sku` | String | Item code of the SKU |
 | `skuUid` | String | `uid` of the SKU |
 | `styleName` | String | Style name of the SKU, so the table can show it without another call |
+| `imagePath` | String / null | Where the SKU's picture sits in storage; `null` when that SKU has none |
+| `imageUrl` | String / null | The API path that serves the SKU's picture; `null` when it has none. **This is the one to show** - see [Pictures on a line](#pictures-on-a-line) |
 | `qty` | Number / null | Quantity ordered |
 | `rate` | Number / null | Rate for this order |
 | `prodHead` | String / null | Name of the production head for this line |
@@ -479,6 +498,8 @@ GET /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
     "sku": "DEMO-A",
     "skuUid": "01M5VQ5F933ZYZ7K6ZVYYHKRGH",
     "styleName": "Style A",
+    "imagePath": "01M5VQ5F933ZYZ7K6ZVYYHKRGH/rug-a.webp",
+    "imageUrl": "/api/v1/skus/01M5VQ5F933ZYZ7K6ZVYYHKRGH/image/file",
     "qty": 10.000,
     "rate": 1.5000,
     "prodHead": null,
@@ -492,6 +513,8 @@ GET /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
     "sku": "DEMO-B",
     "skuUid": "01M5VQ5FBPW5RPRGQ5EGVJKAS5",
     "styleName": "Style B",
+    "imagePath": null,
+    "imageUrl": null,
     "qty": 20.000,
     "rate": 2.5000,
     "prodHead": null,

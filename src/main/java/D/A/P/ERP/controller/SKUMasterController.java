@@ -6,11 +6,16 @@ import D.A.P.ERP.payload.request.SkuPstageUpdateRequest;
 import D.A.P.ERP.payload.request.SKUMasterUpdateRequest;
 import D.A.P.ERP.payload.response.MessageResponse;
 import D.A.P.ERP.payload.response.SKUMasterResponse;
+import D.A.P.ERP.payload.response.SkuImageResponse;
 import D.A.P.ERP.payload.response.SkuPstageResponse;
 import D.A.P.ERP.service.SKUMasterService;
+import D.A.P.ERP.service.SkuImageService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,7 +25,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -31,10 +38,23 @@ import java.util.List;
 public class SKUMasterController {
 
     private final SKUMasterService skuMasterService;
+    private final SkuImageService skuImageService;
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SKUMasterResponse> create(@Valid @RequestBody SKUMasterCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(skuMasterService.create(request));
+    }
+
+    /**
+     * Creates a SKU and uploads its picture in one call: the {@code sku} part carries the same
+     * JSON the plain create takes, the {@code image} part the file. The image part is optional,
+     * so this form works for a SKU without a picture too.
+     */
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<SKUMasterResponse> createWithImage(
+            @Valid @RequestPart("sku") SKUMasterCreateRequest request,
+            @RequestPart(name = "image", required = false) MultipartFile image) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(skuMasterService.create(request, image));
     }
 
     @GetMapping("/{uid}")
@@ -57,6 +77,40 @@ public class SKUMasterController {
     public ResponseEntity<MessageResponse> deleteByUid(@PathVariable String uid) {
         skuMasterService.deleteByUid(uid);
         return ResponseEntity.ok(MessageResponse.of(HttpStatus.OK.value(), "SKU deleted successfully with uid: " + uid));
+    }
+
+    // the one picture of a SKU lives under it, as its details, its file and nothing else
+
+    @PostMapping(path = "/{uid}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<SkuImageResponse> uploadImage(@PathVariable String uid,
+                                                        @RequestPart("image") MultipartFile image) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(skuImageService.upload(uid, image));
+    }
+
+    @GetMapping("/{uid}/image")
+    public ResponseEntity<SkuImageResponse> getImage(@PathVariable String uid) {
+        return ResponseEntity.ok(skuImageService.getBySkuUid(uid));
+    }
+
+    /**
+     * The picture itself, as WebP bytes. Shown inline, so the frontend can point an image tag at
+     * it once it has added the token.
+     */
+    @GetMapping("/{uid}/image/file")
+    public ResponseEntity<byte[]> getImageFile(@PathVariable String uid) {
+        SkuImageService.ImageFile file = skuImageService.download(uid);
+        return ResponseEntity.ok()
+                .contentType(MediaType.valueOf("image/webp"))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.inline().filename(file.fileName()).build().toString())
+                .body(file.bytes());
+    }
+
+    @DeleteMapping("/{uid}/image")
+    public ResponseEntity<MessageResponse> deleteImage(@PathVariable String uid) {
+        skuImageService.delete(uid);
+        return ResponseEntity.ok(
+                MessageResponse.of(HttpStatus.OK.value(), "SKU image deleted successfully for uid: " + uid));
     }
 
     // the production stages of a SKU live under it; they have no resource of their own

@@ -2,10 +2,12 @@ package D.A.P.ERP.mapper;
 
 import D.A.P.ERP.entity.OrderedItem;
 import D.A.P.ERP.entity.SROrder;
+import D.A.P.ERP.entity.SkuImage;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SROrderUpdateRequest;
 import D.A.P.ERP.payload.response.OrderedItemResponse;
 import D.A.P.ERP.payload.response.SROrderResponse;
+import D.A.P.ERP.utils.SkuImageUrl;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -65,6 +67,8 @@ public interface SROrderMapper {
     @Mapping(target = "sku", source = "sku.itemCode")
     @Mapping(target = "skuUid", source = "sku.uid")
     @Mapping(target = "styleName", source = "sku.styleName")
+    @Mapping(target = "imagePath", source = "sku.image.imagePath")
+    @Mapping(target = "imageUrl", source = "sku.image", qualifiedByName = "skuImageUrl")
     @Mapping(target = "prodHead", source = "prodHead.username")
     @Mapping(target = "prodHeadUid", source = "prodHead.uid")
     OrderedItemResponse toItemResponse(OrderedItem item);
@@ -74,6 +78,14 @@ public interface SROrderMapper {
     @Named("prefixedIon")
     default String prefixedIon(Long ion) {
         return ion == null ? null : SROrder.ION_PREFIX + ion;
+    }
+
+    /**
+     * The download URL of the SKU's image, or null when it has none.
+     */
+    @Named("skuImageUrl")
+    default String skuImageUrl(SkuImage image) {
+        return image == null || image.getSku() == null ? null : SkuImageUrl.of(image.getSku().getUid());
     }
 
     default LocalDateTime unwrap(Optional<LocalDateTime> value) {

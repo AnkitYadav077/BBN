@@ -7,6 +7,8 @@ public record OrderedItemResponse(
         String sku,
         String skuUid,
         String styleName,
+        String imagePath,
+        String imageUrl,
         BigDecimal qty,
         BigDecimal rate,
         String prodHead,

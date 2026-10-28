@@ -33,6 +33,8 @@ public record SKUMasterResponse(
         String unitUid,
         String hsnCode,
         String description,
+        String imagePath,
+        String imageUrl,
         List<SkuPstageResponse> pstages,
         LocalDateTime createdDate,
         LocalDateTime lastModifiedDate

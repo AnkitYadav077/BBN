@@ -1,16 +1,19 @@
 package D.A.P.ERP.mapper;
 
 import D.A.P.ERP.entity.SKUMaster;
+import D.A.P.ERP.entity.SkuImage;
 import D.A.P.ERP.entity.SkuPstage;
 import D.A.P.ERP.payload.request.SKUMasterCreateRequest;
 import D.A.P.ERP.payload.request.SKUMasterUpdateRequest;
 import D.A.P.ERP.payload.response.SKUMasterResponse;
 import D.A.P.ERP.payload.response.SkuPstageResponse;
+import D.A.P.ERP.utils.SkuImageUrl;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 import org.mapstruct.MappingTarget;
+import org.mapstruct.Named;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 
@@ -32,6 +35,7 @@ public interface SKUMasterMapper {
     @Mapping(target = "unit", ignore = true)
     @Mapping(target = "status", ignore = true)
     @Mapping(target = "pstages", ignore = true)
+    @Mapping(target = "image", ignore = true)
     SKUMaster toEntity(SKUMasterCreateRequest request);
 
     @IgnoreBaseEntityFields
@@ -44,6 +48,7 @@ public interface SKUMasterMapper {
     @Mapping(target = "unit", ignore = true)
     @Mapping(target = "status", ignore = true)
     @Mapping(target = "pstages", ignore = true)
+    @Mapping(target = "image", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntity(SKUMasterUpdateRequest request, @MappingTarget SKUMaster sku);
 
@@ -61,6 +66,8 @@ public interface SKUMasterMapper {
     @Mapping(target = "shapeUid", source = "shape.uid")
     @Mapping(target = "unit", source = "unit.unitName")
     @Mapping(target = "unitUid", source = "unit.uid")
+    @Mapping(target = "imagePath", source = "image.imagePath")
+    @Mapping(target = "imageUrl", source = "image", qualifiedByName = "skuImageUrl")
     SKUMasterResponse toResponse(SKUMaster sku);
 
     List<SKUMasterResponse> toResponseList(List<SKUMaster> skus);
@@ -70,6 +77,14 @@ public interface SKUMasterMapper {
     SkuPstageResponse toPstageResponse(SkuPstage stage);
 
     List<SkuPstageResponse> toPstageResponseList(List<SkuPstage> stages);
+
+    /**
+     * The download URL of the SKU's image, or null when it has none.
+     */
+    @Named("skuImageUrl")
+    default String skuImageUrl(SkuImage image) {
+        return image == null || image.getSku() == null ? null : SkuImageUrl.of(image.getSku().getUid());
+    }
 
     default LocalDateTime unwrap(Optional<LocalDateTime> value) {
         return value.orElse(null);

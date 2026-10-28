@@ -16,11 +16,13 @@ import java.util.Optional;
 
 public interface SKUMasterRepository extends JpaRepository<SKUMaster, Long> {
 
-    // every link is shown in the response, so fetch them all in the same query
-    @EntityGraph(attributePaths = {"itemType", "buyer", "size", "size.unit", "colour", "loomType", "shape", "unit"})
+    // every link is shown in the response, and so is the image, so fetch them in the same query
+    @EntityGraph(attributePaths = {"itemType", "buyer", "size", "size.unit", "colour", "loomType", "shape", "unit",
+            "image"})
     Optional<SKUMaster> findByUid(String uid);
 
-    @EntityGraph(attributePaths = {"itemType", "buyer", "size", "size.unit", "colour", "loomType", "shape", "unit"})
+    @EntityGraph(attributePaths = {"itemType", "buyer", "size", "size.unit", "colour", "loomType", "shape", "unit",
+            "image"})
     @Override
     List<SKUMaster> findAll();
 

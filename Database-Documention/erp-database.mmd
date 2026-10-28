@@ -7,6 +7,7 @@ erDiagram
     SKU_MASTER ||--o{ ORDERED_ITEM : "sku_id"
     SR_ORDER ||--o{ ORDERED_ITEM : "sr_order_id"
     UNIT_MASTER ||--o{ SIZE_MASTER : "unit_id"
+    SKU_MASTER ||--o| SKU_IMAGE : "sku_id"
     BUYER_MASTER ||--o{ SKU_MASTER : "buyer_id"
     COLOUR_MASTER ||--o{ SKU_MASTER : "colour_id"
     ITEM_TYPE_MASTER ||--o{ SKU_MASTER : "item_type_id"
@@ -185,6 +186,22 @@ erDiagram
         bigint created_by_id FK
         bigint last_modified_by_id FK
         bigint unit_id FK
+    }
+    SKU_IMAGE {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(255) converted_file_name
+        varchar(20) converted_format
+        bigint converted_size_bytes
+        varchar(500) image_path
+        varchar(255) original_file_name
+        varchar(20) original_format
+        bigint original_size_bytes
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint sku_id FK
     }
     SKU_MASTER {
         bigint id PK
