@@ -20,7 +20,8 @@ import java.time.Instant;
 @NoArgsConstructor
 public class UserMaster extends BaseEntity {
 
-    @Column(nullable = false, length = 100)
+    // two users cannot share a name, ignoring case
+    @Column(nullable = false, unique = true, length = 100)
     private String username;
 
     @Column(nullable = false, unique = true, length = 128)

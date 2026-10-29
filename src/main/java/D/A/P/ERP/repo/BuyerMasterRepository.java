@@ -20,5 +20,7 @@ public interface BuyerMasterRepository extends JpaRepository<BuyerMaster, Long> 
 
     boolean existsByBuyerCode(String buyerCode);
 
+    boolean existsByBuyerNameIgnoreCase(String buyerName);
+
     boolean existsByCurrency(CurrencyMaster currency);
 }

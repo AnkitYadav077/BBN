@@ -43,8 +43,8 @@ public class SizeMaster extends BaseEntity {
     @Column(precision = 6, scale = 2)
     private BigDecimal shrinkPercent;
 
-    // entered, e.g. "120 x 180 CM"
-    @Column(nullable = false, length = 150)
+    // entered, e.g. "120 x 180 CM"; two rows cannot differ only by case
+    @Column(nullable = false, unique = true, length = 150)
     private String sizeName;
 
     @Column(precision = 18, scale = 6)

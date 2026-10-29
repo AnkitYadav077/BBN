@@ -63,7 +63,7 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 |---|---|---|
 | `id` | Number | Database id |
 | `uid` | String | Unique public id |
-| `sizeName` | String | The name, as entered |
+| `sizeName` | String | The name, as entered (unique, ignoring case) |
 | `unit` | String | Name of the unit |
 | `unitUid` | String | `uid` of the unit |
 | `length` | Number / null | Length in that unit |
@@ -103,7 +103,7 @@ POST /api/v1/sizes
 | Field | Required | Rules |
 |---|---|---|
 | `unitUid` | Yes | `uid` of an existing unit; `404` if it does not exist |
-| `sizeName` | Yes | Max 150 characters |
+| `sizeName` | Yes | Max 150 characters. **Unique, ignoring case** - `120 x 180 CM` and `120 X 180 cm` are the same name |
 | `length` | No | 0 or more, up to 3 decimals |
 | `width` | No | 0 or more, up to 3 decimals |
 | `height` | No | 0 or more, up to 3 decimals |
@@ -122,6 +122,7 @@ POST /api/v1/sizes
 | 400 | Invalid JSON | `Malformed request body` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No unit with this `unitUid` | `Unit not found with uid: NOPE123` |
+| 409 | A size with this name already exists | `Size already exists with sizeName: 120 x 180 CM` |
 | 415 | Body not sent as JSON | `Content-Type must be application/json` |
 
 ---
@@ -197,6 +198,7 @@ PATCH /api/v1/sizes/01M5VJ13B76MV585X83Z57VMMW
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No size with this uid | `Size not found with uid: 01M5VJ13B76MV585X83Z57VMMW` |
 | 404 | No unit with the `unitUid` you sent | `Unit not found with uid: NOPE123` |
+| 409 | Another size already has this name | `Size already exists with sizeName: 90 x 150 CM` |
 
 ---
 

@@ -28,6 +28,8 @@ public interface SKUMasterRepository extends JpaRepository<SKUMaster, Long> {
 
     boolean existsByItemCodeIgnoreCase(String itemCode);
 
+    boolean existsByBarcodeNoIgnoreCase(String barcodeNo);
+
     boolean existsByItemType(ItemTypeMaster itemType);
 
     boolean existsByBuyer(BuyerMaster buyer);

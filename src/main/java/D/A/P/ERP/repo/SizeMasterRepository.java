@@ -18,5 +18,7 @@ public interface SizeMasterRepository extends JpaRepository<SizeMaster, Long> {
     @Override
     List<SizeMaster> findAll();
 
+    boolean existsBySizeNameIgnoreCase(String sizeName);
+
     boolean existsByUnit(UnitMaster unit);
 }

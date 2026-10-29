@@ -20,6 +20,7 @@ public class CurrencyMaster extends BaseEntity {
     private String currencyCode;
 
     // the readable name shown next to the code, e.g. US Dollar
-    @Column(length = 50)
+    // optional, but no two currencies may share one, ignoring case
+    @Column(unique = true, length = 50)
     private String currencyName;
 }

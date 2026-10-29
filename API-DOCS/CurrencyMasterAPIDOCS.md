@@ -65,7 +65,7 @@ POST, GET and PATCH return currencies in this shape (DELETE returns a message).
 | `id` | Number | Database id |
 | `uid` | String | Unique public id |
 | `currencyCode` | String | 3-letter code in upper case (unique) |
-| `currencyName` | String / null | Readable name, e.g. `US Dollar` |
+| `currencyName` | String / null | Readable name, e.g. `US Dollar` (unique, ignoring case) |
 | `createdDate` | DateTime | When the currency was created |
 | `lastModifiedDate` | DateTime / null | When it was last updated; `null` if never updated |
 
@@ -89,7 +89,7 @@ POST /api/v1/currencies
 | Field | Required | Rules |
 |---|---|---|
 | `currencyCode` | Yes | Exactly 3 letters. Saved in upper case. Must not already exist |
-| `currencyName` | No | Max 50 characters |
+| `currencyName` | No | Max 50 characters. **Unique, ignoring case** when given; any number of currencies may have none |
 
 **Success: `201 Created`**
 
@@ -112,6 +112,7 @@ POST /api/v1/currencies
 | 400 | Invalid JSON | `Malformed request body` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 409 | Currency code already exists | `Currency already exists with currencyCode: USD` |
+| 409 | Another currency already has this name | `Currency already exists with currencyName: US Dollar` |
 | 415 | Body not sent as JSON | `Content-Type must be application/json` |
 
 ---
@@ -178,7 +179,7 @@ PATCH /api/v1/currencies/01M5H33D9GBVJ297S0NB8NVEH5
 | Field | Required | Rules |
 |---|---|---|
 | `currencyCode` | No | Same rules as create |
-| `currencyName` | No | Max 50 characters |
+| `currencyName` | No | Max 50 characters. **Unique, ignoring case** when given; any number of currencies may have none |
 
 **Success: `200 OK`**
 
@@ -192,6 +193,7 @@ Returns the updated [currency object](#currency-object-response). If nothing act
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No currency with this uid | `Currency not found with uid: 01M5H33D9GBVJ297S0NB8NVEH5` |
 | 409 | Another currency already has this code | `Currency already exists with currencyCode: EUR` |
+| 409 | Another currency already has this name | `Currency already exists with currencyName: Euro` |
 
 ---
 

@@ -74,7 +74,7 @@ POST, GET and PATCH return users in this shape (DELETE returns a message). The p
 |---|---|---|
 | `id` | Number | Database id |
 | `uid` | String | Unique public id |
-| `username` | String | Full name of the user |
+| `username` | String | Full name of the user (unique, ignoring case) |
 | `email` | String | Email address (unique) |
 | `role` | String | Name of the user's role, e.g. `SUPER_ADMIN`, `ADMIN`, `EMPLOYEE` |
 | `roleUid` | String | `uid` of the user's role (see [RoleMasterAPIDOCS.md](RoleMasterAPIDOCS.md)) |
@@ -114,7 +114,7 @@ POST /api/v1/superadmin
 
 | Field | Required | Rules |
 |---|---|---|
-| `username` | Yes | Max 100 characters |
+| `username` | Yes | Max 100 characters. **Unique, ignoring case** - no two users may share a name |
 | `email` | Yes | Valid email, max 128 characters, must not already exist |
 | `unit` | No | Max 100 characters |
 | `departmentUid` | No | `uid` of an existing department (see [DepartmentMasterAPIDOCS.md](DepartmentMasterAPIDOCS.md)); `404` if it does not exist |
@@ -154,6 +154,7 @@ POST /api/v1/superadmin
 | 415 | Body not sent as JSON | `Content-Type must be application/json` |
 | 401 | Token missing, invalid or expired | `Authentication token is missing` / `Invalid or expired token` |
 | 403 | Your role is not allowed to use this API | `You do not have permission to access this API` |
+| 409 | Username already used | `User already exists with username: Amit Kumar` |
 | 409 | Email already used | `User already exists with email: amit.superadmin@company.com` |
 | 409 | Login id already used | `User already exists with loginId: amit.superadmin` |
 | 409 | Phone number already used | `User already exists with phoneNo: 9000000001` |
@@ -187,7 +188,7 @@ POST /api/v1/users
 
 | Field | Required | Rules |
 |---|---|---|
-| `username` | Yes | Max 100 characters |
+| `username` | Yes | Max 100 characters. **Unique, ignoring case** - no two users may share a name |
 | `email` | Yes | Valid email, max 128 characters, must not already exist |
 | `roleUid` | Yes | `uid` of an existing role from `GET /api/v1/roles`. The `SUPER_ADMIN` role is not allowed here |
 | `unit` | No | Max 100 characters |
@@ -214,6 +215,7 @@ Returns the created [user object](#user-object-response), with `createdByUid` se
 | 415 | Body not sent as JSON | `Content-Type must be application/json` |
 | 401 | Token missing, invalid or expired | `Authentication token is missing` / `Invalid or expired token` |
 | 403 | Your role is not allowed to use this API | `You do not have permission to access this API` |
+| 409 | Username already used | `User already exists with username: Rahul Sharma` |
 | 409 | Email already used | `User already exists with email: rahul.sharma@company.com` |
 | 409 | Login id already used | `User already exists with loginId: rahul.sharma` |
 | 409 | Phone number already used | `User already exists with phoneNo: 9876543210` |
@@ -365,6 +367,7 @@ Returns the updated [user object](#user-object-response), with `lastModifiedDate
 | 403 | An `ADMIN` tries to change a `SUPER_ADMIN`'s role | `You do not have permission to access this API` |
 | 415 | Body not sent as JSON | `Content-Type must be application/json` |
 | 404 | No user with this uid | `User not found with uid: 01K5B90A7F3K2P8W4Y6H1J9MNB` |
+| 409 | Username belongs to another user | `User already exists with username: ...` |
 | 409 | Email belongs to another user | `User already exists with email: ...` |
 | 409 | Phone number belongs to another user | `User already exists with phoneNo: ...` |
 

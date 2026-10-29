@@ -38,6 +38,7 @@ public class BuyerMasterService extends BaseService {
     @Transactional
     public BuyerMasterResponse create(BuyerMasterCreateRequest request) {
         validateUniqueBuyerCode(request.buyerCode());
+        validateUniqueBuyerName(request.buyerName());
 
         BuyerMaster buyer = buyerMasterMapper.toEntity(request);
         buyer.setCurrency(findCurrencyByUid(request.currencyUid()));
@@ -70,6 +71,10 @@ public class BuyerMasterService extends BaseService {
 
         if (request.buyerCode() != null && !request.buyerCode().equals(buyer.getBuyerCode())) {
             validateUniqueBuyerCode(request.buyerCode());
+        }
+        // a rename that only changes case still belongs to this row, so it is no duplicate
+        if (request.buyerName() != null && !request.buyerName().equalsIgnoreCase(buyer.getBuyerName())) {
+            validateUniqueBuyerName(request.buyerName());
         }
 
         if (request.currencyUid() != null && !request.currencyUid().equals(buyer.getCurrency().getUid())) {
@@ -110,6 +115,12 @@ public class BuyerMasterService extends BaseService {
     private CurrencyMaster findCurrencyByUid(String currencyUid) {
         return currencyMasterRepository.findByUid(currencyUid)
                 .orElseThrow(() -> new ResourceNotFoundException("Currency", "uid", currencyUid));
+    }
+
+    private void validateUniqueBuyerName(String buyerName) {
+        if (buyerMasterRepository.existsByBuyerNameIgnoreCase(buyerName)) {
+            throw new DuplicateResourceException(RESOURCE, "buyerName", buyerName);
+        }
     }
 
     private void validateUniqueBuyerCode(String buyerCode) {

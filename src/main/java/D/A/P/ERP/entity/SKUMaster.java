@@ -42,7 +42,9 @@ public class SKUMaster extends BaseEntity {
     @Column(length = 150)
     private String buyerSkuName;
 
-    @Column(length = 100)
+    // optional, but a barcode belongs to one SKU: any number of SKUs may have none,
+    // and no two may share one
+    @Column(unique = true, length = 100)
     private String barcodeNo;
 
     @ManyToOne(fetch = FetchType.LAZY)

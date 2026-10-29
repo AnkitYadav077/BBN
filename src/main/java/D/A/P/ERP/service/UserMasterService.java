@@ -49,7 +49,7 @@ public class UserMasterService extends BaseService {
 
     @Transactional
     public UserMasterResponse createSuperAdmin(SuperAdminCreateRequest request) {
-        validateNewUser(request.email(), request.loginId(), request.phoneNo(),
+        validateNewUser(request.username(), request.email(), request.loginId(), request.phoneNo(),
                 request.password(), request.confirmPassword());
 
         UserMaster superAdmin = userMasterMapper.toEntity(request);
@@ -75,7 +75,7 @@ public class UserMasterService extends BaseService {
         RoleMaster role = findRoleByUid(request.roleUid());
         rejectSuperAdminRole(role);
 
-        validateNewUser(request.email(), request.loginId(), request.phoneNo(),
+        validateNewUser(request.username(), request.email(), request.loginId(), request.phoneNo(),
                 request.password(), request.confirmPassword());
 
         UserMaster user = userMasterMapper.toEntity(request);
@@ -123,6 +123,10 @@ public class UserMasterService extends BaseService {
             user.setDepartment(newDepartment);
         }
 
+        // a rename that only changes case still belongs to this user, so it is no duplicate
+        if (request.username() != null && !request.username().equalsIgnoreCase(user.getUsername())) {
+            validateUniqueUsername(request.username());
+        }
         if (request.email() != null && !request.email().equals(user.getEmail())) {
             validateUniqueEmail(request.email());
         }
@@ -290,9 +294,10 @@ public class UserMasterService extends BaseService {
         }
     }
 
-    private void validateNewUser(String email, String loginId, String phoneNo,
+    private void validateNewUser(String username, String email, String loginId, String phoneNo,
                                  String password, String confirmPassword) {
         validatePasswordMatch(password, confirmPassword);
+        validateUniqueUsername(username);
         validateUniqueEmail(email);
         validateUniqueLoginId(loginId);
         validateUniquePhoneNo(phoneNo);
@@ -301,6 +306,12 @@ public class UserMasterService extends BaseService {
     private void validatePasswordMatch(String password, String confirmPassword) {
         if (!Objects.equals(password, confirmPassword)) {
             throw new BadRequestException("Password and confirm password do not match");
+        }
+    }
+
+    private void validateUniqueUsername(String username) {
+        if (userMasterRepository.existsByUsernameIgnoreCase(username)) {
+            throw new DuplicateResourceException(RESOURCE, "username", username);
         }
     }
 

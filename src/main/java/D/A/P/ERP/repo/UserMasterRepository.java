@@ -23,6 +23,8 @@ public interface UserMasterRepository extends JpaRepository<UserMaster, Long> {
     @Override
     List<UserMaster> findAll();
 
+    boolean existsByUsernameIgnoreCase(String username);
+
     boolean existsByEmail(String email);
 
     boolean existsByLoginId(String loginId);

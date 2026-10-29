@@ -10,4 +10,6 @@ public interface CurrencyMasterRepository extends JpaRepository<CurrencyMaster, 
     Optional<CurrencyMaster> findByUid(String uid);
 
     boolean existsByCurrencyCode(String currencyCode);
+
+    boolean existsByCurrencyNameIgnoreCase(String currencyName);
 }

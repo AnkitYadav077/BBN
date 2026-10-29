@@ -78,6 +78,7 @@ public class SKUMasterService extends BaseService {
     @Transactional
     public SKUMasterResponse create(SKUMasterCreateRequest request, MultipartFile image) {
         validateUniqueItemCode(request.itemCode());
+        validateUniqueBarcodeNo(request.barcodeNo());
 
         SKUMaster sku = skuMasterMapper.toEntity(request);
         // a SKU is active unless it is explicitly created switched off
@@ -123,6 +124,10 @@ public class SKUMasterService extends BaseService {
 
         if (request.itemCode() != null && !request.itemCode().equalsIgnoreCase(sku.getItemCode())) {
             validateUniqueItemCode(request.itemCode());
+        }
+        // a change that only alters the case still belongs to this SKU, so it is no duplicate
+        if (request.barcodeNo() != null && !request.barcodeNo().equalsIgnoreCase(sku.getBarcodeNo())) {
+            validateUniqueBarcodeNo(request.barcodeNo());
         }
         // the mapper leaves status alone, so it is set here; ChangeTracker already recorded it
         if (request.status() != null) {
@@ -353,6 +358,13 @@ public class SKUMasterService extends BaseService {
     private UnitMaster findUnit(String uid) {
         return unitMasterRepository.findByUid(uid)
                 .orElseThrow(() -> new ResourceNotFoundException("Unit", "uid", uid));
+    }
+
+    // a SKU may carry no barcode, and any number of them may leave it out
+    private void validateUniqueBarcodeNo(String barcodeNo) {
+        if (barcodeNo != null && skuMasterRepository.existsByBarcodeNoIgnoreCase(barcodeNo)) {
+            throw new DuplicateResourceException(RESOURCE, "barcodeNo", barcodeNo);
+        }
     }
 
     private void validateUniqueItemCode(String itemCode) {

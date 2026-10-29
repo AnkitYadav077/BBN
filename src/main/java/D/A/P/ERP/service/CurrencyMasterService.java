@@ -43,7 +43,9 @@ public class CurrencyMasterService extends BaseService {
 
         CurrencyMaster currency = new CurrencyMaster();
         currency.setCurrencyCode(currencyCode);
-        currency.setCurrencyName(normalizeName(request.currencyName()));
+        String currencyName = normalizeName(request.currencyName());
+        validateUniqueCurrencyName(currencyName);
+        currency.setCurrencyName(currencyName);
 
         CurrencyMaster saved = currencyMasterRepository.save(currency);
         auditService.recordCreate(RESOURCE, saved.getUid(), saved.getCurrencyCode());
@@ -77,6 +79,10 @@ public class CurrencyMasterService extends BaseService {
             String oldName = currency.getCurrencyName();
             String newName = normalizeName(request.currencyName());
             if (!Objects.equals(newName, oldName)) {
+                // a rename that only changes case still belongs to this row
+                if (newName != null && !newName.equalsIgnoreCase(oldName)) {
+                    validateUniqueCurrencyName(newName);
+                }
                 changes.add(new AuditChange("currencyName", oldName, newName));
                 currency.setCurrencyName(newName);
             }
@@ -115,6 +121,13 @@ public class CurrencyMasterService extends BaseService {
     private CurrencyMaster findByUid(String uid) {
         return currencyMasterRepository.findByUid(uid)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, "uid", uid));
+    }
+
+    // a currency may have no name at all, and any number of rows may leave it out
+    private void validateUniqueCurrencyName(String currencyName) {
+        if (currencyName != null && currencyMasterRepository.existsByCurrencyNameIgnoreCase(currencyName)) {
+            throw new DuplicateResourceException(RESOURCE, "currencyName", currencyName);
+        }
     }
 
     private void validateUniqueCurrencyCode(String currencyCode) {

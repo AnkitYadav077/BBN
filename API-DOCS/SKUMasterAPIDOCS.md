@@ -177,7 +177,7 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 | `itemCode` | String | Item code (unique, ignoring case) |
 | `itemType` / `itemTypeUid` | String / null | Name and uid of the item type |
 | `buyerSkuName` | String / null | The buyer's own name for this SKU |
-| `barcodeNo` | String / null | Barcode number |
+| `barcodeNo` | String / null | Barcode number (unique, ignoring case) |
 | `buyer` / `buyerUid` | String / null | Name and uid of the buyer |
 | `status` | Boolean | `true` for an active SKU |
 | `size` / `sizeUid` | String / null | Size name and uid |
@@ -242,7 +242,7 @@ Content-Type: application/json
 | `itemCode` | Yes | Max 100 characters. Must not already exist, ignoring case |
 | `itemTypeUid` | No | `uid` of an existing item type; `404` if it does not exist |
 | `buyerSkuName` | No | Max 150 characters |
-| `barcodeNo` | No | Max 100 characters. **Not checked for duplicates** |
+| `barcodeNo` | No | Max 100 characters. **Unique, ignoring case** - no two SKUs may share a barcode. Leaving it out is fine, and any number of SKUs may have none |
 | `buyerUid` | No | `uid` of an existing buyer; `404` if it does not exist |
 | `status` | No | Defaults to `true` |
 | `sizeUid` | No | `uid` of an existing size; `404` if it does not exist |
@@ -269,6 +269,7 @@ Content-Type: application/json
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | One of the seven uids does not exist | `Colour not found with uid: NOPE123` |
 | 409 | Item code already exists | `SKU already exists with itemCode: sku-1001` |
+| 409 | Another SKU already has this barcode | `SKU already exists with barcodeNo: 8901234567890` |
 | 415 | Body sent as something other than JSON or `multipart/form-data` | `Content-Type text/plain is not supported by this API` |
 
 ---
@@ -402,6 +403,7 @@ PATCH /api/v1/skus/01M5VJ1PRRG40XHDX59SHWDMDV
 | 404 | No SKU with this uid | `SKU not found with uid: 01M5VJ1PRRG40XHDX59SHWDMDV` |
 | 404 | One of the uids you sent does not exist | `Size not found with uid: NOPE123` |
 | 409 | Another SKU already has this item code | `SKU already exists with itemCode: SKU-1002` |
+| 409 | Another SKU already has this barcode | `SKU already exists with barcodeNo: 8901234567890` |
 
 ---
 

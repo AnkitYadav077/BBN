@@ -20,7 +20,8 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 public class BuyerMaster extends BaseEntity {
 
-    @Column(nullable = false, length = 150)
+    // two buyers cannot share a name, ignoring case
+    @Column(nullable = false, unique = true, length = 150)
     private String buyerName;
 
     @Column(nullable = false, unique = true, length = 50)

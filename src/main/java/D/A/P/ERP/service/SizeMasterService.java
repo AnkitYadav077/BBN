@@ -4,6 +4,7 @@ import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.SizeMaster;
 import D.A.P.ERP.entity.UnitMaster;
 import D.A.P.ERP.exception.BadRequestException;
+import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.SizeMasterMapper;
 import D.A.P.ERP.payload.request.SizeMasterCreateRequest;
@@ -48,9 +49,12 @@ public class SizeMasterService extends BaseService {
 
     @Transactional
     public SizeMasterResponse create(SizeMasterCreateRequest request) {
+        String sizeName = request.sizeName().trim();
+        validateUniqueName(sizeName);
+
         SizeMaster size = new SizeMaster();
         size.setUnit(findUnitByUid(request.unitUid()));
-        size.setSizeName(request.sizeName().trim());
+        size.setSizeName(sizeName);
         size.setLength(request.length());
         size.setWidth(request.width());
         size.setHeight(request.height());
@@ -93,6 +97,10 @@ public class SizeMasterService extends BaseService {
         if (request.sizeName() != null) {
             String newName = request.sizeName().trim();
             if (!newName.equals(size.getSizeName())) {
+                // a rename that only changes case still belongs to this row, so it is no duplicate
+                if (!newName.equalsIgnoreCase(size.getSizeName())) {
+                    validateUniqueName(newName);
+                }
                 changes.add(new AuditChange("sizeName", size.getSizeName(), newName));
                 size.setSizeName(newName);
             }
@@ -143,6 +151,12 @@ public class SizeMasterService extends BaseService {
         auditService.recordDelete(RESOURCE, uid, size.getSizeName());
         sizeMasterRepository.delete(size);
         log.info("Size deleted: uid={}, sizeName={}", uid, size.getSizeName());
+    }
+
+    private void validateUniqueName(String sizeName) {
+        if (sizeMasterRepository.existsBySizeNameIgnoreCase(sizeName)) {
+            throw new DuplicateResourceException(RESOURCE, "sizeName", sizeName);
+        }
     }
 
     private static void applyNumber(String fieldName, BigDecimal newValue, BigDecimal oldValue,
