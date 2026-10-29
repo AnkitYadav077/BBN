@@ -2,6 +2,7 @@ package D.A.P.ERP.payload.request;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -34,6 +35,9 @@ public record OrderedItemUpdateRequest(
         BigDecimal prodPercent,
 
         @Size(max = 500)
-        String remarks
+        String remarks,
+
+        @Pattern(regexp = "^[ABCDabcd]$", message = "must be one of A, B, C or D")
+        String bomType
 ) {
 }

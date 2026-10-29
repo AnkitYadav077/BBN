@@ -6,12 +6,14 @@ import D.A.P.ERP.entity.UnitMaster;
 import D.A.P.ERP.entity.YarnGroupMaster;
 import D.A.P.ERP.entity.YarnMaster;
 import D.A.P.ERP.entity.core.BaseEntity;
+import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.YarnMasterMapper;
 import D.A.P.ERP.payload.request.YarnMasterCreateRequest;
 import D.A.P.ERP.payload.request.YarnMasterUpdateRequest;
 import D.A.P.ERP.payload.response.YarnMasterResponse;
+import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.UnitMasterRepository;
 import D.A.P.ERP.repo.YarnGroupMasterRepository;
@@ -40,6 +42,7 @@ public class YarnMasterService extends BaseService {
     private final UnitMasterRepository unitMasterRepository;
     private final YarnGroupMasterRepository yarnGroupMasterRepository;
     private final YarnMasterMapper yarnMasterMapper;
+    private final BomRepository bomRepository;
     private final AuditService auditService;
 
     @Transactional
@@ -149,6 +152,11 @@ public class YarnMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         YarnMaster entity = findByUid(uid);
+
+        if (bomRepository.isYarnUsed(entity)) {
+            throw new BadRequestException("Cannot delete yarn " + entity.getYarnName()
+                    + " because BOMs use it");
+        }
 
         auditService.recordDelete(RESOURCE, uid, describe(entity));
         yarnMasterRepository.delete(entity);

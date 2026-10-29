@@ -3,6 +3,20 @@ erDiagram
     SIZE_MASTER ||--o{ ACCESSORIES_MASTER : "size_id"
     UNIT_MASTER ||--o{ ACCESSORIES_MASTER : "unit_id"
     AUDIT_LOG ||--o{ AUDIT_LOG_CHANGE : "audit_log_id"
+    SKU_MASTER ||--o{ BOM : "sku_id"
+    ACCESSORIES_MASTER ||--o{ BOM_ACCESSORY : "accessories_id"
+    BOM ||--o{ BOM_ACCESSORY : "bom_id"
+    PSTAGE_MASTER ||--o{ BOM_ACCESSORY : "pstage_id"
+    UNIT_MASTER ||--o{ BOM_ACCESSORY : "unit_id"
+    BOM ||--o{ BOM_SUB_ITEM : "bom_id"
+    PSTAGE_MASTER ||--o{ BOM_SUB_ITEM : "pstage_id"
+    SUB_ITEM_MASTER ||--o{ BOM_SUB_ITEM : "sub_item_id"
+    UNIT_MASTER ||--o{ BOM_SUB_ITEM : "unit_id"
+    BOM ||--o{ BOM_YARN : "bom_id"
+    COLOUR_MASTER ||--o{ BOM_YARN : "colour_id"
+    PSTAGE_MASTER ||--o{ BOM_YARN : "pstage_id"
+    UNIT_MASTER ||--o{ BOM_YARN : "unit_id"
+    YARN_MASTER ||--o{ BOM_YARN : "yarn_id"
     CURRENCY_MASTER ||--o{ BUYER_MASTER : "currency_id"
     USER_MASTER ||--o{ DEPARTMENT_MASTER : "head_id"
     PLANT_UNIT_MASTER ||--o{ DEPARTMENT_MASTER : "plant_unit_id"
@@ -68,6 +82,60 @@ erDiagram
         varchar(100) field_name
         varchar(500) new_value
         varchar(500) old_value
+    }
+    BOM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(500) remarks
+        enum type
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint sku_id FK
+        bit(1) status
+    }
+    BOM_ACCESSORY {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal qty
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint accessories_id FK
+        bigint bom_id FK
+        bigint pstage_id FK
+        bigint unit_id FK
+    }
+    BOM_SUB_ITEM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal qty
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint bom_id FK
+        bigint pstage_id FK
+        bigint sub_item_id FK
+        bigint unit_id FK
+    }
+    BOM_YARN {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        bit(1) is_coning
+        bit(1) is_dyeing
+        decimal qty
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint bom_id FK
+        bigint colour_id FK
+        bigint pstage_id FK
+        bigint unit_id FK
+        bigint yarn_id FK
     }
     BUYER_MASTER {
         bigint created_by_id FK

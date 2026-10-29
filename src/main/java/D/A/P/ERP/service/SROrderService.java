@@ -3,24 +3,32 @@ package D.A.P.ERP.service;
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.BuyerMaster;
 import D.A.P.ERP.entity.CurrencyMaster;
+import D.A.P.ERP.entity.Bom;
 import D.A.P.ERP.entity.OrderedItem;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.SROrder;
 import D.A.P.ERP.entity.UserMaster;
+import D.A.P.ERP.enums.BomType;
+import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
+import D.A.P.ERP.mapper.BomMapper;
 import D.A.P.ERP.mapper.SROrderMapper;
 import D.A.P.ERP.payload.request.OrderedItemRequest;
 import D.A.P.ERP.payload.request.OrderedItemUpdateRequest;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SROrderUpdateRequest;
+import D.A.P.ERP.payload.response.BomResponse;
 import D.A.P.ERP.payload.response.OrderedItemResponse;
+import D.A.P.ERP.payload.response.SROrderBomResponse;
 import D.A.P.ERP.payload.response.SROrderResponse;
+import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.CurrencyMasterRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SROrderRepository;
 import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
+import D.A.P.ERP.utils.SkuImageUrl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,6 +36,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -44,7 +56,9 @@ public class SROrderService extends BaseService {
     private final CurrencyMasterRepository currencyMasterRepository;
     private final UserMasterRepository userMasterRepository;
     private final SKUMasterRepository skuMasterRepository;
+    private final BomRepository bomRepository;
     private final SROrderMapper srOrderMapper;
+    private final BomMapper bomMapper;
     private final AuditService auditService;
 
     @Transactional
@@ -157,6 +171,27 @@ public class SROrderService extends BaseService {
         log.info("SR order deleted: uid={}, buyerOrderNo={}", uid, order.getBuyerOrderNo());
     }
 
+    /**
+     * Turns the letter on a line into a BOM type, and refuses one the SKU has no BOM for. The
+     * letter is there to say which BOM the line is made to, so pointing it at a BOM that does
+     * not exist is a mistake worth catching now rather than on the shop floor.
+     */
+    private BomType resolveBomType(SKUMaster sku, String bomType) {
+        if (bomType == null) {
+            return null;
+        }
+        BomType type;
+        try {
+            type = BomType.valueOf(bomType.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("bomType must be one of A, B, C or D");
+        }
+        if (!bomRepository.existsBySkuAndType(sku, type)) {
+            throw new BadRequestException("SKU " + sku.getItemCode() + " has no BOM of type " + type);
+        }
+        return type;
+    }
+
     private void applyUserChange(String fieldName, String newUid, UserMaster current,
                                  Consumer<UserMaster> setter, List<AuditChange> changes) {
         String currentUid = current != null ? current.getUid() : null;
@@ -214,6 +249,10 @@ public class SROrderService extends BaseService {
         OrderedItem item = findItem(order, itemUid);
 
         List<AuditChange> changes = ChangeTracker.changes(request, item);
+        // bomType is a letter in the request and an enum on the line, so ChangeTracker can only
+        // ever see them as different. It is parsed and compared properly further down.
+        changes.removeIf(change -> "bomType".equals(change.getFieldName()));
+
         if (request.skuUid() != null && !request.skuUid().equals(item.getSku().getUid())) {
             SKUMaster newSku = findSkuByUid(request.skuUid());
             changes.add(new AuditChange("sku", item.getSku().getItemCode(), newSku.getItemCode()));
@@ -241,6 +280,13 @@ public class SROrderService extends BaseService {
         }
         if (request.remarks() != null) {
             item.setRemarks(request.remarks());
+        }
+        if (request.bomType() != null) {
+            BomType newType = resolveBomType(item.getSku(), request.bomType());
+            if (newType != item.getBomType()) {
+                changes.add(new AuditChange("bomType", item.getBomType(), newType));
+                item.setBomType(newType);
+            }
         }
         if (changes.isEmpty()) {
             return srOrderMapper.toResponse(order);
@@ -293,6 +339,54 @@ public class SROrderService extends BaseService {
      * Turns the lines from the request into entities. Every uid in them is checked here, so a
      * typo fails the whole order rather than saving half of it.
      */
+    /**
+     * Every line of an order with the BOM it is made to.
+     * <p>
+     * A line that named a type comes back with that whole BOM. One that did not comes back with
+     * the types its SKU has, so the choice can be offered without another call, and a SKU with
+     * no BOM at all comes back with an empty list - which is the signal that one has to be made
+     * before the order can be worked.
+     */
+    public List<SROrderBomResponse> getBoms(String orderUid) {
+        SROrder order = findByUid(orderUid);
+
+        // one query for every SKU on the order, rather than one per line
+        List<String> skuUids = order.getItems().stream().map(item -> item.getSku().getUid()).distinct().toList();
+        Map<String, List<Bom>> bySku = new LinkedHashMap<>();
+        if (!skuUids.isEmpty()) {
+            for (Bom bom : bomRepository.findBySkuUidIn(skuUids)) {
+                bySku.computeIfAbsent(bom.getSku().getUid(), k -> new ArrayList<>()).add(bom);
+            }
+        }
+
+        List<SROrderBomResponse> lines = new ArrayList<>(order.getItems().size());
+        for (OrderedItem item : order.getItems()) {
+            List<Bom> boms = bySku.getOrDefault(item.getSku().getUid(), List.of());
+            Bom chosen = item.getBomType() == null ? null : boms.stream()
+                    .filter(bom -> bom.getType() == item.getBomType())
+                    .findFirst()
+                    .orElse(null);
+            // only offer a choice when none was made; once it is made the BOM itself is the answer
+            List<String> options = chosen != null ? List.of() : boms.stream()
+                    .map(bom -> bom.getType().name())
+                    .sorted(Comparator.naturalOrder())
+                    .toList();
+
+            SKUMaster sku = item.getSku();
+            BomResponse bom = chosen == null ? null : bomMapper.toResponse(chosen);
+            lines.add(new SROrderBomResponse(item.getUid(), sku.getItemCode(), sku.getUid(),
+                    sku.getStyleName(),
+                    sku.getImage() == null ? null : sku.getImage().getImagePath(),
+                    sku.getImage() == null ? null : SkuImageUrl.of(sku.getUid()),
+                    item.getQty(),
+                    item.getBomType() == null ? null : item.getBomType().name(),
+                    bom, options));
+        }
+        log.info("SR order BOMs fetched: orderUid={}, lines={}", orderUid, lines.size());
+
+        return lines;
+    }
+
     private List<OrderedItem> buildItems(List<OrderedItemRequest> requested) {
         if (requested == null || requested.isEmpty()) {
             return List.of();
@@ -307,6 +401,7 @@ public class SROrderService extends BaseService {
             item.setOrderPercent(line.orderPercent());
             item.setProdPercent(line.prodPercent());
             item.setRemarks(line.remarks());
+            item.setBomType(resolveBomType(item.getSku(), line.bomType()));
             items.add(item);
         }
         return items;

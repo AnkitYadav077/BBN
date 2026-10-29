@@ -4,10 +4,12 @@ import D.A.P.ERP.payload.request.SKUMasterCreateRequest;
 import D.A.P.ERP.payload.request.SkuPstageRequest;
 import D.A.P.ERP.payload.request.SkuPstageUpdateRequest;
 import D.A.P.ERP.payload.request.SKUMasterUpdateRequest;
+import D.A.P.ERP.payload.response.BomResponse;
 import D.A.P.ERP.payload.response.MessageResponse;
 import D.A.P.ERP.payload.response.SKUMasterResponse;
 import D.A.P.ERP.payload.response.SkuImageResponse;
 import D.A.P.ERP.payload.response.SkuPstageResponse;
+import D.A.P.ERP.service.BomService;
 import D.A.P.ERP.service.SKUMasterService;
 import D.A.P.ERP.service.SkuImageService;
 import jakarta.validation.Valid;
@@ -39,6 +41,7 @@ public class SKUMasterController {
 
     private final SKUMasterService skuMasterService;
     private final SkuImageService skuImageService;
+    private final BomService bomService;
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SKUMasterResponse> create(@Valid @RequestBody SKUMasterCreateRequest request) {
@@ -77,6 +80,15 @@ public class SKUMasterController {
     public ResponseEntity<MessageResponse> deleteByUid(@PathVariable String uid) {
         skuMasterService.deleteByUid(uid);
         return ResponseEntity.ok(MessageResponse.of(HttpStatus.OK.value(), "SKU deleted successfully with uid: " + uid));
+    }
+
+    /**
+     * Every BOM of this SKU - up to four, one per type. The BOMs themselves are managed under
+     * /api/v1/boms; this is here because it is where people look for them.
+     */
+    @GetMapping("/{uid}/boms")
+    public ResponseEntity<List<BomResponse>> getBoms(@PathVariable String uid) {
+        return ResponseEntity.ok(bomService.getBySkuUid(uid));
     }
 
     // the one picture of a SKU lives under it, as its details, its file and nothing else

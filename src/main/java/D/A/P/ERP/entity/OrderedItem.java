@@ -1,8 +1,11 @@
 package D.A.P.ERP.entity;
 
 import D.A.P.ERP.entity.core.BaseEntity;
+import D.A.P.ERP.enums.BomType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -33,6 +36,17 @@ public class OrderedItem extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "sku_id", nullable = false)
     private SKUMaster sku;
+
+    /**
+     * Which of the SKU's BOMs this line is made to - one of A to D, never more than one. It is
+     * the type and not a link to the BOM row, so deleting a BOM cannot take an order line with
+     * it; the type is left pointing at nothing and can be set again.
+     * <p>
+     * Optional: a line can be taken before anyone has decided which BOM it runs on.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "bom_type", length = 1)
+    private BomType bomType;
 
     @Column(precision = 18, scale = 3)
     private BigDecimal qty;

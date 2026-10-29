@@ -26,6 +26,7 @@ import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.ItemTypeMasterRepository;
 import D.A.P.ERP.repo.LoomTypeMasterRepository;
 import D.A.P.ERP.repo.PStageMasterRepository;
+import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.OrderedItemRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.ShapeMasterRepository;
@@ -60,6 +61,7 @@ public class SKUMasterService extends BaseService {
     private final UnitMasterRepository unitMasterRepository;
     private final PStageMasterRepository pstageMasterRepository;
     private final OrderedItemRepository orderedItemRepository;
+    private final BomRepository bomRepository;
     private final SKUMasterMapper skuMasterMapper;
     private final SkuImageService skuImageService;
     private final AuditService auditService;
@@ -167,6 +169,10 @@ public class SKUMasterService extends BaseService {
         if (orderedItemRepository.existsBySku(sku)) {
             throw new BadRequestException("Cannot delete SKU " + sku.getItemCode()
                     + " because SR orders have it on a line");
+        }
+        if (bomRepository.existsBySku(sku)) {
+            throw new BadRequestException("Cannot delete SKU " + sku.getItemCode()
+                    + " because it has a BOM");
         }
 
         auditService.recordDelete(RESOURCE, uid, sku.getItemCode());

@@ -6,6 +6,7 @@ import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SROrderUpdateRequest;
 import D.A.P.ERP.payload.response.MessageResponse;
 import D.A.P.ERP.payload.response.OrderedItemResponse;
+import D.A.P.ERP.payload.response.SROrderBomResponse;
 import D.A.P.ERP.payload.response.SROrderResponse;
 import D.A.P.ERP.service.SROrderService;
 import jakarta.validation.Valid;
@@ -77,6 +78,14 @@ public class SROrderController {
     }
 
     // the lines of an order live under it; they have no resource of their own
+
+    /**
+     * Every line of the order with the BOM it is made to, or the types it could be made to.
+     */
+    @GetMapping("/{uid}/boms")
+    public ResponseEntity<List<SROrderBomResponse>> getBoms(@PathVariable String uid) {
+        return ResponseEntity.ok(srOrderService.getBoms(uid));
+    }
 
     @GetMapping("/{uid}/items")
     public ResponseEntity<List<OrderedItemResponse>> getItems(@PathVariable String uid) {

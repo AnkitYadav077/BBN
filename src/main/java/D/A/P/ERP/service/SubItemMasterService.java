@@ -7,12 +7,14 @@ import D.A.P.ERP.entity.SizeMaster;
 import D.A.P.ERP.entity.SubItemMaster;
 import D.A.P.ERP.entity.UnitMaster;
 import D.A.P.ERP.entity.core.BaseEntity;
+import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.SubItemMasterMapper;
 import D.A.P.ERP.payload.request.SubItemMasterCreateRequest;
 import D.A.P.ERP.payload.request.SubItemMasterUpdateRequest;
 import D.A.P.ERP.payload.response.SubItemMasterResponse;
+import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.ItemTypeMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
@@ -43,6 +45,7 @@ public class SubItemMasterService extends BaseService {
     private final ItemTypeMasterRepository itemTypeMasterRepository;
     private final UnitMasterRepository unitMasterRepository;
     private final SubItemMasterMapper subItemMasterMapper;
+    private final BomRepository bomRepository;
     private final AuditService auditService;
 
     @Transactional
@@ -149,6 +152,11 @@ public class SubItemMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         SubItemMaster entity = findByUid(uid);
+
+        if (bomRepository.isSubItemUsed(entity)) {
+            throw new BadRequestException("Cannot delete sub item " + entity.getItemName()
+                    + " because BOMs use it");
+        }
 
         auditService.recordDelete(RESOURCE, uid, describe(entity));
         subItemMasterRepository.delete(entity);

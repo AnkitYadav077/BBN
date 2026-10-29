@@ -23,6 +23,14 @@ select lower(currency_name) v, count(*) n from currency_master where currency_na
 select lower(username)      v, count(*) n from user_master     where username      is not null group by v having n > 1;
 ```
 
+## 2026-10-29 (BOM) - nothing to run
+
+The BOM release adds four new tables - `bom`, `bom_yarn`, `bom_sub_item`, `bom_accessory` - and
+one new nullable column, `ordered_item.bom_type`. `ddl-auto=update` does both of those by itself:
+it only ever refuses to change a column that is already there, and none of these are.
+
+Listed here so nobody goes looking for a migration that does not exist.
+
 ## 2026-10-29 (later) - new fields on three masters
 
 Sub item, yarn and accessories each gained columns, and accessories' `quality` changed from a

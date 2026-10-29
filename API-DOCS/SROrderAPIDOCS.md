@@ -48,6 +48,22 @@ img.src = URL.createObjectURL(await res.blob());
 
 Pictures belong to the SKU, not to the order: they are uploaded and changed through the SKU APIs, and a change there shows up on every line using that SKU. See [SKUMasterAPIDOCS.md](SKUMasterAPIDOCS.md#images).
 
+### Which BOM a line is made to
+
+A SKU can have up to four bills of material, `A` to `D` (see [BomAPIDOCS.md](BomAPIDOCS.md)). Each
+order line says which **one** of them it is made to, in `bomType`. **One only** - a line cannot be
+`A` and `B` at once; the field holds a single letter.
+
+It is optional: a line can be taken before anyone has decided. But a letter that is sent must
+point at a BOM the SKU actually has, otherwise the call is refused:
+
+```
+SKU 8PK has no BOM of type C
+```
+
+To see every line of an order beside its BOM - and, for the lines that have not chosen yet, the
+types available - use [GET /api/v1/sr-orders/{uid}/boms](#13-get-the-bom-of-every-line).
+
 Deleting the order deletes its lines with it.
 
 ### Approval
@@ -114,6 +130,7 @@ A date picker showing `dd-mm-yyyy` must convert before sending: `15-12-2026` goe
 | 10 | POST | `/api/v1/sr-orders/{uid}/items` | Add one line |
 | 11 | PATCH | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Update one line |
 | 12 | DELETE | `/api/v1/sr-orders/{uid}/items/{itemUid}` | Remove one line |
+| 13 | GET | `/api/v1/sr-orders/{uid}/boms` | Every line with the BOM it is made to |
 
 ---
 
@@ -147,6 +164,7 @@ POST, GET and PATCH return orders in this shape (DELETE returns a message).
       "sku": "SK-2001",
       "skuUid": "01M5VPGTW9B0NE5HJFY8D7QT8X",
       "styleName": "Style 1",
+      "bomType": "A",
       "imagePath": "01M5VPGTW9B0NE5HJFY8D7QT8X/rugs.webp",
       "imageUrl": "/api/v1/skus/01M5VPGTW9B0NE5HJFY8D7QT8X/image/file",
       "qty": 10.000,
@@ -388,6 +406,7 @@ Lines come back inside the order, in the order they were added:
   "sku": "SK-2001",
   "skuUid": "01M5VPGTW9B0NE5HJFY8D7QT8X",
   "styleName": "Style 1",
+  "bomType": "A",
   "imagePath": "01M5VPGTW9B0NE5HJFY8D7QT8X/rugs.webp",
   "imageUrl": "/api/v1/skus/01M5VPGTW9B0NE5HJFY8D7QT8X/image/file",
   "qty": 10.000,
@@ -406,6 +425,7 @@ Lines come back inside the order, in the order they were added:
 | `sku` | String | Item code of the SKU |
 | `skuUid` | String | `uid` of the SKU |
 | `styleName` | String | Style name of the SKU, so the table can show it without another call |
+| `bomType` | String / null | Which of the SKU's BOMs this line is made to - `A`, `B`, `C` or `D`; `null` when none has been chosen. See [BomAPIDOCS.md](BomAPIDOCS.md) |
 | `imagePath` | String / null | Where the SKU's picture sits in storage; `null` when that SKU has none |
 | `imageUrl` | String / null | The API path that serves the SKU's picture; `null` when it has none. **This is the one to show** - see [Pictures on a line](#pictures-on-a-line) |
 | `qty` | Number / null | Quantity ordered |
@@ -498,6 +518,7 @@ GET /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
     "sku": "DEMO-A",
     "skuUid": "01M5VQ5F933ZYZ7K6ZVYYHKRGH",
     "styleName": "Style A",
+    "bomType": "A",
     "imagePath": "01M5VQ5F933ZYZ7K6ZVYYHKRGH/rug-a.webp",
     "imageUrl": "/api/v1/skus/01M5VQ5F933ZYZ7K6ZVYYHKRGH/image/file",
     "qty": 10.000,
@@ -513,6 +534,7 @@ GET /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
     "sku": "DEMO-B",
     "skuUid": "01M5VQ5FBPW5RPRGQ5EGVJKAS5",
     "styleName": "Style B",
+    "bomType": null,
     "imagePath": null,
     "imageUrl": null,
     "qty": 20.000,
@@ -562,6 +584,7 @@ POST /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
 | Field | Required | Rules |
 |---|---|---|
 | `skuUid` | Yes | `uid` of an existing SKU; `404` if it does not exist |
+| `bomType` | No | Which BOM to make this line to: `A`, `B`, `C` or `D`, one only. **The SKU must already have a BOM of that type** or the call is refused |
 | `qty` | No | 0 or more, up to 3 decimals |
 | `rate` | No | 0 or more, up to 4 decimals |
 | `prodHeadUid` | No | `uid` of an existing user; `404` if it does not exist |
@@ -646,6 +669,84 @@ DELETE /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items/01M5VPHX38DDBCDJG73JGW
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No order with this uid | `SR order not found with uid: 01M5H2KAK8TJ748AP9YSEDNGHG` |
 | 404 | This order has no line with that uid | `SR order line not found with uid: NOPE123` |
+
+---
+
+## 13. Get the BOM of every line
+
+Every line of the order together with the bill of material it is made to. One call instead of
+one per SKU.
+
+**Request**
+
+```
+GET /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/boms
+```
+
+**Success: `200 OK`**
+
+A line can be in one of three states, and the response says which without any guessing:
+
+```json
+[
+  {
+    "itemUid": "01M63S11CX11X3AYR8DXEWMJKX",
+    "sku": "8PK",
+    "skuUid": "01M63RT4R5NY48NG2VXG067RWQ",
+    "styleName": "Eight Pack",
+    "imagePath": null,
+    "imageUrl": null,
+    "qty": 5.000,
+    "bomType": "A",
+    "bom": { "uid": "...", "type": "A", "yarns": [ ... ], "subItems": [ ... ], "accessories": [ ... ] },
+    "availableTypes": []
+  },
+  {
+    "itemUid": "01M63S11D36Z0TGP6WDST310W4",
+    "sku": "9PK",
+    "styleName": "Nine Pack",
+    "qty": 7.000,
+    "bomType": null,
+    "bom": null,
+    "availableTypes": ["A", "B"]
+  },
+  {
+    "itemUid": "01M63S11D8QKQ3JYHSZ2B1TPGC",
+    "sku": "10PK",
+    "styleName": "Ten Pack",
+    "qty": 9.000,
+    "bomType": null,
+    "bom": null,
+    "availableTypes": []
+  }
+]
+```
+
+| The line | `bomType` | `bom` | `availableTypes` | What it means |
+|---|---|---|---|---|
+| chose a BOM | the letter | the whole BOM | `[]` | Nothing to decide; `bom` holds every yarn, sub item and accessory |
+| has not chosen | `null` | `null` | the letters there are | Offer these to pick from, then `PATCH` the line's `bomType` |
+| has no BOM to choose | `null` | `null` | `[]` | The SKU has no BOM at all - one has to be made first |
+
+| Field | Type | Description |
+|---|---|---|
+| `itemUid` | String | `uid` of the order line, for `PATCH /items/{itemUid}` |
+| `sku` / `skuUid` | String | Item code and uid of the SKU |
+| `styleName` | String | Style name of the SKU |
+| `imagePath` / `imageUrl` | String / null | The SKU's picture; `null` when it has none |
+| `qty` | Number / null | Quantity on the line |
+| `bomType` | String / null | The chosen type, or `null` |
+| `bom` | Object / null | The whole [BOM object](BomAPIDOCS.md#bom-object-response) when one was chosen |
+| `availableTypes` | Array | The types to choose from; empty once one is chosen, and empty when the SKU has none |
+
+The `bom` carries its own `status`, so a line made to an unapproved BOM is visible here.
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+| 404 | No order with this uid | `SR order not found with uid: NOPE123` |
 
 ---
 

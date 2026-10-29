@@ -6,12 +6,14 @@ import D.A.P.ERP.entity.QualityMaster;
 import D.A.P.ERP.entity.SizeMaster;
 import D.A.P.ERP.entity.UnitMaster;
 import D.A.P.ERP.entity.core.BaseEntity;
+import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.AccessoriesMasterMapper;
 import D.A.P.ERP.payload.request.AccessoriesMasterCreateRequest;
 import D.A.P.ERP.payload.request.AccessoriesMasterUpdateRequest;
 import D.A.P.ERP.payload.response.AccessoriesMasterResponse;
+import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.AccessoriesMasterRepository;
 import D.A.P.ERP.repo.QualityMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
@@ -40,6 +42,7 @@ public class AccessoriesMasterService extends BaseService {
     private final QualityMasterRepository qualityMasterRepository;
     private final UnitMasterRepository unitMasterRepository;
     private final AccessoriesMasterMapper accessoriesMasterMapper;
+    private final BomRepository bomRepository;
     private final AuditService auditService;
 
     @Transactional
@@ -138,6 +141,11 @@ public class AccessoriesMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         AccessoriesMaster entity = findByUid(uid);
+
+        if (bomRepository.isAccessoryUsed(entity)) {
+            throw new BadRequestException("Cannot delete accessory " + entity.getAccessoriesName()
+                    + " because BOMs use it");
+        }
 
         auditService.recordDelete(RESOURCE, uid, describe(entity));
         accessoriesMasterRepository.delete(entity);

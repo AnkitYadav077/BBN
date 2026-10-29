@@ -15,6 +15,7 @@ public record OrderedItemResponse(
         String prodHeadUid,
         BigDecimal orderPercent,
         BigDecimal prodPercent,
-        String remarks
+        String remarks,
+        String bomType
 ) {
 }
