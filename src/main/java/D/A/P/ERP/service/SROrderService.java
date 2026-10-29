@@ -176,10 +176,22 @@ public class SROrderService extends BaseService {
      * letter is there to say which BOM the line is made to, so pointing it at a BOM that does
      * not exist is a mistake worth catching now rather than on the shop floor.
      */
-    private BomType resolveBomType(SKUMaster sku, String bomType) {
-        if (bomType == null) {
-            return null;
+    /**
+     * The type a brand new line starts on: the one that was asked for, or - when nobody asked -
+     * the SKU's most recently made BOM. A SKU with no BOM at all leaves the line empty, which is
+     * the signal that one has to be made before the line can be worked.
+     * <p>
+     * Only new lines default. An update that leaves bomType out means "do not change it", so it
+     * must not quietly move the line onto a BOM made since.
+     */
+    private BomType defaultBomType(SKUMaster sku, String bomType) {
+        if (bomType != null) {
+            return parseBomType(sku, bomType);
         }
+        return bomRepository.findFirstBySkuOrderByIdDesc(sku).map(Bom::getType).orElse(null);
+    }
+
+    private BomType parseBomType(SKUMaster sku, String bomType) {
         BomType type;
         try {
             type = BomType.valueOf(bomType.trim().toUpperCase(Locale.ROOT));
@@ -229,6 +241,7 @@ public class SROrderService extends BaseService {
         item.setOrderPercent(request.orderPercent());
         item.setProdPercent(request.prodPercent());
         item.setRemarks(request.remarks());
+        item.setBomType(defaultBomType(item.getSku(), request.bomType()));
         order.addItem(item);
 
         auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(),
@@ -282,7 +295,7 @@ public class SROrderService extends BaseService {
             item.setRemarks(request.remarks());
         }
         if (request.bomType() != null) {
-            BomType newType = resolveBomType(item.getSku(), request.bomType());
+            BomType newType = parseBomType(item.getSku(), request.bomType());
             if (newType != item.getBomType()) {
                 changes.add(new AuditChange("bomType", item.getBomType(), newType));
                 item.setBomType(newType);
@@ -366,8 +379,9 @@ public class SROrderService extends BaseService {
                     .filter(bom -> bom.getType() == item.getBomType())
                     .findFirst()
                     .orElse(null);
-            // only offer a choice when none was made; once it is made the BOM itself is the answer
-            List<String> options = chosen != null ? List.of() : boms.stream()
+            // every type the SKU has, whether or not one is already picked: the line can always
+            // be moved to another, and the screen needs the whole list to offer that
+            List<String> options = boms.stream()
                     .map(bom -> bom.getType().name())
                     .sorted(Comparator.naturalOrder())
                     .toList();
@@ -401,7 +415,7 @@ public class SROrderService extends BaseService {
             item.setOrderPercent(line.orderPercent());
             item.setProdPercent(line.prodPercent());
             item.setRemarks(line.remarks());
-            item.setBomType(resolveBomType(item.getSku(), line.bomType()));
+            item.setBomType(defaultBomType(item.getSku(), line.bomType()));
             items.add(item);
         }
         return items;

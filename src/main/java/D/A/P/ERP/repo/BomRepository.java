@@ -38,6 +38,13 @@ public interface BomRepository extends JpaRepository<Bom, Long> {
     @EntityGraph(attributePaths = {"sku", "sku.image"})
     List<Bom> findByStatus(boolean status);
 
+    /**
+     * The SKU's most recently made BOM, which is the one an order line falls back on when
+     * nobody picks a type. Ordered by id rather than by date: two BOMs made in the same
+     * millisecond would tie on the date, and the ids never do.
+     */
+    Optional<Bom> findFirstBySkuOrderByIdDesc(SKUMaster sku);
+
     boolean existsBySkuAndType(SKUMaster sku, BomType type);
 
     boolean existsBySku(SKUMaster sku);
