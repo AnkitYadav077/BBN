@@ -71,7 +71,7 @@ POST /public/v1/auth/login
 {
   "token": "T7bS_42J_VHSkvRAK2pzndgJiCpGYeW890D8Rbv7Zp6On_HyrMukWAm...",
   "tokenType": "Bearer",
-  "expiresIn": 86400,
+  "expiresIn": 2592000,
   "user": {
     "id": 1,
     "uid": "01M2PYS5FVSVPQGV53VFS93J9T",
@@ -94,7 +94,7 @@ POST /public/v1/auth/login
 |---|---|---|
 | `token` | String | Access token. Send it as `Authorization: Bearer <token>` |
 | `tokenType` | String | Always `Bearer` |
-| `expiresIn` | Number | Seconds until the token expires (default 24 hours) |
+| `expiresIn` | Number | Seconds until the token expires (default 30 days) |
 | `user` | Object | The logged-in user, same shape as the User Master user object |
 
 The token is encrypted, so its contents cannot be read by the client. After it expires, log in again.
