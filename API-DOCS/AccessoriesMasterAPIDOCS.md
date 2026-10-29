@@ -9,14 +9,17 @@ Manages accessories: zips, labels, tags and the like, each in one size and one q
 
 ## How it works
 
-Every field is **required**. Together they are what makes a row unique, so leaving one out would
-produce rows nobody could tell apart.
+`accessoriesName` is **required**. `qualityUid` and `unitUid` are optional - leave them out and the row simply has none.
+
+Leaving them out does not get round the duplicate rule: two rows with the same name and no quality or unit at all still count as the same row.
 
 The links below are chosen by **`uid`, never by name**, and each must already exist:
 
 | Field | Comes from | Required |
 |---|---|---|
 | `sizeUid` | [SizeMasterAPIDOCS.md](SizeMasterAPIDOCS.md) - `GET /api/v1/sizes` | Yes |
+| `qualityUid` | [QualityMasterAPIDOCS.md](QualityMasterAPIDOCS.md) - `GET /api/v1/qualities` | No |
+| `unitUid` | [UnitMasterAPIDOCS.md](UnitMasterAPIDOCS.md) - `GET /api/v1/units` | No |
 
 Responses give both the **name and the uid** for each of them, so a list can be shown without a
 second call.
@@ -24,19 +27,19 @@ second call.
 ### What counts as a duplicate
 
 Unlike the simpler masters, **the name on its own may repeat**. What cannot repeat is the whole
-combination of `accessoriesName + size + quality`:
+combination of `accessoriesName + size + quality + unit`:
 
 ```
-Zip + 120 x 180 CM + A grade               OK
-Zip + 90 x 150 CM + A grade                OK   <- same accessoriesName, something else differs
-Zip + 120 x 180 CM + A grade               409  <- exactly the same combination
+Zip + 120 x 180 CM + A grade + MTR         OK
+Zip + 90 x 150 CM + A grade + MTR          OK   <- same accessoriesName, something else differs
+Zip + 120 x 180 CM + A grade + MTR         409  <- exactly the same combination
 ```
 
 Case is ignored, so `zip` and `Zip` are the same name. The error names every field
 involved, not just the name:
 
 ```
-Accessory already exists with accessoriesName + size + quality: Zip / 120 x 180 CM / A grade
+Accessory already exists with accessoriesName + size + quality + unit: Zip / 120 x 180 CM / A grade / MTR
 ```
 
 Every create, update and delete is written to the audit log (see [AuditLogAPIDOCS.md](AuditLogAPIDOCS.md)),
@@ -71,6 +74,10 @@ filed under the whole combination so one row can be told from another.
   "size": "120 x 180 CM",
   "sizeUid": "01M5VJ13B76MV585X83Z57VMMW",
   "quality": "A grade",
+  "qualityUid": "01M63N067EG8SBAHQWK64HEV4J",
+  "unit": "MTR",
+  "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
+  "status": true,
   "createdDate": "2026-10-29T13:28:52.458758",
   "lastModifiedDate": null
 }
@@ -82,7 +89,9 @@ filed under the whole combination so one row can be told from another.
 | `uid` | String | Unique public id, used in URLs |
 | `accessoriesName` | String | Accessory name |
 | `size` / `sizeUid` | String | Name and uid of the size |
-| `quality` | String | Quality |
+| `quality` / `qualityUid` | String | Name and uid of the quality |
+| `unit` / `unitUid` | String | Name and uid of the unit |
+| `status` | Boolean | `true` for an active row. Use it to retire one without deleting it |
 | `createdDate` | DateTime | When it was created |
 | `lastModifiedDate` | DateTime / null | When it was last updated; `null` if never updated |
 
@@ -99,8 +108,7 @@ POST /api/v1/accessories
 ```json
 {
   "accessoriesName": "Zip",
-  "sizeUid": "01M5VJ13B76MV585X83Z57VMMW",
-  "quality": "A grade"
+  "sizeUid": "01M5VJ13B76MV585X83Z57VMMW"
 }
 ```
 
@@ -108,7 +116,9 @@ POST /api/v1/accessories
 |---|---|---|
 | `accessoriesName` | Yes | Max 150 characters |
 | `sizeUid` | Yes | `uid` of an existing size; `404` if it does not exist |
-| `quality` | Yes | Max 100 characters |
+| `qualityUid` | No | `uid` of an existing quality; `404` if it does not exist |
+| `unitUid` | No | `uid` of an existing unit; `404` if it does not exist |
+| `status` | No | Defaults to `true`. It is not part of the duplicate rule: switching a row off does not free its name |
 
 **Success: `201 Created`** - returns the [Accessory object](#accessory-object-response).
 
@@ -120,7 +130,7 @@ POST /api/v1/accessories
 | 400 | Invalid JSON | `Malformed request body` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | One of the uids does not exist | `Size not found with uid: NOPE123` |
-| 409 | This exact combination already exists | `Accessory already exists with accessoriesName + size + quality: Zip / 120 x 180 CM / A grade` |
+| 409 | This exact combination already exists | `Accessory already exists with accessoriesName + size + quality + unit: Zip / 120 x 180 CM / A grade / MTR` |
 
 ---
 
@@ -200,7 +210,7 @@ written and `lastModifiedDate` stays as it was.
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No accessory with this uid | `Accessory not found with uid: 01M63APGCMWKAJJCPNVSQVRSFW` |
 | 404 | One of the uids you sent does not exist | `Size not found with uid: NOPE123` |
-| 409 | The change would make it a copy of another row | `Accessory already exists with accessoriesName + size + quality: Zip / 120 x 180 CM / A grade` |
+| 409 | The change would make it a copy of another row | `Accessory already exists with accessoriesName + size + quality + unit: Zip / 120 x 180 CM / A grade / MTR` |
 
 ---
 

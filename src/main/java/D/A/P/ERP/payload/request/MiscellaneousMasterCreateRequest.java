@@ -5,8 +5,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Every field is required: all of them together are what makes the row unique, so a missing one
- * would leave rows that cannot be told apart.
+ * What a new miscellaneous item is made of.
+ * The links marked optional may be left out; the row simply has none.
  */
 public record MiscellaneousMasterCreateRequest(
 

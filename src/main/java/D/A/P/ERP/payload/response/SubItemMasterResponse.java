@@ -12,6 +12,9 @@ public record SubItemMasterResponse(
         String sizeUid,
         String itemType,
         String itemTypeUid,
+        String unit,
+        String unitUid,
+        boolean status,
         LocalDateTime createdDate,
         LocalDateTime lastModifiedDate
 ) {

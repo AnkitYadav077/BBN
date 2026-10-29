@@ -17,6 +17,10 @@ public interface YarnMasterMapper {
 
     @Mapping(target = "colour", source = "colour.colourName")
     @Mapping(target = "colourUid", source = "colour.uid")
+    @Mapping(target = "unit", source = "unit.unitName")
+    @Mapping(target = "unitUid", source = "unit.uid")
+    @Mapping(target = "yarnGroup", source = "yarnGroup.groupName")
+    @Mapping(target = "yarnGroupUid", source = "yarnGroup.uid")
     YarnMasterResponse toResponse(YarnMaster entity);
 
     List<YarnMasterResponse> toResponseList(List<YarnMaster> list);

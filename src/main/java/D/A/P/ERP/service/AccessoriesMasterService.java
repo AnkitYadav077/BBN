@@ -2,7 +2,9 @@ package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.AccessoriesMaster;
 import D.A.P.ERP.entity.AuditChange;
+import D.A.P.ERP.entity.QualityMaster;
 import D.A.P.ERP.entity.SizeMaster;
+import D.A.P.ERP.entity.UnitMaster;
 import D.A.P.ERP.entity.core.BaseEntity;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
@@ -11,7 +13,9 @@ import D.A.P.ERP.payload.request.AccessoriesMasterCreateRequest;
 import D.A.P.ERP.payload.request.AccessoriesMasterUpdateRequest;
 import D.A.P.ERP.payload.response.AccessoriesMasterResponse;
 import D.A.P.ERP.repo.AccessoriesMasterRepository;
+import D.A.P.ERP.repo.QualityMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
+import D.A.P.ERP.repo.UnitMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,27 +37,37 @@ public class AccessoriesMasterService extends BaseService {
 
     private final AccessoriesMasterRepository accessoriesMasterRepository;
     private final SizeMasterRepository sizeMasterRepository;
+    private final QualityMasterRepository qualityMasterRepository;
+    private final UnitMasterRepository unitMasterRepository;
     private final AccessoriesMasterMapper accessoriesMasterMapper;
     private final AuditService auditService;
 
     @Transactional
     public AccessoriesMasterResponse create(AccessoriesMasterCreateRequest request) {
         String accessoriesName = normalize(request.accessoriesName());
+
         SizeMaster size = findSize(request.sizeUid());
-        String quality = normalize(request.quality());
-        validateUnique(accessoriesName, size, quality, null);
+        QualityMaster quality = request.qualityUid() == null ? null : findQuality(request.qualityUid());
+        UnitMaster unit = request.unitUid() == null ? null : findUnit(request.unitUid());
+
+        validateUnique(accessoriesName, size, quality, unit, null);
 
         AccessoriesMaster entity = new AccessoriesMaster();
         entity.setAccessoriesName(accessoriesName);
         entity.setSize(size);
         entity.setQuality(quality);
+        entity.setUnit(unit);
+        // a row is active unless it is explicitly created switched off
+        entity.setStatus(!Boolean.FALSE.equals(request.status()));
 
         AccessoriesMaster saved = accessoriesMasterRepository.save(entity);
         auditService.recordCreate(RESOURCE, saved.getUid(), describe(saved));
-        log.info("Accessory created: uid={}, accessoriesName={}, size={}, quality={}", saved.getUid(),
+        log.info("Accessory created: uid={}, accessoriesName={}, size={}, quality={}, unit={}, status={}", saved.getUid(),
                 saved.getAccessoriesName(),
                 saved.getSize().getSizeName(),
-                saved.getQuality());
+                label(saved.getQuality(), QualityMaster::getQualityName),
+                label(saved.getUnit(), UnitMaster::getUnitName),
+                saved.isStatus());
 
         return accessoriesMasterMapper.toResponse(saved);
     }
@@ -80,25 +94,38 @@ public class AccessoriesMasterService extends BaseService {
         String accessoriesName = request.accessoriesName() == null
                 ? entity.getAccessoriesName()
                 : normalize(request.accessoriesName());
+
         SizeMaster size = request.sizeUid() == null
                 ? entity.getSize()
                 : findSize(request.sizeUid());
-        String quality = request.quality() == null
+        QualityMaster quality = request.qualityUid() == null
                 ? entity.getQuality()
-                : normalize(request.quality());
+                : findQuality(request.qualityUid());
+        UnitMaster unit = request.unitUid() == null
+                ? entity.getUnit()
+                : findUnit(request.unitUid());
+
 
         List<AuditChange> changes = new ArrayList<>();
         track("accessoriesName", entity.getAccessoriesName(), accessoriesName, changes);
         trackLink("size", entity.getSize(), size, SizeMaster::getSizeName, changes);
-        track("quality", entity.getQuality(), quality, changes);
+        trackLink("quality", entity.getQuality(), quality, QualityMaster::getQualityName, changes);
+        trackLink("unit", entity.getUnit(), unit, UnitMaster::getUnitName, changes);
+        if (request.status() != null && request.status() != entity.isStatus()) {
+            changes.add(new AuditChange("status", entity.isStatus(), request.status()));
+        }
         if (changes.isEmpty()) {
             return accessoriesMasterMapper.toResponse(entity);
         }
-        validateUnique(accessoriesName, size, quality, uid);
+        validateUnique(accessoriesName, size, quality, unit, uid);
 
         entity.setAccessoriesName(accessoriesName);
         entity.setSize(size);
         entity.setQuality(quality);
+        entity.setUnit(unit);
+        if (request.status() != null) {
+            entity.setStatus(request.status());
+        }
         auditService.recordUpdate(RESOURCE, uid, describe(entity), changes);
 
         // flush so @PreUpdate sets lastModifiedDate before the response is built
@@ -127,6 +154,16 @@ public class AccessoriesMasterService extends BaseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Size", "uid", uid));
     }
 
+    private QualityMaster findQuality(String uid) {
+        return qualityMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Quality", "uid", uid));
+    }
+
+    private UnitMaster findUnit(String uid) {
+        return unitMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Unit", "uid", uid));
+    }
+
     /**
      * The name alone can repeat, so the clash is looked for on the whole combination - and the
      * error names the whole combination too, otherwise it reads as though the name alone were
@@ -134,17 +171,19 @@ public class AccessoriesMasterService extends BaseService {
      */
     private void validateUnique(String accessoriesName,
                                 SizeMaster size,
-                                String quality,
+                                QualityMaster quality,
+                                UnitMaster unit,
                                 String excludeUid) {
-        if (accessoriesMasterRepository.existsDuplicate(accessoriesName, size, quality, excludeUid)) {
-            throw new DuplicateResourceException(RESOURCE, "accessoriesName + size + quality", accessoriesName
+        if (accessoriesMasterRepository.existsDuplicate(accessoriesName, size, quality, unit, excludeUid)) {
+            throw new DuplicateResourceException(RESOURCE, "accessoriesName + size + quality + unit", accessoriesName
                     + " / " + size.getSizeName()
-                    + " / " + quality);
+                    + " / " + label(quality, QualityMaster::getQualityName)
+                    + " / " + label(unit, UnitMaster::getUnitName));
         }
     }
 
     private static void track(String field, String oldValue, String newValue, List<AuditChange> changes) {
-        if (!newValue.equals(oldValue)) {
+        if (!Objects.equals(oldValue, newValue)) {
             changes.add(new AuditChange(field, oldValue, newValue));
         }
     }
@@ -167,11 +206,12 @@ public class AccessoriesMasterService extends BaseService {
         return link == null ? "-" : name.apply(link);
     }
 
-    // what an audit entry is filed under, e.g. "Zip / 6 inch / A grade"
+    // what an audit entry is filed under, e.g. "Zip / 6 inch / A grade / PCS"
     private static String describe(AccessoriesMaster entity) {
         return entity.getAccessoriesName()
                 + " / " + entity.getSize().getSizeName()
-                + " / " + entity.getQuality();
+                + " / " + label(entity.getQuality(), QualityMaster::getQualityName)
+                + " / " + label(entity.getUnit(), UnitMaster::getUnitName);
     }
 
     // "  hand   loom " -> "hand loom"

@@ -9,6 +9,10 @@ public record AccessoriesMasterResponse(
         String size,
         String sizeUid,
         String quality,
+        String qualityUid,
+        String unit,
+        String unitUid,
+        boolean status,
         LocalDateTime createdDate,
         LocalDateTime lastModifiedDate
 ) {

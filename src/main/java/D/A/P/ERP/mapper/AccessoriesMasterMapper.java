@@ -17,6 +17,10 @@ public interface AccessoriesMasterMapper {
 
     @Mapping(target = "size", source = "size.sizeName")
     @Mapping(target = "sizeUid", source = "size.uid")
+    @Mapping(target = "quality", source = "quality.qualityName")
+    @Mapping(target = "qualityUid", source = "quality.uid")
+    @Mapping(target = "unit", source = "unit.unitName")
+    @Mapping(target = "unitUid", source = "unit.uid")
     AccessoriesMasterResponse toResponse(AccessoriesMaster entity);
 
     List<AccessoriesMasterResponse> toResponseList(List<AccessoriesMaster> list);

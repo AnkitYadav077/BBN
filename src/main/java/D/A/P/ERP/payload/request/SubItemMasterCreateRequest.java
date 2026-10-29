@@ -5,8 +5,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Every field is required: all of them together are what makes the row unique, so a missing one
- * would leave rows that cannot be told apart.
+ * What a new sub item is made of.
+ * The links marked optional may be left out; the row simply has none.
+ * {@code status} is true unless the row is created switched off.
  */
 public record SubItemMasterCreateRequest(
 
@@ -22,6 +23,11 @@ public record SubItemMasterCreateRequest(
     String sizeUid,
 
     @NotBlank @Size(min = 1, max = 64)
-    String itemTypeUid
+    String itemTypeUid,
+
+    @Size(min = 1, max = 64)
+    String unitUid,
+
+    Boolean status
 ) {
 }

@@ -21,6 +21,8 @@ public interface SubItemMasterMapper {
     @Mapping(target = "sizeUid", source = "size.uid")
     @Mapping(target = "itemType", source = "itemType.itemTypeName")
     @Mapping(target = "itemTypeUid", source = "itemType.uid")
+    @Mapping(target = "unit", source = "unit.unitName")
+    @Mapping(target = "unitUid", source = "unit.uid")
     SubItemMasterResponse toResponse(SubItemMaster entity);
 
     List<SubItemMasterResponse> toResponseList(List<SubItemMaster> list);

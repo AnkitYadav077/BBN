@@ -6,8 +6,14 @@ public record YarnMasterResponse(
         Long id,
         String uid,
         String yarnName,
+        String code,
         String colour,
         String colourUid,
+        String unit,
+        String unitUid,
+        String yarnGroup,
+        String yarnGroupUid,
+        boolean status,
         LocalDateTime createdDate,
         LocalDateTime lastModifiedDate
 ) {

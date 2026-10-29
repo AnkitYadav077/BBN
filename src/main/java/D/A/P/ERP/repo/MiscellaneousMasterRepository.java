@@ -23,6 +23,9 @@ public interface MiscellaneousMasterRepository extends JpaRepository<Miscellaneo
     /**
      * Whether some other row already holds this exact combination. {@code excludeUid} is the row
      * being edited, so it cannot clash with itself; it is null when creating.
+     * <p>
+     * An optional link has to match null against null too: {@code e.unit = :unit} is never true
+     * when both are missing, so two rows with no unit at all would not count as duplicates.
      */
     @Query("""
             select count(e) > 0 from MiscellaneousMaster e
@@ -32,7 +35,8 @@ public interface MiscellaneousMasterRepository extends JpaRepository<Miscellaneo
               and (:excludeUid is null or e.uid <> :excludeUid)
             """)
     boolean existsDuplicate(String itemName,
-                            SizeMaster size, ColourMaster colour,
+                            SizeMaster size,
+                            ColourMaster colour,
                             String excludeUid);
 
     // the masters this points at check these before letting a row be deleted

@@ -9,6 +9,9 @@ import D.A.P.ERP.mapper.UnitMasterMapper;
 import D.A.P.ERP.payload.request.UnitMasterCreateRequest;
 import D.A.P.ERP.payload.request.UnitMasterUpdateRequest;
 import D.A.P.ERP.payload.response.UnitMasterResponse;
+import D.A.P.ERP.repo.SubItemMasterRepository;
+import D.A.P.ERP.repo.YarnMasterRepository;
+import D.A.P.ERP.repo.AccessoriesMasterRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
 import D.A.P.ERP.repo.UnitMasterRepository;
@@ -47,6 +50,9 @@ public class UnitMasterService extends BaseService {
     private final UnitMasterRepository unitMasterRepository;
     private final SizeMasterRepository sizeMasterRepository;
     private final SKUMasterRepository skuMasterRepository;
+    private final AccessoriesMasterRepository accessoriesMasterRepository;
+    private final YarnMasterRepository yarnMasterRepository;
+    private final SubItemMasterRepository subItemMasterRepository;
     private final UnitMasterMapper unitMasterMapper;
     private final AuditService auditService;
 
@@ -129,6 +135,18 @@ public class UnitMasterService extends BaseService {
         }
         if (skuMasterRepository.existsByUnit(unit)) {
             throw new BadRequestException("Cannot delete unit " + unit.getUnitName() + " because SKUs use it");
+        }
+        if (subItemMasterRepository.existsByUnit(unit)) {
+            throw new BadRequestException("Cannot delete unit " + unit.getUnitName()
+                    + " because sub items use it");
+        }
+        if (yarnMasterRepository.existsByUnit(unit)) {
+            throw new BadRequestException("Cannot delete unit " + unit.getUnitName()
+                    + " because yarns use it");
+        }
+        if (accessoriesMasterRepository.existsByUnit(unit)) {
+            throw new BadRequestException("Cannot delete unit " + unit.getUnitName()
+                    + " because accessories use it");
         }
 
         auditService.recordDelete(RESOURCE, uid, unit.getUnitName());

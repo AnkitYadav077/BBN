@@ -23,6 +23,36 @@ select lower(currency_name) v, count(*) n from currency_master where currency_na
 select lower(username)      v, count(*) n from user_master     where username      is not null group by v having n > 1;
 ```
 
+## 2026-10-29 (later) - new fields on three masters
+
+Sub item, yarn and accessories each gained columns, and accessories' `quality` changed from a
+typed-in string to a link to the new `quality_master`. `ddl-auto=update` adds the new columns but
+**leaves the old `quality` column in place, still NOT NULL**, which makes every insert fail. It
+also leaves each table's unique index listing the old set of columns.
+
+These three tables were created the same day and were empty, so the simplest fix is to let
+Hibernate build them again from scratch. **Check they are still empty first** - this throws away
+whatever is in them:
+
+```sql
+select 'sub_item_master' t, count(*) n from sub_item_master
+union all select 'yarn_master', count(*) from yarn_master
+union all select 'accessories_master', count(*) from accessories_master;
+```
+
+All three at 0, then drop them and restart the service; Hibernate recreates them on boot:
+
+```sql
+set foreign_key_checks = 0;
+drop table if exists sub_item_master;
+drop table if exists yarn_master;
+drop table if exists accessories_master;
+set foreign_key_checks = 1;
+```
+
+If any of them does hold rows, do not drop it - say so and the columns can be moved over by hand
+instead.
+
 ## 2026-10-29 - no master may hold a duplicate
 
 Five columns became unique. The name masters (colour, item type, loom type, production stage,

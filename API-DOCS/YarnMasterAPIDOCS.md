@@ -9,14 +9,17 @@ Manages yarns. A yarn is a name and a colour; the same yarn in another colour is
 
 ## How it works
 
-Every field is **required**. Together they are what makes a row unique, so leaving one out would
-produce rows nobody could tell apart.
+`yarnName` is **required**. `unitUid` and `yarnGroupUid` are optional - leave them out and the row simply has none.
+
+Leaving them out does not get round the duplicate rule: two rows with the same name and no unit or yarnGroup at all still count as the same row.
 
 The links below are chosen by **`uid`, never by name**, and each must already exist:
 
 | Field | Comes from | Required |
 |---|---|---|
 | `colourUid` | [ColourMasterAPIDOCS.md](ColourMasterAPIDOCS.md) - `GET /api/v1/colours` | Yes |
+| `unitUid` | [UnitMasterAPIDOCS.md](UnitMasterAPIDOCS.md) - `GET /api/v1/units` | No |
+| `yarnGroupUid` | [YarnGroupMasterAPIDOCS.md](YarnGroupMasterAPIDOCS.md) - `GET /api/v1/yarn-groups` | No |
 
 Responses give both the **name and the uid** for each of them, so a list can be shown without a
 second call.
@@ -24,20 +27,30 @@ second call.
 ### What counts as a duplicate
 
 Unlike the simpler masters, **the name on its own may repeat**. What cannot repeat is the whole
-combination of `yarnName + colour`:
+combination of `yarnName + colour + unit + yarnGroup`:
 
 ```
-Cotton 2/20 + Ivory                        OK
-Cotton 2/20 + Indigo                       OK   <- same yarnName, something else differs
-Cotton 2/20 + Ivory                        409  <- exactly the same combination
+Cotton 2/20 + Ivory + MTR + Cotton         OK
+Cotton 2/20 + Indigo + MTR + Cotton        OK   <- same yarnName, something else differs
+Cotton 2/20 + Ivory + MTR + Cotton         409  <- exactly the same combination
 ```
 
 Case is ignored, so `cotton 2/20` and `Cotton 2/20` are the same name. The error names every field
 involved, not just the name:
 
 ```
-Yarn already exists with yarnName + colour: Cotton 2/20 / Ivory
+Yarn already exists with yarnName + colour + unit + yarnGroup: Cotton 2/20 / Ivory / MTR / Cotton
 ```
+
+### The code is separate
+
+`code` is **not** part of the combination above - it is unique entirely on its own, like an item code. Two rows that differ in every other way still cannot share one:
+
+```
+Yarn already exists with code: YRN-001
+```
+
+Leaving it out is fine, and any number of rows may have none.
 
 Every create, update and delete is written to the audit log (see [AuditLogAPIDOCS.md](AuditLogAPIDOCS.md)),
 filed under the whole combination so one row can be told from another.
@@ -68,8 +81,14 @@ filed under the whole combination so one row can be told from another.
   "id": 1,
   "uid": "01M63APG8FGCJEBAK0QJ30093J",
   "yarnName": "Cotton 2/20",
+  "code": "YRN-001",
   "colour": "Ivory",
   "colourUid": "01M5VHYPD41W6H6JNBWX2EA059",
+  "unit": "MTR",
+  "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
+  "yarnGroup": "Cotton",
+  "yarnGroupUid": "01M63N061K3R3JEFE915VCGGDM",
+  "status": true,
   "createdDate": "2026-10-29T13:28:52.458758",
   "lastModifiedDate": null
 }
@@ -80,7 +99,11 @@ filed under the whole combination so one row can be told from another.
 | `id` | Number | Database id |
 | `uid` | String | Unique public id, used in URLs |
 | `yarnName` | String | Yarn name |
+| `code` | String / null | Your own code for it (unique on its own, ignoring case); `null` when it has none |
 | `colour` / `colourUid` | String | Name and uid of the colour |
+| `unit` / `unitUid` | String | Name and uid of the unit |
+| `yarnGroup` / `yarnGroupUid` | String | Name and uid of the yarn group |
+| `status` | Boolean | `true` for an active row. Use it to retire one without deleting it |
 | `createdDate` | DateTime | When it was created |
 | `lastModifiedDate` | DateTime / null | When it was last updated; `null` if never updated |
 
@@ -97,6 +120,7 @@ POST /api/v1/yarns
 ```json
 {
   "yarnName": "Cotton 2/20",
+  "code": "YRN-001",
   "colourUid": "01M5VHYPD41W6H6JNBWX2EA059"
 }
 ```
@@ -104,7 +128,11 @@ POST /api/v1/yarns
 | Field | Required | Rules |
 |---|---|---|
 | `yarnName` | Yes | Max 150 characters |
+| `code` | No | Max 50 characters. **Unique on its own, ignoring case** - no two yarns may share a code. Any number may have none |
 | `colourUid` | Yes | `uid` of an existing colour; `404` if it does not exist |
+| `unitUid` | No | `uid` of an existing unit; `404` if it does not exist |
+| `yarnGroupUid` | No | `uid` of an existing yarn group; `404` if it does not exist |
+| `status` | No | Defaults to `true`. It is not part of the duplicate rule: switching a row off does not free its name |
 
 **Success: `201 Created`** - returns the [Yarn object](#yarn-object-response).
 
@@ -116,7 +144,7 @@ POST /api/v1/yarns
 | 400 | Invalid JSON | `Malformed request body` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | One of the uids does not exist | `Colour not found with uid: NOPE123` |
-| 409 | This exact combination already exists | `Yarn already exists with yarnName + colour: Cotton 2/20 / Ivory` |
+| 409 | This exact combination already exists | `Yarn already exists with yarnName + colour + unit + yarnGroup: Cotton 2/20 / Ivory / MTR / Cotton` |
 
 ---
 
@@ -196,7 +224,7 @@ written and `lastModifiedDate` stays as it was.
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No yarn with this uid | `Yarn not found with uid: 01M63APG8FGCJEBAK0QJ30093J` |
 | 404 | One of the uids you sent does not exist | `Colour not found with uid: NOPE123` |
-| 409 | The change would make it a copy of another row | `Yarn already exists with yarnName + colour: Cotton 2/20 / Ivory` |
+| 409 | The change would make it a copy of another row | `Yarn already exists with yarnName + colour + unit + yarnGroup: Cotton 2/20 / Ivory / MTR / Cotton` |
 
 ---
 

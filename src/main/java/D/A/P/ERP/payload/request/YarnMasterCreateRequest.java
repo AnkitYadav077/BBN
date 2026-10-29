@@ -5,8 +5,9 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Every field is required: all of them together are what makes the row unique, so a missing one
- * would leave rows that cannot be told apart.
+ * What a new yarn is made of.
+ * The links marked optional may be left out; the row simply has none.
+ * {@code status} is true unless the row is created switched off.
  */
 public record YarnMasterCreateRequest(
 
@@ -15,7 +16,18 @@ public record YarnMasterCreateRequest(
             message = "must start with a letter or digit and contain only letters, digits, spaces and & ( ) . / ' % -")
     String yarnName,
 
+    @Size(max = 50)
+    String code,
+
     @NotBlank @Size(min = 1, max = 64)
-    String colourUid
+    String colourUid,
+
+    @Size(min = 1, max = 64)
+    String unitUid,
+
+    @Size(min = 1, max = 64)
+    String yarnGroupUid,
+
+    Boolean status
 ) {
 }

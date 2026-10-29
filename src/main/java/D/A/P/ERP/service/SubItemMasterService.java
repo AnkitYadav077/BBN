@@ -5,6 +5,7 @@ import D.A.P.ERP.entity.ColourMaster;
 import D.A.P.ERP.entity.ItemTypeMaster;
 import D.A.P.ERP.entity.SizeMaster;
 import D.A.P.ERP.entity.SubItemMaster;
+import D.A.P.ERP.entity.UnitMaster;
 import D.A.P.ERP.entity.core.BaseEntity;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
@@ -16,6 +17,7 @@ import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.ItemTypeMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
 import D.A.P.ERP.repo.SubItemMasterRepository;
+import D.A.P.ERP.repo.UnitMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,31 +41,39 @@ public class SubItemMasterService extends BaseService {
     private final ColourMasterRepository colourMasterRepository;
     private final SizeMasterRepository sizeMasterRepository;
     private final ItemTypeMasterRepository itemTypeMasterRepository;
+    private final UnitMasterRepository unitMasterRepository;
     private final SubItemMasterMapper subItemMasterMapper;
     private final AuditService auditService;
 
     @Transactional
     public SubItemMasterResponse create(SubItemMasterCreateRequest request) {
         String itemName = normalize(request.itemName());
+
         ColourMaster colour = findColour(request.colourUid());
         SizeMaster size = findSize(request.sizeUid());
         ItemTypeMaster itemType = findItemType(request.itemTypeUid());
+        UnitMaster unit = request.unitUid() == null ? null : findUnit(request.unitUid());
 
-        validateUnique(itemName, colour, size, itemType, null);
+        validateUnique(itemName, colour, size, itemType, unit, null);
 
         SubItemMaster entity = new SubItemMaster();
         entity.setItemName(itemName);
         entity.setColour(colour);
         entity.setSize(size);
         entity.setItemType(itemType);
+        entity.setUnit(unit);
+        // a row is active unless it is explicitly created switched off
+        entity.setStatus(!Boolean.FALSE.equals(request.status()));
 
         SubItemMaster saved = subItemMasterRepository.save(entity);
         auditService.recordCreate(RESOURCE, saved.getUid(), describe(saved));
-        log.info("Sub item created: uid={}, itemName={}, colour={}, size={}, itemType={}", saved.getUid(),
+        log.info("Sub item created: uid={}, itemName={}, colour={}, size={}, itemType={}, unit={}, status={}", saved.getUid(),
                 saved.getItemName(),
                 saved.getColour().getColourName(),
                 saved.getSize().getSizeName(),
-                saved.getItemType().getItemTypeName());
+                saved.getItemType().getItemTypeName(),
+                label(saved.getUnit(), UnitMaster::getUnitName),
+                saved.isStatus());
 
         return subItemMasterMapper.toResponse(saved);
     }
@@ -90,6 +100,7 @@ public class SubItemMasterService extends BaseService {
         String itemName = request.itemName() == null
                 ? entity.getItemName()
                 : normalize(request.itemName());
+
         ColourMaster colour = request.colourUid() == null
                 ? entity.getColour()
                 : findColour(request.colourUid());
@@ -99,6 +110,9 @@ public class SubItemMasterService extends BaseService {
         ItemTypeMaster itemType = request.itemTypeUid() == null
                 ? entity.getItemType()
                 : findItemType(request.itemTypeUid());
+        UnitMaster unit = request.unitUid() == null
+                ? entity.getUnit()
+                : findUnit(request.unitUid());
 
 
         List<AuditChange> changes = new ArrayList<>();
@@ -106,15 +120,23 @@ public class SubItemMasterService extends BaseService {
         trackLink("colour", entity.getColour(), colour, ColourMaster::getColourName, changes);
         trackLink("size", entity.getSize(), size, SizeMaster::getSizeName, changes);
         trackLink("itemType", entity.getItemType(), itemType, ItemTypeMaster::getItemTypeName, changes);
+        trackLink("unit", entity.getUnit(), unit, UnitMaster::getUnitName, changes);
+        if (request.status() != null && request.status() != entity.isStatus()) {
+            changes.add(new AuditChange("status", entity.isStatus(), request.status()));
+        }
         if (changes.isEmpty()) {
             return subItemMasterMapper.toResponse(entity);
         }
-        validateUnique(itemName, colour, size, itemType, uid);
+        validateUnique(itemName, colour, size, itemType, unit, uid);
 
         entity.setItemName(itemName);
         entity.setColour(colour);
         entity.setSize(size);
         entity.setItemType(itemType);
+        entity.setUnit(unit);
+        if (request.status() != null) {
+            entity.setStatus(request.status());
+        }
         auditService.recordUpdate(RESOURCE, uid, describe(entity), changes);
 
         // flush so @PreUpdate sets lastModifiedDate before the response is built
@@ -153,6 +175,11 @@ public class SubItemMasterService extends BaseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Item type", "uid", uid));
     }
 
+    private UnitMaster findUnit(String uid) {
+        return unitMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Unit", "uid", uid));
+    }
+
     /**
      * The name alone can repeat, so the clash is looked for on the whole combination - and the
      * error names the whole combination too, otherwise it reads as though the name alone were
@@ -162,17 +189,19 @@ public class SubItemMasterService extends BaseService {
                                 ColourMaster colour,
                                 SizeMaster size,
                                 ItemTypeMaster itemType,
+                                UnitMaster unit,
                                 String excludeUid) {
-        if (subItemMasterRepository.existsDuplicate(itemName, colour, size, itemType, excludeUid)) {
-            throw new DuplicateResourceException(RESOURCE, "itemName + colour + size + itemType", itemName
+        if (subItemMasterRepository.existsDuplicate(itemName, colour, size, itemType, unit, excludeUid)) {
+            throw new DuplicateResourceException(RESOURCE, "itemName + colour + size + itemType + unit", itemName
                     + " / " + colour.getColourName()
                     + " / " + size.getSizeName()
-                    + " / " + itemType.getItemTypeName());
+                    + " / " + itemType.getItemTypeName()
+                    + " / " + label(unit, UnitMaster::getUnitName));
         }
     }
 
     private static void track(String field, String oldValue, String newValue, List<AuditChange> changes) {
-        if (!newValue.equals(oldValue)) {
+        if (!Objects.equals(oldValue, newValue)) {
             changes.add(new AuditChange(field, oldValue, newValue));
         }
     }
@@ -195,12 +224,13 @@ public class SubItemMasterService extends BaseService {
         return link == null ? "-" : name.apply(link);
     }
 
-    // what an audit entry is filed under, e.g. "Cotton Tape / Ivory / 120 x 180 CM / Rug"
+    // what an audit entry is filed under, e.g. "Cotton Tape / Ivory / 120 x 180 CM / Rug / MTR"
     private static String describe(SubItemMaster entity) {
         return entity.getItemName()
                 + " / " + entity.getColour().getColourName()
                 + " / " + entity.getSize().getSizeName()
-                + " / " + entity.getItemType().getItemTypeName();
+                + " / " + entity.getItemType().getItemTypeName()
+                + " / " + label(entity.getUnit(), UnitMaster::getUnitName);
     }
 
     // "  hand   loom " -> "hand loom"

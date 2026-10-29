@@ -1,5 +1,7 @@
 erDiagram
+    QUALITY_MASTER ||--o{ ACCESSORIES_MASTER : "quality_id"
     SIZE_MASTER ||--o{ ACCESSORIES_MASTER : "size_id"
+    UNIT_MASTER ||--o{ ACCESSORIES_MASTER : "unit_id"
     AUDIT_LOG ||--o{ AUDIT_LOG_CHANGE : "audit_log_id"
     CURRENCY_MASTER ||--o{ BUYER_MASTER : "currency_id"
     USER_MASTER ||--o{ DEPARTMENT_MASTER : "head_id"
@@ -28,9 +30,12 @@ erDiagram
     COLOUR_MASTER ||--o{ SUB_ITEM_MASTER : "colour_id"
     ITEM_TYPE_MASTER ||--o{ SUB_ITEM_MASTER : "item_type_id"
     SIZE_MASTER ||--o{ SUB_ITEM_MASTER : "size_id"
+    UNIT_MASTER ||--o{ SUB_ITEM_MASTER : "unit_id"
     DEPARTMENT_MASTER ||--o{ USER_MASTER : "department_id"
     ROLE_MASTER ||--o{ USER_MASTER : "role_id"
     COLOUR_MASTER ||--o{ YARN_MASTER : "colour_id"
+    UNIT_MASTER ||--o{ YARN_MASTER : "unit_id"
+    YARN_GROUP_MASTER ||--o{ YARN_MASTER : "yarn_group_id"
 
     ACCESSORIES_MASTER {
         bigint id PK
@@ -38,10 +43,12 @@ erDiagram
         datetime(6) last_modified_date
         varchar(64) uid UK
         varchar(150) accessories_name
-        varchar(100) quality
+        bit(1) status
         bigint created_by_id FK
         bigint last_modified_by_id FK
+        bigint quality_id FK
         bigint size_id FK
+        bigint unit_id FK
     }
     AUDIT_LOG {
         bigint id PK
@@ -181,6 +188,15 @@ erDiagram
         bigint created_by_id FK
         bigint last_modified_by_id FK
     }
+    QUALITY_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) quality_name UK
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
     ROLE_MASTER {
         bigint created_by_id FK
         datetime(6) created_date
@@ -295,11 +311,13 @@ erDiagram
         datetime(6) last_modified_date
         varchar(64) uid UK
         varchar(150) item_name
+        bit(1) status
         bigint created_by_id FK
         bigint last_modified_by_id FK
         bigint colour_id FK
         bigint item_type_id FK
         bigint size_id FK
+        bigint unit_id FK
     }
     UNIT_MASTER {
         bigint id PK
@@ -328,13 +346,26 @@ erDiagram
         varchar(128) email UK
         bigint department_id FK
     }
+    YARN_GROUP_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) group_name UK
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
     YARN_MASTER {
         bigint id PK
         datetime(6) created_date
         datetime(6) last_modified_date
         varchar(64) uid UK
+        varchar(50) code UK
+        bit(1) status
         varchar(150) yarn_name
         bigint created_by_id FK
         bigint last_modified_by_id FK
         bigint colour_id FK
+        bigint unit_id FK
+        bigint yarn_group_id FK
     }

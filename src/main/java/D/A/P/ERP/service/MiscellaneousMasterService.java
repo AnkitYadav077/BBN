@@ -42,6 +42,7 @@ public class MiscellaneousMasterService extends BaseService {
     @Transactional
     public MiscellaneousMasterResponse create(MiscellaneousMasterCreateRequest request) {
         String itemName = normalize(request.itemName());
+
         SizeMaster size = request.sizeUid() == null ? null : findSize(request.sizeUid());
         ColourMaster colour = request.colourUid() == null ? null : findColour(request.colourUid());
 
@@ -84,6 +85,7 @@ public class MiscellaneousMasterService extends BaseService {
         String itemName = request.itemName() == null
                 ? entity.getItemName()
                 : normalize(request.itemName());
+
         SizeMaster size = request.sizeUid() == null
                 ? entity.getSize()
                 : findSize(request.sizeUid());
@@ -154,7 +156,7 @@ public class MiscellaneousMasterService extends BaseService {
     }
 
     private static void track(String field, String oldValue, String newValue, List<AuditChange> changes) {
-        if (!newValue.equals(oldValue)) {
+        if (!Objects.equals(oldValue, newValue)) {
             changes.add(new AuditChange(field, oldValue, newValue));
         }
     }

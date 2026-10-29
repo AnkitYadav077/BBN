@@ -13,15 +13,16 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * One accessory in one size and quality. Quality is typed in; it has no master of its own.
+ * One accessory in one size, quality and unit.
  * <p>
- * The whole combination is unique, not the name on its own, so the same name can be used again
- * as long as something else about the row differs.
+ * The name and its links together are unique, not the name on its own, so the same name can be
+ * used again as long as something else about the row differs. The status is left out of that:
+ * switching a row off does not free its name.
  */
 @Entity
 @Table(name = "accessories_master",
         uniqueConstraints = @UniqueConstraint(name = "uk_accessories_master",
-                columnNames = {"accessories_name", "size_id", "quality"}))
+                columnNames = {"accessories_name", "size_id", "quality_id", "unit_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -35,7 +36,17 @@ public class AccessoriesMaster extends BaseEntity {
     @JoinColumn(name = "size_id", nullable = false)
     private SizeMaster size;
 
-    // typed in, trimmed
-    @Column(nullable = false, length = 100)
-    private String quality;
+    // optional: a row does not have to name one
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "quality_id")
+    private QualityMaster quality;
+
+    // optional: a row does not have to name one
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "unit_id")
+    private UnitMaster unit;
+
+    // false hides the row from the lists people pick from, without deleting it
+    @Column(nullable = false)
+    private boolean status = true;
 }

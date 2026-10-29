@@ -9,8 +9,9 @@ Manages sub items: the parts an item is made up of, each in one colour, one size
 
 ## How it works
 
-Every field is **required**. Together they are what makes a row unique, so leaving one out would
-produce rows nobody could tell apart.
+`itemName` is **required**. `unitUid` is optional - leave it out and the row simply has none.
+
+Leaving them out does not get round the duplicate rule: two rows with the same name and no unit at all still count as the same row.
 
 The links below are chosen by **`uid`, never by name**, and each must already exist:
 
@@ -19,6 +20,7 @@ The links below are chosen by **`uid`, never by name**, and each must already ex
 | `colourUid` | [ColourMasterAPIDOCS.md](ColourMasterAPIDOCS.md) - `GET /api/v1/colours` | Yes |
 | `sizeUid` | [SizeMasterAPIDOCS.md](SizeMasterAPIDOCS.md) - `GET /api/v1/sizes` | Yes |
 | `itemTypeUid` | [ItemTypeMasterAPIDOCS.md](ItemTypeMasterAPIDOCS.md) - `GET /api/v1/item-types` | Yes |
+| `unitUid` | [UnitMasterAPIDOCS.md](UnitMasterAPIDOCS.md) - `GET /api/v1/units` | No |
 
 Responses give both the **name and the uid** for each of them, so a list can be shown without a
 second call.
@@ -26,19 +28,19 @@ second call.
 ### What counts as a duplicate
 
 Unlike the simpler masters, **the name on its own may repeat**. What cannot repeat is the whole
-combination of `itemName + colour + size + itemType`:
+combination of `itemName + colour + size + itemType + unit`:
 
 ```
-Cotton Tape + Ivory + 120 x 180 CM + Rug   OK
-Cotton Tape + Indigo + 120 x 180 CM + Rug  OK   <- same itemName, something else differs
-Cotton Tape + Ivory + 120 x 180 CM + Rug   409  <- exactly the same combination
+Cotton Tape + Ivory + 120 x 180 CM + Rug + MTR OK
+Cotton Tape + Indigo + 120 x 180 CM + Rug + MTR OK   <- same itemName, something else differs
+Cotton Tape + Ivory + 120 x 180 CM + Rug + MTR 409  <- exactly the same combination
 ```
 
 Case is ignored, so `cotton tape` and `Cotton Tape` are the same name. The error names every field
 involved, not just the name:
 
 ```
-Sub item already exists with itemName + colour + size + itemType: Cotton Tape / Ivory / 120 x 180 CM / Rug
+Sub item already exists with itemName + colour + size + itemType + unit: Cotton Tape / Ivory / 120 x 180 CM / Rug / MTR
 ```
 
 Every create, update and delete is written to the audit log (see [AuditLogAPIDOCS.md](AuditLogAPIDOCS.md)),
@@ -76,6 +78,9 @@ filed under the whole combination so one row can be told from another.
   "sizeUid": "01M5VJ13B76MV585X83Z57VMMW",
   "itemType": "Rug",
   "itemTypeUid": "01M5VHYP7701ERYP49H2WR8GG4",
+  "unit": "MTR",
+  "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
+  "status": true,
   "createdDate": "2026-10-29T13:28:52.458758",
   "lastModifiedDate": null
 }
@@ -89,6 +94,8 @@ filed under the whole combination so one row can be told from another.
 | `colour` / `colourUid` | String | Name and uid of the colour |
 | `size` / `sizeUid` | String | Name and uid of the size |
 | `itemType` / `itemTypeUid` | String | Name and uid of the item type |
+| `unit` / `unitUid` | String | Name and uid of the unit |
+| `status` | Boolean | `true` for an active row. Use it to retire one without deleting it |
 | `createdDate` | DateTime | When it was created |
 | `lastModifiedDate` | DateTime / null | When it was last updated; `null` if never updated |
 
@@ -117,6 +124,8 @@ POST /api/v1/sub-items
 | `colourUid` | Yes | `uid` of an existing colour; `404` if it does not exist |
 | `sizeUid` | Yes | `uid` of an existing size; `404` if it does not exist |
 | `itemTypeUid` | Yes | `uid` of an existing item type; `404` if it does not exist |
+| `unitUid` | No | `uid` of an existing unit; `404` if it does not exist |
+| `status` | No | Defaults to `true`. It is not part of the duplicate rule: switching a row off does not free its name |
 
 **Success: `201 Created`** - returns the [Sub item object](#sub-item-object-response).
 
@@ -128,7 +137,7 @@ POST /api/v1/sub-items
 | 400 | Invalid JSON | `Malformed request body` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | One of the uids does not exist | `Colour not found with uid: NOPE123` |
-| 409 | This exact combination already exists | `Sub item already exists with itemName + colour + size + itemType: Cotton Tape / Ivory / 120 x 180 CM / Rug` |
+| 409 | This exact combination already exists | `Sub item already exists with itemName + colour + size + itemType + unit: Cotton Tape / Ivory / 120 x 180 CM / Rug / MTR` |
 
 ---
 
@@ -208,7 +217,7 @@ written and `lastModifiedDate` stays as it was.
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No sub item with this uid | `Sub item not found with uid: 01M63APG1AQETTTGRG6BYHTXSY` |
 | 404 | One of the uids you sent does not exist | `Colour not found with uid: NOPE123` |
-| 409 | The change would make it a copy of another row | `Sub item already exists with itemName + colour + size + itemType: Cotton Tape / Ivory / 120 x 180 CM / Rug` |
+| 409 | The change would make it a copy of another row | `Sub item already exists with itemName + colour + size + itemType + unit: Cotton Tape / Ivory / 120 x 180 CM / Rug / MTR` |
 
 ---
 

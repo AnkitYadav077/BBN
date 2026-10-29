@@ -14,7 +14,18 @@ public record YarnMasterUpdateRequest(
             message = "must start with a letter or digit and contain only letters, digits, spaces and & ( ) . / ' % -")
     String yarnName,
 
+    @Size(min = 1, max = 50)
+    String code,
+
     @Size(min = 1, max = 64)
-    String colourUid
+    String colourUid,
+
+    @Size(min = 1, max = 64)
+    String unitUid,
+
+    @Size(min = 1, max = 64)
+    String yarnGroupUid,
+
+    Boolean status
 ) {
 }

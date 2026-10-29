@@ -15,8 +15,9 @@ import lombok.Setter;
 /**
  * One miscellaneous item: anything that does not belong to the other masters.
  * <p>
- * The whole combination is unique, not the name on its own, so the same name can be used again
- * as long as something else about the row differs.
+ * The name and its links together are unique, not the name on its own, so the same name can be
+ * used again as long as something else about the row differs. The status is left out of that:
+ * switching a row off does not free its name.
  */
 @Entity
 @Table(name = "miscellaneous_master",

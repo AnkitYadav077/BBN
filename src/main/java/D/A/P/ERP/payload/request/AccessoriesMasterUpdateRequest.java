@@ -17,9 +17,12 @@ public record AccessoriesMasterUpdateRequest(
     @Size(min = 1, max = 64)
     String sizeUid,
 
-    @Size(min = 1, max = 100)
-    @Pattern(regexp = "^\\s*[A-Za-z0-9][A-Za-z0-9 &()./'%-]*$",
-            message = "must start with a letter or digit and contain only letters, digits, spaces and & ( ) . / ' % -")
-    String quality
+    @Size(min = 1, max = 64)
+    String qualityUid,
+
+    @Size(min = 1, max = 64)
+    String unitUid,
+
+    Boolean status
 ) {
 }
