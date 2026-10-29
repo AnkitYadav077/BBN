@@ -9,7 +9,10 @@ import D.A.P.ERP.mapper.SizeMasterMapper;
 import D.A.P.ERP.payload.request.SizeMasterCreateRequest;
 import D.A.P.ERP.payload.request.SizeMasterUpdateRequest;
 import D.A.P.ERP.payload.response.SizeMasterResponse;
+import D.A.P.ERP.repo.AccessoriesMasterRepository;
+import D.A.P.ERP.repo.MiscellaneousMasterRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
+import D.A.P.ERP.repo.SubItemMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
 import D.A.P.ERP.repo.UnitMasterRepository;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +40,9 @@ public class SizeMasterService extends BaseService {
     private final SizeMasterRepository sizeMasterRepository;
     private final UnitMasterRepository unitMasterRepository;
     private final SKUMasterRepository skuMasterRepository;
+    private final SubItemMasterRepository subItemMasterRepository;
+    private final AccessoriesMasterRepository accessoriesMasterRepository;
+    private final MiscellaneousMasterRepository miscellaneousMasterRepository;
     private final SizeMasterMapper sizeMasterMapper;
     private final AuditService auditService;
 
@@ -120,6 +126,18 @@ public class SizeMasterService extends BaseService {
         SizeMaster size = findByUid(uid);
         if (skuMasterRepository.existsBySize(size)) {
             throw new BadRequestException("Cannot delete size " + size.getSizeName() + " because SKUs use it");
+        }
+        if (subItemMasterRepository.existsBySize(size)) {
+            throw new BadRequestException("Cannot delete size " + size.getSizeName()
+                    + " because sub items use it");
+        }
+        if (accessoriesMasterRepository.existsBySize(size)) {
+            throw new BadRequestException("Cannot delete size " + size.getSizeName()
+                    + " because accessories use it");
+        }
+        if (miscellaneousMasterRepository.existsBySize(size)) {
+            throw new BadRequestException("Cannot delete size " + size.getSizeName()
+                    + " because miscellaneous items use it");
         }
 
         auditService.recordDelete(RESOURCE, uid, size.getSizeName());

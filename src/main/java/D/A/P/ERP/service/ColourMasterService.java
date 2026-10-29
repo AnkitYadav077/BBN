@@ -8,7 +8,10 @@ import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.ColourMasterMapper;
 import D.A.P.ERP.payload.request.ColourMasterRequest;
 import D.A.P.ERP.payload.response.ColourMasterResponse;
+import D.A.P.ERP.repo.MiscellaneousMasterRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
+import D.A.P.ERP.repo.SubItemMasterRepository;
+import D.A.P.ERP.repo.YarnMasterRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +30,9 @@ public class ColourMasterService extends BaseService {
 
     private final ColourMasterRepository colourMasterRepository;
     private final SKUMasterRepository skuMasterRepository;
+    private final MiscellaneousMasterRepository miscellaneousMasterRepository;
+    private final YarnMasterRepository yarnMasterRepository;
+    private final SubItemMasterRepository subItemMasterRepository;
     private final ColourMasterMapper colourMasterMapper;
     private final AuditService auditService;
 
@@ -88,6 +94,18 @@ public class ColourMasterService extends BaseService {
         ColourMaster entity = findByUid(uid);
         if (skuMasterRepository.existsByColour(entity)) {
             throw new BadRequestException("Cannot delete colour " + entity.getColourName() + " because SKUs use it");
+        }
+        if (subItemMasterRepository.existsByColour(entity)) {
+            throw new BadRequestException("Cannot delete colour " + entity.getColourName()
+                    + " because sub items use it");
+        }
+        if (yarnMasterRepository.existsByColour(entity)) {
+            throw new BadRequestException("Cannot delete colour " + entity.getColourName()
+                    + " because yarns use it");
+        }
+        if (miscellaneousMasterRepository.existsByColour(entity)) {
+            throw new BadRequestException("Cannot delete colour " + entity.getColourName()
+                    + " because miscellaneous items use it");
         }
 
         auditService.recordDelete(RESOURCE, uid, entity.getColourName());

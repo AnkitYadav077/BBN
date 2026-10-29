@@ -1,8 +1,11 @@
 erDiagram
+    SIZE_MASTER ||--o{ ACCESSORIES_MASTER : "size_id"
     AUDIT_LOG ||--o{ AUDIT_LOG_CHANGE : "audit_log_id"
     CURRENCY_MASTER ||--o{ BUYER_MASTER : "currency_id"
     USER_MASTER ||--o{ DEPARTMENT_MASTER : "head_id"
     PLANT_UNIT_MASTER ||--o{ DEPARTMENT_MASTER : "plant_unit_id"
+    COLOUR_MASTER ||--o{ MISCELLANEOUS_MASTER : "colour_id"
+    SIZE_MASTER ||--o{ MISCELLANEOUS_MASTER : "size_id"
     USER_MASTER ||--o{ ORDERED_ITEM : "prod_head_id"
     SKU_MASTER ||--o{ ORDERED_ITEM : "sku_id"
     SR_ORDER ||--o{ ORDERED_ITEM : "sr_order_id"
@@ -22,9 +25,24 @@ erDiagram
     USER_MASTER ||--o{ SR_ORDER : "marketing_head_id"
     USER_MASTER ||--o{ SR_ORDER : "merchandiser_id"
     USER_MASTER ||--o{ SR_ORDER : "product_head_id"
+    COLOUR_MASTER ||--o{ SUB_ITEM_MASTER : "colour_id"
+    ITEM_TYPE_MASTER ||--o{ SUB_ITEM_MASTER : "item_type_id"
+    SIZE_MASTER ||--o{ SUB_ITEM_MASTER : "size_id"
     DEPARTMENT_MASTER ||--o{ USER_MASTER : "department_id"
     ROLE_MASTER ||--o{ USER_MASTER : "role_id"
+    COLOUR_MASTER ||--o{ YARN_MASTER : "colour_id"
 
+    ACCESSORIES_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(150) accessories_name
+        varchar(100) quality
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint size_id FK
+    }
     AUDIT_LOG {
         bigint id PK
         enum action
@@ -117,6 +135,17 @@ erDiagram
         varchar(100) loom_type_name UK
         bigint created_by_id FK
         bigint last_modified_by_id FK
+    }
+    MISCELLANEOUS_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(150) item_name
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint colour_id FK
+        bigint size_id FK
     }
     ORDERED_ITEM {
         bigint id PK
@@ -260,6 +289,18 @@ erDiagram
         bigint ion UK
         bit(1) is_approve
     }
+    SUB_ITEM_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(150) item_name
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint colour_id FK
+        bigint item_type_id FK
+        bigint size_id FK
+    }
     UNIT_MASTER {
         bigint id PK
         datetime(6) created_date
@@ -286,4 +327,14 @@ erDiagram
         varchar(100) username
         varchar(128) email UK
         bigint department_id FK
+    }
+    YARN_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(150) yarn_name
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint colour_id FK
     }

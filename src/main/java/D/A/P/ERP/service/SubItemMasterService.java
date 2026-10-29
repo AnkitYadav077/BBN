@@ -1,0 +1,210 @@
+package D.A.P.ERP.service;
+
+import D.A.P.ERP.entity.AuditChange;
+import D.A.P.ERP.entity.ColourMaster;
+import D.A.P.ERP.entity.ItemTypeMaster;
+import D.A.P.ERP.entity.SizeMaster;
+import D.A.P.ERP.entity.SubItemMaster;
+import D.A.P.ERP.entity.core.BaseEntity;
+import D.A.P.ERP.exception.DuplicateResourceException;
+import D.A.P.ERP.exception.ResourceNotFoundException;
+import D.A.P.ERP.mapper.SubItemMasterMapper;
+import D.A.P.ERP.payload.request.SubItemMasterCreateRequest;
+import D.A.P.ERP.payload.request.SubItemMasterUpdateRequest;
+import D.A.P.ERP.payload.response.SubItemMasterResponse;
+import D.A.P.ERP.repo.ColourMasterRepository;
+import D.A.P.ERP.repo.ItemTypeMasterRepository;
+import D.A.P.ERP.repo.SizeMasterRepository;
+import D.A.P.ERP.repo.SubItemMasterRepository;
+import D.A.P.ERP.utils.ChangeTracker;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class SubItemMasterService extends BaseService {
+
+    private static final String RESOURCE = "Sub item";
+
+    private final SubItemMasterRepository subItemMasterRepository;
+    private final ColourMasterRepository colourMasterRepository;
+    private final SizeMasterRepository sizeMasterRepository;
+    private final ItemTypeMasterRepository itemTypeMasterRepository;
+    private final SubItemMasterMapper subItemMasterMapper;
+    private final AuditService auditService;
+
+    @Transactional
+    public SubItemMasterResponse create(SubItemMasterCreateRequest request) {
+        String itemName = normalize(request.itemName());
+        ColourMaster colour = findColour(request.colourUid());
+        SizeMaster size = findSize(request.sizeUid());
+        ItemTypeMaster itemType = findItemType(request.itemTypeUid());
+
+        validateUnique(itemName, colour, size, itemType, null);
+
+        SubItemMaster entity = new SubItemMaster();
+        entity.setItemName(itemName);
+        entity.setColour(colour);
+        entity.setSize(size);
+        entity.setItemType(itemType);
+
+        SubItemMaster saved = subItemMasterRepository.save(entity);
+        auditService.recordCreate(RESOURCE, saved.getUid(), describe(saved));
+        log.info("Sub item created: uid={}, itemName={}, colour={}, size={}, itemType={}", saved.getUid(),
+                saved.getItemName(),
+                saved.getColour().getColourName(),
+                saved.getSize().getSizeName(),
+                saved.getItemType().getItemTypeName());
+
+        return subItemMasterMapper.toResponse(saved);
+    }
+
+    public SubItemMasterResponse getByUid(String uid) {
+        SubItemMaster entity = findByUid(uid);
+        log.info("Sub item fetched: uid={}", uid);
+
+        return subItemMasterMapper.toResponse(entity);
+    }
+
+    public List<SubItemMasterResponse> getAll() {
+        List<SubItemMaster> all = subItemMasterRepository.findAll();
+        log.info("All sub items fetched: count={}", all.size());
+
+        return subItemMasterMapper.toResponseList(all);
+    }
+
+    @Transactional
+    public SubItemMasterResponse updateByUid(String uid, SubItemMasterUpdateRequest request) {
+        SubItemMaster entity = findByUid(uid);
+
+        // what the row will look like afterwards: whatever was sent, otherwise what is there
+        String itemName = request.itemName() == null
+                ? entity.getItemName()
+                : normalize(request.itemName());
+        ColourMaster colour = request.colourUid() == null
+                ? entity.getColour()
+                : findColour(request.colourUid());
+        SizeMaster size = request.sizeUid() == null
+                ? entity.getSize()
+                : findSize(request.sizeUid());
+        ItemTypeMaster itemType = request.itemTypeUid() == null
+                ? entity.getItemType()
+                : findItemType(request.itemTypeUid());
+
+
+        List<AuditChange> changes = new ArrayList<>();
+        track("itemName", entity.getItemName(), itemName, changes);
+        trackLink("colour", entity.getColour(), colour, ColourMaster::getColourName, changes);
+        trackLink("size", entity.getSize(), size, SizeMaster::getSizeName, changes);
+        trackLink("itemType", entity.getItemType(), itemType, ItemTypeMaster::getItemTypeName, changes);
+        if (changes.isEmpty()) {
+            return subItemMasterMapper.toResponse(entity);
+        }
+        validateUnique(itemName, colour, size, itemType, uid);
+
+        entity.setItemName(itemName);
+        entity.setColour(colour);
+        entity.setSize(size);
+        entity.setItemType(itemType);
+        auditService.recordUpdate(RESOURCE, uid, describe(entity), changes);
+
+        // flush so @PreUpdate sets lastModifiedDate before the response is built
+        SubItemMaster updated = subItemMasterRepository.saveAndFlush(entity);
+        log.info("Sub item updated: uid={}, changedFields={}", uid, ChangeTracker.fieldNames(changes));
+
+        return subItemMasterMapper.toResponse(updated);
+    }
+
+    @Transactional
+    public void deleteByUid(String uid) {
+        SubItemMaster entity = findByUid(uid);
+
+        auditService.recordDelete(RESOURCE, uid, describe(entity));
+        subItemMasterRepository.delete(entity);
+        log.info("Sub item deleted: uid={}, itemName={}", uid, entity.getItemName());
+    }
+
+    private SubItemMaster findByUid(String uid) {
+        return subItemMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, "uid", uid));
+    }
+
+    private ColourMaster findColour(String uid) {
+        return colourMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Colour", "uid", uid));
+    }
+
+    private SizeMaster findSize(String uid) {
+        return sizeMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Size", "uid", uid));
+    }
+
+    private ItemTypeMaster findItemType(String uid) {
+        return itemTypeMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Item type", "uid", uid));
+    }
+
+    /**
+     * The name alone can repeat, so the clash is looked for on the whole combination - and the
+     * error names the whole combination too, otherwise it reads as though the name alone were
+     * taken and whoever hit it would keep retrying with the same other fields.
+     */
+    private void validateUnique(String itemName,
+                                ColourMaster colour,
+                                SizeMaster size,
+                                ItemTypeMaster itemType,
+                                String excludeUid) {
+        if (subItemMasterRepository.existsDuplicate(itemName, colour, size, itemType, excludeUid)) {
+            throw new DuplicateResourceException(RESOURCE, "itemName + colour + size + itemType", itemName
+                    + " / " + colour.getColourName()
+                    + " / " + size.getSizeName()
+                    + " / " + itemType.getItemTypeName());
+        }
+    }
+
+    private static void track(String field, String oldValue, String newValue, List<AuditChange> changes) {
+        if (!newValue.equals(oldValue)) {
+            changes.add(new AuditChange(field, oldValue, newValue));
+        }
+    }
+
+    /**
+     * Records a swapped master under the readable name of each side rather than its uid. Either
+     * side may be null, because some links are optional.
+     */
+    private static <T extends BaseEntity> void trackLink(
+            String field, T current, T replacement, Function<T, String> nameOf, List<AuditChange> changes) {
+        String currentUid = current == null ? null : current.getUid();
+        String replacementUid = replacement == null ? null : replacement.getUid();
+        if (!Objects.equals(currentUid, replacementUid)) {
+            changes.add(new AuditChange(field, label(current, nameOf), label(replacement, nameOf)));
+        }
+    }
+
+    // a link that is not set reads as "-" rather than disappearing from the label
+    private static <T> String label(T link, Function<T, String> name) {
+        return link == null ? "-" : name.apply(link);
+    }
+
+    // what an audit entry is filed under, e.g. "Cotton Tape / Ivory / 120 x 180 CM / Rug"
+    private static String describe(SubItemMaster entity) {
+        return entity.getItemName()
+                + " / " + entity.getColour().getColourName()
+                + " / " + entity.getSize().getSizeName()
+                + " / " + entity.getItemType().getItemTypeName();
+    }
+
+    // "  hand   loom " -> "hand loom"
+    private static String normalize(String name) {
+        return name.trim().replaceAll("\\s+", " ");
+    }
+}

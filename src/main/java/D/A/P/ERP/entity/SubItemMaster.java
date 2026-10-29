@@ -1,0 +1,45 @@
+package D.A.P.ERP.entity;
+
+import D.A.P.ERP.entity.core.BaseEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/**
+ * One sub item: what it is, in which colour and size, and which item type it belongs to.
+ * <p>
+ * The whole combination is unique, not the name on its own, so the same name can be used again
+ * as long as something else about the row differs.
+ */
+@Entity
+@Table(name = "sub_item_master",
+        uniqueConstraints = @UniqueConstraint(name = "uk_sub_item_master",
+                columnNames = {"item_name", "colour_id", "size_id", "item_type_id"}))
+@Getter
+@Setter
+@NoArgsConstructor
+public class SubItemMaster extends BaseEntity {
+
+    // stored as typed but trimmed
+    @Column(nullable = false, length = 150)
+    private String itemName;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "colour_id", nullable = false)
+    private ColourMaster colour;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "size_id", nullable = false)
+    private SizeMaster size;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "item_type_id", nullable = false)
+    private ItemTypeMaster itemType;
+}
