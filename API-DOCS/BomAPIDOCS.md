@@ -40,6 +40,10 @@ third of one.
 Every line needs its material and a `qty`. The unit, the production stage and (for yarn) the
 colour can be left out and added later.
 
+Each line also carries a **`waste`** percentage - how much of that material is expected to be
+lost making the SKU. It is what turns a quantity per piece into a quantity to buy; see
+[MaterialRequirementAPIDOCS.md](MaterialRequirementAPIDOCS.md).
+
 The same material may appear **more than once** on one BOM - the same yarn can be used at two
 stages, or in two colours - so lines are not checked for duplicates.
 
@@ -114,6 +118,7 @@ Deleting the BOM deletes all of its lines with it.
       "yarnUid": "01M63R9AMYTF35MEY93272VGV4",
       "yarnCode": "YRN-001",
       "qty": 2.5,
+      "waste": 5.00,
       "unit": "KG",
       "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
       "pstage": "Weaving",
@@ -130,6 +135,7 @@ Deleting the BOM deletes all of its lines with it.
       "subItem": "Cotton Tape",
       "subItemUid": "01M63R9AS226S4K82Y3NC64ZYN",
       "qty": 10,
+      "waste": 0.00,
       "unit": "MTR",
       "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
       "pstage": "Weaving",
@@ -142,6 +148,7 @@ Deleting the BOM deletes all of its lines with it.
       "accessories": "Zip",
       "accessoriesUid": "01M63R9AWD2E7N0XE5074QSA2V",
       "qty": 4,
+      "waste": null,
       "unit": "PCS",
       "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
       "pstage": null,
@@ -174,7 +181,8 @@ Deleting the BOM deletes all of its lines with it.
 | Field | Required | Rules |
 |---|---|---|
 | `yarnUid` / `subItemUid` / `accessoriesUid` | Yes | `uid` of an existing row in that master; `404` if it does not exist |
-| `qty` | Yes | 0 or more, up to 4 decimals |
+| `qty` | Yes | 0 or more, up to 4 decimals. How much of the material one piece takes |
+| `waste` | No | 0 to 100, up to 2 decimals. How much of the material is expected to be lost making the SKU. Left out, nothing is wasted. See [MaterialRequirementAPIDOCS.md](MaterialRequirementAPIDOCS.md) |
 | `unitUid` | No | `uid` of an existing unit |
 | `pstageUid` | No | `uid` of an existing production stage |
 | `colourUid` | No | Yarn lines only. The colour this BOM needs the yarn in, which need not be the yarn's own colour |
@@ -197,7 +205,8 @@ POST /api/v1/boms
   "type": "A",
   "remarks": "first bom",
   "yarns": [
-    { "yarnUid": "01M63R9AMYTF35MEY93272VGV4", "qty": 2.5, "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
+    { "yarnUid": "01M63R9AMYTF35MEY93272VGV4", "qty": 2.5, "waste": 5,
+      "unitUid": "01M5VHYPV3BMFH9CRNXYGYRCYW",
       "pstageUid": "01M63R99NE8FVYNYHPZKAGYEAJ", "colourUid": "01M5VHYPD41W6H6JNBWX2EA059",
       "isDyeing": true }
   ],

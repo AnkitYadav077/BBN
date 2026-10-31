@@ -250,6 +250,10 @@ public class BomService extends BaseService {
             changes.add(new AuditChange("qty", line.getQty(), request.qty()));
             line.setQty(request.qty());
         }
+        if (request.waste() != null && request.waste().compareTo(nullToZero(line.getWaste())) != 0) {
+            changes.add(new AuditChange("waste", line.getWaste(), request.waste()));
+            line.setWaste(request.waste());
+        }
         if (request.unitUid() != null) {
             UnitMaster unit = findUnit(request.unitUid());
             trackLink("unit", line.getUnit(), unit, UnitMaster::getUnitName, changes);
@@ -344,6 +348,10 @@ public class BomService extends BaseService {
             changes.add(new AuditChange("qty", line.getQty(), request.qty()));
             line.setQty(request.qty());
         }
+        if (request.waste() != null && request.waste().compareTo(nullToZero(line.getWaste())) != 0) {
+            changes.add(new AuditChange("waste", line.getWaste(), request.waste()));
+            line.setWaste(request.waste());
+        }
         if (request.unitUid() != null) {
             UnitMaster unit = findUnit(request.unitUid());
             trackLink("unit", line.getUnit(), unit, UnitMaster::getUnitName, changes);
@@ -426,6 +434,10 @@ public class BomService extends BaseService {
             changes.add(new AuditChange("qty", line.getQty(), request.qty()));
             line.setQty(request.qty());
         }
+        if (request.waste() != null && request.waste().compareTo(nullToZero(line.getWaste())) != 0) {
+            changes.add(new AuditChange("waste", line.getWaste(), request.waste()));
+            line.setWaste(request.waste());
+        }
         if (request.unitUid() != null) {
             UnitMaster unit = findUnit(request.unitUid());
             trackLink("unit", line.getUnit(), unit, UnitMaster::getUnitName, changes);
@@ -474,6 +486,7 @@ public class BomService extends BaseService {
         BomYarn line = new BomYarn();
         line.setYarn(findYarn(request.yarnUid()));
         line.setQty(request.qty());
+        line.setWaste(request.waste());
         line.setUnit(request.unitUid() == null ? null : findUnit(request.unitUid()));
         line.setPstage(request.pstageUid() == null ? null : findPstage(request.pstageUid()));
         line.setColour(request.colourUid() == null ? null : findColour(request.colourUid()));
@@ -490,6 +503,7 @@ public class BomService extends BaseService {
         BomSubItem line = new BomSubItem();
         line.setSubItem(findSubItem(request.subItemUid()));
         line.setQty(request.qty());
+        line.setWaste(request.waste());
         line.setUnit(request.unitUid() == null ? null : findUnit(request.unitUid()));
         line.setPstage(request.pstageUid() == null ? null : findPstage(request.pstageUid()));
         return line;
@@ -503,6 +517,7 @@ public class BomService extends BaseService {
         BomAccessory line = new BomAccessory();
         line.setAccessories(findAccessory(request.accessoriesUid()));
         line.setQty(request.qty());
+        line.setWaste(request.waste());
         line.setUnit(request.unitUid() == null ? null : findUnit(request.unitUid()));
         line.setPstage(request.pstageUid() == null ? null : findPstage(request.pstageUid()));
         return line;
@@ -611,6 +626,11 @@ public class BomService extends BaseService {
 
     private static String describeAccessory(BomAccessory line) {
         return line.getAccessories().getAccessoriesName() + " (" + qty(line.getQty()) + ")";
+    }
+
+    // a line with no waste set wastes nothing
+    private static BigDecimal nullToZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private static String qty(BigDecimal value) {

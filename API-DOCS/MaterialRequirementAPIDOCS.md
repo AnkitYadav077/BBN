@@ -1,0 +1,264 @@
+# Material Requirements API
+
+What an SR order needs buying and issuing: every material on every SKU's bill of material,
+multiplied by how many of that SKU were ordered, and then added up across the whole order.
+
+- **Base URL:** `https://erp-production-2e6f.up.railway.app/api/v1/material-requirements` - running it locally, the host is `http://localhost:8080` instead
+- **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)).
+- **Who can use it:** Only a logged-in `SUPER_ADMIN` or `ADMIN`. Every other role gets `403`.
+
+## How it works
+
+**Nothing is stored.** Both APIs read the order and its BOMs and work the answer out each time,
+so changing a BOM or a line quantity changes what the order needs straight away - there is
+nothing to recalculate and nothing that can go stale.
+
+Two calls:
+
+| # | Method | Path | Purpose |
+|---|---|---|---|
+| 1 | GET | `/api/v1/material-requirements` | Every SR order, enough of each to pick one from a list |
+| 2 | GET | `/api/v1/material-requirements/{orderUid}` | One order: each SKU with its materials, then the whole order added up |
+
+### The sum
+
+For every material on a SKU's BOM:
+
+```
+Reqd. qty  =  Unit qty  x  SKU order qty  x  (1 + Waste / 100)
+```
+
+- **Unit qty** is the BOM line's quantity - how much of the material one piece takes.
+- **SKU order qty** is that SKU's quantity on the order line, not the order's total.
+- **Waste** is the BOM line's waste percentage, what is expected to be lost making it. No waste
+  set counts as none.
+
+So a carton at `0.05` per piece with `5%` waste, on an order line of `1200` pieces:
+
+```
+0.05 x 1200 x 1.05  =  63
+```
+
+Quantities come back with 4 decimal places.
+
+### Which BOM a SKU is made to
+
+The order line says, in its `bomType` (see [SROrderAPIDOCS.md](SROrderAPIDOCS.md)). A line that
+does not name one falls back on the SKU's most recently made BOM, which is the same one a new
+line would have defaulted to.
+
+A SKU with **no BOM at all** comes back with an empty `materials` list and `bomType: null`. That
+is the signal that a BOM has to be made before the order can be costed - it is not an error, and
+the other SKUs on the order still work out normally.
+
+### How the totals are grouped
+
+A material is one row of the totals when it is the **same material, in the same colour, in the
+same unit**. Everything else splits:
+
+- the same yarn in two colours is two rows, because they are bought apart;
+- the same carton on two SKUs is one row, naming both SKUs in `usedIn`.
+
+---
+
+## 1. Every SR order
+
+**Request**
+
+```
+GET /api/v1/material-requirements
+```
+
+**Success: `200 OK`**
+
+```json
+[
+  {
+    "srUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
+    "srNo": "SR-627",
+    "orderDate": "2026-10-21",
+    "buyerOrderNo": "201151",
+    "buyerCode": "DUNELM",
+    "buyer": "Dunelm, UK",
+    "styles": 2,
+    "orderQty": 2000.000
+  }
+]
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `srUid` | String | The order's uid - pass this to call 2 |
+| `srNo` | String | The internal order number, shown with its prefix, e.g. `SR-627` |
+| `orderDate` | Date / null | `yyyy-MM-dd` |
+| `buyerOrderNo` | String | The buyer's own order number - the PO number |
+| `buyerCode` | String | The buyer's code |
+| `buyer` | String | The buyer's name |
+| `styles` | Number | How many **different** SKUs the order covers |
+| `orderQty` | Number | Every line's quantity added together |
+
+`[]` when there are no orders. There is no filter or paging yet.
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+
+---
+
+## 2. One order's requirements
+
+**Request**
+
+```
+GET /api/v1/material-requirements/01M6863DZ2PPWRP53DJ3S9YPX8
+```
+
+The uid is the **SR order's** uid, the `srUid` from call 1.
+
+**Success: `200 OK`**
+
+```json
+{
+  "srUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
+  "srNo": "SR-627",
+  "orderDate": "2026-10-21",
+  "buyerOrderNo": "201151",
+  "buyerCode": "DUNELM",
+  "buyer": "Dunelm, UK",
+  "styles": 2,
+  "orderQty": 2000.000,
+  "skus": [
+    {
+      "itemUid": "01M6863E0HQ2WYQ1VHM4N2PX8D",
+      "sku": "CUS-4343",
+      "skuUid": "01M6862X3QBT7VZVB1S0782G0Q",
+      "styleName": "Jersey Bobble Cushion",
+      "colour": "Ivory",
+      "size": "45 X 45 Cms",
+      "imagePath": null,
+      "imageUrl": null,
+      "orderQty": 1200.000,
+      "bomType": "A",
+      "materials": [
+        {
+          "material": "Carton",
+          "materialUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+          "materialType": "ACCESSORIES",
+          "colour": null,
+          "size": "46X46X22 CM",
+          "stage": "Packing",
+          "dyed": false,
+          "unitQty": 0.0500,
+          "waste": 5.00,
+          "reqdQty": 63.0000,
+          "unit": "Pcs"
+        }
+      ]
+    }
+  ],
+  "totals": [
+    {
+      "material": "Carton",
+      "materialUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+      "materialType": "ACCESSORIES",
+      "colour": null,
+      "size": "46X46X22 CM",
+      "usedIn": ["CUS-4343", "CUS-4545"],
+      "totalReqdQty": 105.0000,
+      "unit": "Pcs"
+    }
+  ]
+}
+```
+
+The top of the response is the same as one row of call 1, so the header can be drawn from
+either.
+
+### `skus[]` - one per order line
+
+| Field | Type | Description |
+|---|---|---|
+| `itemUid` | String | `uid` of the order line, for `PATCH /sr-orders/{uid}/items/{itemUid}` |
+| `sku` / `skuUid` | String | Item code and uid of the SKU |
+| `styleName` | String | Style name of the SKU |
+| `colour` / `size` | String / null | The SKU's own colour and size |
+| `imagePath` / `imageUrl` | String / null | The SKU's picture; `null` when it has none (see [SKUMasterAPIDOCS.md](SKUMasterAPIDOCS.md#images)) |
+| `orderQty` | Number / null | How many of this SKU were ordered - what every `reqdQty` below is multiplied by |
+| `bomType` | String / null | Which BOM it is made to; `null` when the SKU has none |
+| `materials` | Array | What this SKU needs; `[]` when it has no BOM |
+
+### `materials[]` - one per BOM line
+
+| Field | Type | Description |
+|---|---|---|
+| `material` | String | The material's name - the **Pattern** column |
+| `materialUid` | String | Its uid in the yarn, sub item or accessories master |
+| `materialType` | String | `YARN`, `SUB_ITEM` or `ACCESSORIES` - which master `materialUid` belongs to |
+| `colour` | String / null | For yarn, the colour the BOM asks for, or the one the yarn is filed under; for a sub item, its own colour; always `null` for an accessory, which has no colour |
+| `size` | String / null | The sub item's or accessory's size; always `null` for yarn, which has no size |
+| `stage` | String / null | The production stage the material is used at |
+| `dyed` | Boolean | The yarn line's dyeing flag; always `false` for the other two |
+| `unitQty` | Number | How much one piece takes |
+| `waste` | Number | The waste percentage; `0.00` when none is set |
+| `reqdQty` | Number | `unitQty x orderQty x (1 + waste / 100)` |
+| `unit` | String / null | The unit the BOM line names, or the one the material is normally measured in |
+
+### `totals[]` - the whole order added up
+
+| Field | Type | Description |
+|---|---|---|
+| `material` / `materialUid` / `materialType` | String | As above |
+| `colour` / `size` | String / null | As above |
+| `usedIn` | Array | The item codes of every SKU that needs it, in the order they appear |
+| `totalReqdQty` | Number | Every SKU's `reqdQty` for this material added together |
+| `unit` | String / null | As above |
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+| 404 | No order with this uid | `SR order not found with uid: NOPE123` |
+
+---
+
+## A worked example
+
+Two SKUs on one order, sharing a carton and a zip:
+
+```
+CUS-4343  Jersey Bobble Cushion   order qty 1200   BOM A
+  Polysheet      0.005  x 1200 x 1.05  =     6.30  Kg
+  Duck Fabric    0.22   x 1200 x 1.00  =   264.00  Kg
+  Zipper 3No     1      x 1200 x 1.00  =  1200.00  Pcs
+  Carton         0.05   x 1200 x 1.05  =    63.00  Pcs
+
+CUS-4545  Plain Cushion           order qty 800    BOM A
+  Polysheet      0.005  x  800 x 1.05  =     4.20  Kg
+  Zipper 3No     1      x  800 x 1.00  =   800.00  Pcs
+  Carton         0.05   x  800 x 1.05  =    42.00  Pcs
+
+TOTAL REQUIRED MATERIALS
+  Polysheet      CUS-4343, CUS-4545        10.50  Kg
+  Duck Fabric    CUS-4343                 264.00  Kg
+  Zipper 3No     CUS-4343, CUS-4545      2000.00  Pcs
+  Carton         CUS-4343, CUS-4545       105.00  Pcs
+```
+
+Duck Fabric is on one SKU only, so its total names one SKU. The carton is on both, so its total
+is `63 + 42` and names both.
+
+---
+
+## Common errors (all APIs)
+
+| Status | When | `message` |
+|---|---|---|
+| 401 | Token missing, invalid or expired | `Authentication token is missing` / `Invalid or expired token` |
+| 404 | Wrong URL, for example a typo in the path | `No API found for path: /api/v1/...` |
+| 405 | Wrong HTTP method for the URL, for example `POST` | `POST method is not supported for this API` |
+| 500 | Unexpected server error. Details are written to the server log, not returned | `Something went wrong` |
+
+Errors use the same format as the other APIs: `status`, `message`, `errors` and `timestamp` (see [UserMasterAPIDOCS.md](UserMasterAPIDOCS.md#error-response-format)).

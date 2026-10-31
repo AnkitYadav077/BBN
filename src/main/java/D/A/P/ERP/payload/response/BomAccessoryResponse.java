@@ -7,6 +7,7 @@ public record BomAccessoryResponse(
         String accessories,
         String accessoriesUid,
         BigDecimal qty,
+        BigDecimal waste,
         String unit,
         String unitUid,
         String pstage,

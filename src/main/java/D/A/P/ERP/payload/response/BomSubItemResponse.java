@@ -7,6 +7,7 @@ public record BomSubItemResponse(
         String subItem,
         String subItemUid,
         BigDecimal qty,
+        BigDecimal waste,
         String unit,
         String unitUid,
         String pstage,

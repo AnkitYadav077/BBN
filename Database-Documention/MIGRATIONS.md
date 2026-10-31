@@ -23,6 +23,13 @@ select lower(currency_name) v, count(*) n from currency_master where currency_na
 select lower(username)      v, count(*) n from user_master     where username      is not null group by v having n > 1;
 ```
 
+## 2026-10-31 (material requirements) - nothing to run
+
+Three new nullable columns: `waste` on `bom_yarn`, `bom_sub_item` and `bom_accessory`.
+`ddl-auto=update` adds those by itself. The material requirement APIs store nothing of their
+own - they read the order and its BOMs and work the answer out each time - so there is no table
+behind them.
+
 ## 2026-10-29 (BOM) - nothing to run
 
 The BOM release adds four new tables - `bom`, `bom_yarn`, `bom_sub_item`, `bom_accessory` - and

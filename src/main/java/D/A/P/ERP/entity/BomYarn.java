@@ -41,6 +41,14 @@ public class BomYarn extends BaseEntity {
     @Column(nullable = false, precision = 18, scale = 4)
     private BigDecimal qty;
 
+    /**
+     * How much of this material is expected to be lost making the SKU, as a percentage. The
+     * requirement is the quantity plus this, so 5 on a line of 1 per piece means 1.05 per piece.
+     * Null counts as none.
+     */
+    @Column(precision = 6, scale = 2)
+    private BigDecimal waste;
+
     // optional: a row does not have to name one
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "unit_id")

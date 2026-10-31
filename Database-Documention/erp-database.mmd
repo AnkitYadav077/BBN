@@ -107,6 +107,7 @@ erDiagram
         bigint bom_id FK
         bigint pstage_id FK
         bigint unit_id FK
+        decimal waste
     }
     BOM_SUB_ITEM {
         bigint id PK
@@ -120,6 +121,7 @@ erDiagram
         bigint pstage_id FK
         bigint sub_item_id FK
         bigint unit_id FK
+        decimal waste
     }
     BOM_YARN {
         bigint id PK
@@ -136,6 +138,7 @@ erDiagram
         bigint pstage_id FK
         bigint unit_id FK
         bigint yarn_id FK
+        decimal waste
     }
     BUYER_MASTER {
         bigint created_by_id FK
@@ -237,6 +240,7 @@ erDiagram
         bigint prod_head_id FK
         bigint sku_id FK
         bigint sr_order_id FK
+        enum bom_type
     }
     PLANT_UNIT_MASTER {
         bigint id PK

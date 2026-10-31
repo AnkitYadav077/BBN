@@ -8,6 +8,7 @@ public record BomYarnResponse(
         String yarnUid,
         String yarnCode,
         BigDecimal qty,
+        BigDecimal waste,
         String unit,
         String unitUid,
         String pstage,
