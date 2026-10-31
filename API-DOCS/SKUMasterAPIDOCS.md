@@ -27,6 +27,14 @@ Only `styleName` and `itemCode` are required. **`itemCode` is unique, ignoring c
 
 `status` is `true` unless you create the SKU with `false`. Use it to retire a SKU without deleting it; nothing in the API filters on it yet, so the frontend decides what to hide.
 
+### Bills of material
+
+A SKU can have up to four, `A` to `D`. They sit under the SKU at
+`GET /api/v1/skus/{uid}/boms`, but are created and changed through their own APIs - see
+[BomAPIDOCS.md](BomAPIDOCS.md).
+
+A SKU that has any BOM **cannot be deleted** until they are gone.
+
 ### Production stages
 
 A SKU also carries the **production stages** it runs through, in order - Cutting, then Fabric Weaving, and so on. They come back as `pstages` on every SKU response, and they have their own endpoints under the SKU:
@@ -113,6 +121,7 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 | 7 | GET | `/api/v1/skus/{uid}/image` | Get the image's details |
 | 8 | GET | `/api/v1/skus/{uid}/image/file` | Get the picture itself |
 | 9 | DELETE | `/api/v1/skus/{uid}/image` | Delete the SKU's image |
+| 10 | GET | `/api/v1/skus/{uid}/boms` | Every bill of material of this SKU - see [BomAPIDOCS.md](BomAPIDOCS.md) |
 
 ---
 
