@@ -53,6 +53,21 @@ A new BOM comes back with `status: false`. An admin or super admin approves it w
 `PATCH /api/v1/boms/{uid}/approve`, which sets `status` to `true`. It can be switched back with
 an ordinary `PATCH` if it needs more work.
 
+**Approving is what makes a BOM count.** It takes a copy of the lines as they stand, and that
+copy is what [material requirements](MaterialRequirementAPIDOCS.md) and
+[SR order BOM views](SROrderAPIDOCS.md) read. So:
+
+- changing anything the BOM is made of - adding, editing or removing a line, or changing its
+  type - sets `status` back to `false` and sends it for approval again;
+- until it is approved, orders already placed go on using the last approved copy, so an edit
+  cannot quietly move the numbers under them;
+- approving again replaces the copy with what the lines say now.
+
+Changing only the `remarks` does not send it back: a note about a BOM is not a change to the BOM.
+
+The APIs on this page always show the **live** lines, the ones being edited. That is what they
+are for.
+
 Every create, update and delete is written to the audit log (see [AuditLogAPIDOCS.md](AuditLogAPIDOCS.md)),
 filed under the SKU and type, e.g. `8PK / A`.
 

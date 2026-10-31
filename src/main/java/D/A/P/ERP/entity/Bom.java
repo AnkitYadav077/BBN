@@ -77,6 +77,28 @@ public class Bom extends BaseEntity {
     @BatchSize(size = 50)
     private List<BomAccessory> accessories = new ArrayList<>();
 
+    /**
+     * The three lists as they stood when this BOM was last approved, flattened into one.
+     * Material requirements read these rather than the live lines, so an edit cannot change what
+     * a placed order needs until it has been approved. Rebuilt from scratch on every approval.
+     */
+    @OneToMany(mappedBy = "bom", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("lineOrder, id")
+    @BatchSize(size = 50)
+    private List<BomApprovedLine> approvedLines = new ArrayList<>();
+
+    /**
+     * Throws away what was approved and copies the live lines in their place.
+     */
+    public void replaceApprovedLines(List<BomApprovedLine> lines) {
+        approvedLines.forEach(line -> line.setBom(null));
+        approvedLines.clear();
+        lines.forEach(line -> {
+            line.setBom(this);
+            approvedLines.add(line);
+        });
+    }
+
     public void addYarn(BomYarn line) {
         line.setBom(this);
         yarns.add(line);

@@ -9,15 +9,31 @@ multiplied by how many of that SKU were ordered, and then added up across the wh
 
 ## How it works
 
-**Nothing is stored.** Both APIs read the order and its BOMs and work the answer out each time,
-so changing a BOM or a line quantity changes what the order needs straight away - there is
-nothing to recalculate and nothing that can go stale.
+**Only approved work counts.** Call 1 lists only SR orders an admin has approved - one still
+waiting is not being made yet, so nothing needs buying for it. And both calls read the copy of a
+BOM taken when it was **last approved**, not its live lines.
+
+That second part matters. Changing anything a BOM is made of sends it back for approval, and
+until an admin approves it the requirements go on showing the numbers that were signed off:
+
+```
+BOM A approved, carton 0.05 a piece, 5% waste   ->  order of 1200 needs 63 Pcs
+someone changes it to 0.08                      ->  BOM status goes false
+                                                ->  requirements still say 63 Pcs
+an admin approves                               ->  requirements say 100.8 Pcs
+```
+
+Each SKU carries `bomApproved` so a screen can say "this BOM is being revised" while still
+showing the approved figures.
+
+Nothing else is stored: the arithmetic is done fresh on every call, so a change in order
+quantity shows up straight away.
 
 Two calls:
 
 | # | Method | Path | Purpose |
 |---|---|---|---|
-| 1 | GET | `/api/v1/material-requirements` | Every SR order, enough of each to pick one from a list |
+| 1 | GET | `/api/v1/material-requirements` | Every **approved** SR order, enough of each to pick one from a list |
 | 2 | GET | `/api/v1/material-requirements/{orderUid}` | One order: each SKU with its materials, then the whole order added up |
 
 ### The sum
@@ -47,9 +63,13 @@ The order line says, in its `bomType` (see [SROrderAPIDOCS.md](SROrderAPIDOCS.md
 does not name one falls back on the SKU's most recently made BOM, which is the same one a new
 line would have defaulted to.
 
-A SKU with **no BOM at all** comes back with an empty `materials` list and `bomType: null`. That
-is the signal that a BOM has to be made before the order can be costed - it is not an error, and
-the other SKUs on the order still work out normally.
+A SKU comes back with an empty `materials` list when it has **no BOM at all**, or has one that
+has **never been approved**. Either way it is the signal that something has to happen before the
+order can be costed - it is not an error, and the other SKUs on the order still work out
+normally.
+
+A BOM approved before this release has no saved copy to read. Its live lines are used instead,
+since those are what was approved, so nothing has to be re-approved after the upgrade.
 
 ### How the totals are grouped
 
@@ -97,7 +117,7 @@ GET /api/v1/material-requirements
 | `styles` | Number | How many **different** SKUs the order covers |
 | `orderQty` | Number | Every line's quantity added together |
 
-`[]` when there are no orders. There is no filter or paging yet.
+`[]` when no order has been approved yet. There is no filter or paging yet.
 
 **Errors**
 
@@ -115,7 +135,8 @@ GET /api/v1/material-requirements
 GET /api/v1/material-requirements/01M6863DZ2PPWRP53DJ3S9YPX8
 ```
 
-The uid is the **SR order's** uid, the `srUid` from call 1.
+The uid is the **SR order's** uid, the `srUid` from call 1. This one works for any order,
+approved or not, so a pending order can still be previewed.
 
 **Success: `200 OK`**
 
@@ -141,6 +162,7 @@ The uid is the **SR order's** uid, the `srUid` from call 1.
       "imageUrl": null,
       "orderQty": 1200.000,
       "bomType": "A",
+      "bomApproved": true,
       "materials": [
         {
           "material": "Carton",
@@ -187,6 +209,7 @@ either.
 | `imagePath` / `imageUrl` | String / null | The SKU's picture; `null` when it has none (see [SKUMasterAPIDOCS.md](SKUMasterAPIDOCS.md#images)) |
 | `orderQty` | Number / null | How many of this SKU were ordered - what every `reqdQty` below is multiplied by |
 | `bomType` | String / null | Which BOM it is made to; `null` when the SKU has none |
+| `bomApproved` | Boolean | Whether that BOM is approved **right now**. `false` means someone is part way through changing it - the `materials` below are still the approved ones |
 | `materials` | Array | What this SKU needs; `[]` when it has no BOM |
 
 ### `materials[]` - one per BOM line

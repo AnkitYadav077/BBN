@@ -10,6 +10,10 @@ import java.util.List;
  * SKU's most recent one, which a new line falls back on. Both are null only when the SKU has no
  * BOM at all, which is the signal that one has to be made.
  * <p>
+ * The BOM is shown <strong>as it was last approved</strong>, the same figures the material
+ * requirements are worked out from, so the two screens never disagree. Its {@code status} says
+ * whether a change is waiting for approval.
+ * <p>
  * {@code availableTypes} lists every type the SKU has, whether or not one is already on the
  * line, so the choice can always be offered and changed.
  */
@@ -22,7 +26,7 @@ public record SROrderBomResponse(
         String imageUrl,
         BigDecimal qty,
         String bomType,
-        BomResponse bom,
+        ApprovedBomResponse bom,
         List<String> availableTypes
 ) {
 }

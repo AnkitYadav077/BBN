@@ -8,6 +8,7 @@ erDiagram
     BOM ||--o{ BOM_ACCESSORY : "bom_id"
     PSTAGE_MASTER ||--o{ BOM_ACCESSORY : "pstage_id"
     UNIT_MASTER ||--o{ BOM_ACCESSORY : "unit_id"
+    BOM ||--o{ BOM_APPROVED_LINE : "bom_id"
     BOM ||--o{ BOM_SUB_ITEM : "bom_id"
     PSTAGE_MASTER ||--o{ BOM_SUB_ITEM : "pstage_id"
     SUB_ITEM_MASTER ||--o{ BOM_SUB_ITEM : "sub_item_id"
@@ -108,6 +109,26 @@ erDiagram
         bigint pstage_id FK
         bigint unit_id FK
         decimal waste
+    }
+    BOM_APPROVED_LINE {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) colour
+        bit(1) dyed
+        int line_order
+        varchar(150) material_name
+        varchar(20) material_type
+        varchar(64) material_uid
+        varchar(150) size
+        varchar(100) stage
+        varchar(50) unit_name
+        decimal unit_qty
+        decimal waste
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint bom_id FK
     }
     BOM_SUB_ITEM {
         bigint id PK

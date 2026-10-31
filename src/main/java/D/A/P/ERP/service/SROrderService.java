@@ -17,7 +17,7 @@ import D.A.P.ERP.payload.request.OrderedItemRequest;
 import D.A.P.ERP.payload.request.OrderedItemUpdateRequest;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SROrderUpdateRequest;
-import D.A.P.ERP.payload.response.BomResponse;
+import D.A.P.ERP.payload.response.ApprovedBomResponse;
 import D.A.P.ERP.payload.response.OrderedItemResponse;
 import D.A.P.ERP.payload.response.SROrderBomResponse;
 import D.A.P.ERP.payload.response.SROrderResponse;
@@ -28,6 +28,7 @@ import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SROrderRepository;
 import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
+import D.A.P.ERP.utils.MaterialLines;
 import D.A.P.ERP.utils.SkuImageUrl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -387,7 +388,11 @@ public class SROrderService extends BaseService {
                     .toList();
 
             SKUMaster sku = item.getSku();
-            BomResponse bom = chosen == null ? null : bomMapper.toResponse(chosen);
+            // the BOM as it was last approved, the same figures the material requirements use,
+            // so the two screens never disagree. Its live lines are at /api/v1/boms/{uid}.
+            ApprovedBomResponse bom = chosen == null ? null : new ApprovedBomResponse(
+                    chosen.getUid(), chosen.getType().name(), chosen.isStatus(), chosen.getRemarks(),
+                    MaterialLines.of(chosen, item.getQty()));
             lines.add(new SROrderBomResponse(item.getUid(), sku.getItemCode(), sku.getUid(),
                     sku.getStyleName(),
                     sku.getImage() == null ? null : sku.getImage().getImagePath(),

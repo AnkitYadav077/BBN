@@ -23,6 +23,19 @@ select lower(currency_name) v, count(*) n from currency_master where currency_na
 select lower(username)      v, count(*) n from user_master     where username      is not null group by v having n > 1;
 ```
 
+## 2026-10-31 (BOM approval) - nothing to run, but approve the BOMs again
+
+One new table, `bom_approved_line`, which `ddl-auto=update` creates by itself.
+
+It holds a copy of each BOM taken when it was approved, and that copy is what material
+requirements read. A BOM approved before this release has no copy, so its live lines are used
+instead - which is what was approved, and means nothing breaks on the day. The fallback only
+lasts until someone edits that BOM: the edit sends it back for approval, and approving it writes
+the copy properly.
+
+Nothing has to be done. Re-approving the BOMs already in use just moves them onto the copy
+sooner.
+
 ## 2026-10-31 (material requirements) - nothing to run
 
 Three new nullable columns: `waste` on `bom_yarn`, `bom_sub_item` and `bom_accessory`.

@@ -4,6 +4,7 @@ import D.A.P.ERP.entity.AccessoriesMaster;
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.Bom;
 import D.A.P.ERP.entity.BomAccessory;
+import D.A.P.ERP.entity.BomApprovedLine;
 import D.A.P.ERP.entity.BomSubItem;
 import D.A.P.ERP.entity.BomYarn;
 import D.A.P.ERP.entity.ColourMaster;
@@ -38,6 +39,7 @@ import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SubItemMasterRepository;
 import D.A.P.ERP.repo.UnitMasterRepository;
 import D.A.P.ERP.repo.YarnMasterRepository;
+import D.A.P.ERP.utils.BomSnapshot;
 import D.A.P.ERP.utils.ChangeTracker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -152,6 +154,9 @@ public class BomService extends BaseService {
         }
 
         bom.setStatus(true);
+        // what is approved is what the live lines say right now; the copy is what material
+        // requirements will read until the next approval
+        bom.replaceApprovedLines(BomSnapshot.of(bom));
         auditService.recordUpdate(RESOURCE, uid, describe(bom),
                 List.of(new AuditChange("status", false, true)));
 
@@ -176,6 +181,7 @@ public class BomService extends BaseService {
                 validateTypeFree(bom.getSku(), newType, uid);
                 changes.add(new AuditChange("type", bom.getType(), newType));
                 bom.setType(newType);
+                needsApproval(bom, changes);
             }
         }
         if (request.remarks() != null && !request.remarks().equals(bom.getRemarks())) {
@@ -222,8 +228,10 @@ public class BomService extends BaseService {
         BomYarn line = buildYarn(request);
         bom.addYarn(line);
 
-        auditService.recordUpdate(RESOURCE, bomUid, describe(bom),
+        List<AuditChange> changes = new ArrayList<>(
                 List.of(new AuditChange("yarnAdded", null, describeYarn(line))));
+        needsApproval(bom, changes);
+        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), changes);
 
         Bom saved = bomRepository.saveAndFlush(bom);
         log.info("BOM yarn line added: bomUid={}, yarn={}, qty={}", bomUid,
@@ -280,7 +288,9 @@ public class BomService extends BaseService {
         if (changes.isEmpty()) {
             return bomMapper.toResponse(bom);
         }
-        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), label(changes, describeYarn(line)));
+        List<AuditChange> entries = new ArrayList<>(label(changes, describeYarn(line)));
+        needsApproval(bom, entries);
+        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), entries);
 
         Bom saved = bomRepository.saveAndFlush(bom);
         log.info("BOM yarn line updated: bomUid={}, lineUid={}, changedFields={}", bomUid, lineUid,
@@ -297,8 +307,10 @@ public class BomService extends BaseService {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("BOM yarn line", "uid", lineUid));
 
-        auditService.recordUpdate(RESOURCE, bomUid, describe(bom),
+        List<AuditChange> changes = new ArrayList<>(
                 List.of(new AuditChange("yarnRemoved", describeYarn(line), null)));
+        needsApproval(bom, changes);
+        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), changes);
 
         bom.removeYarn(line);
         bomRepository.saveAndFlush(bom);
@@ -320,8 +332,10 @@ public class BomService extends BaseService {
         BomSubItem line = buildSubItem(request);
         bom.addSubItem(line);
 
-        auditService.recordUpdate(RESOURCE, bomUid, describe(bom),
+        List<AuditChange> changes = new ArrayList<>(
                 List.of(new AuditChange("subItemAdded", null, describeSubItem(line))));
+        needsApproval(bom, changes);
+        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), changes);
 
         Bom saved = bomRepository.saveAndFlush(bom);
         log.info("BOM sub item line added: bomUid={}, subItem={}, qty={}", bomUid,
@@ -365,7 +379,9 @@ public class BomService extends BaseService {
         if (changes.isEmpty()) {
             return bomMapper.toResponse(bom);
         }
-        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), label(changes, describeSubItem(line)));
+        List<AuditChange> entries = new ArrayList<>(label(changes, describeSubItem(line)));
+        needsApproval(bom, entries);
+        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), entries);
 
         Bom saved = bomRepository.saveAndFlush(bom);
         log.info("BOM sub item line updated: bomUid={}, lineUid={}, changedFields={}", bomUid, lineUid,
@@ -382,8 +398,10 @@ public class BomService extends BaseService {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("BOM sub item line", "uid", lineUid));
 
-        auditService.recordUpdate(RESOURCE, bomUid, describe(bom),
+        List<AuditChange> changes = new ArrayList<>(
                 List.of(new AuditChange("subItemRemoved", describeSubItem(line), null)));
+        needsApproval(bom, changes);
+        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), changes);
 
         bom.removeSubItem(line);
         bomRepository.saveAndFlush(bom);
@@ -405,8 +423,10 @@ public class BomService extends BaseService {
         BomAccessory line = buildAccessory(request);
         bom.addAccessory(line);
 
-        auditService.recordUpdate(RESOURCE, bomUid, describe(bom),
+        List<AuditChange> changes = new ArrayList<>(
                 List.of(new AuditChange("accessoryAdded", null, describeAccessory(line))));
+        needsApproval(bom, changes);
+        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), changes);
 
         Bom saved = bomRepository.saveAndFlush(bom);
         log.info("BOM accessory line added: bomUid={}, accessory={}, qty={}", bomUid,
@@ -451,7 +471,9 @@ public class BomService extends BaseService {
         if (changes.isEmpty()) {
             return bomMapper.toResponse(bom);
         }
-        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), label(changes, describeAccessory(line)));
+        List<AuditChange> entries = new ArrayList<>(label(changes, describeAccessory(line)));
+        needsApproval(bom, entries);
+        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), entries);
 
         Bom saved = bomRepository.saveAndFlush(bom);
         log.info("BOM accessory line updated: bomUid={}, lineUid={}, changedFields={}", bomUid, lineUid,
@@ -468,8 +490,10 @@ public class BomService extends BaseService {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("BOM accessory line", "uid", lineUid));
 
-        auditService.recordUpdate(RESOURCE, bomUid, describe(bom),
+        List<AuditChange> changes = new ArrayList<>(
                 List.of(new AuditChange("accessoryRemoved", describeAccessory(line), null)));
+        needsApproval(bom, changes);
+        auditService.recordUpdate(RESOURCE, bomUid, describe(bom), changes);
 
         bom.removeAccessory(line);
         bomRepository.saveAndFlush(bom);
@@ -596,6 +620,19 @@ public class BomService extends BaseService {
         return changes.stream()
                 .map(c -> new AuditChange(line + "." + c.getFieldName(), c.getOldValue(), c.getNewValue()))
                 .toList();
+    }
+
+    /**
+     * Sends the BOM back for approval. Anything that changes what it is made of has to be looked
+     * at again, and until it is, material requirements go on reading the last approved copy.
+     * <p>
+     * Remarks are left out of this on purpose: a note about a BOM does not change the BOM.
+     */
+    private static void needsApproval(Bom bom, List<AuditChange> changes) {
+        if (bom.isStatus()) {
+            changes.add(new AuditChange("status", true, false));
+            bom.setStatus(false);
+        }
     }
 
     private static <T extends BaseEntity> void trackLink(

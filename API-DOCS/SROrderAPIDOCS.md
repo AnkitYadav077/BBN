@@ -69,7 +69,8 @@ change it" - so making a new BOM later never moves a line that is already placed
 after that new BOM will pick it up, because by then it is the most recent one.
 
 To see every line of an order beside its BOM - and, for the lines that have not chosen yet, the
-types available - use [GET /api/v1/sr-orders/{uid}/boms](#13-get-the-bom-of-every-line).
+types available - use [GET /api/v1/sr-orders/{uid}/boms](#13-get-the-bom-of-every-line). That
+shows the BOM **as it was last approved**, the same figures the material requirements use.
 
 Deleting the order deletes its lines with it.
 
@@ -705,8 +706,19 @@ A line can be in one of three states, and the response says which without any gu
     "imageUrl": null,
     "qty": 5.000,
     "bomType": "A",
-    "bom": { "uid": "...", "type": "A", "yarns": [ ... ], "subItems": [ ... ], "accessories": [ ... ] },
-    "availableTypes": []
+    "bom": {
+      "uid": "01M63RC8CAKYMB7PYNX8YY5F23",
+      "type": "A",
+      "status": true,
+      "remarks": null,
+      "materials": [
+        { "material": "Carton", "materialUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+          "materialType": "ACCESSORIES", "colour": null, "size": "46X46X22 CM",
+          "stage": "Packing", "dyed": false, "unitQty": 0.0500, "waste": 5.00,
+          "reqdQty": 63.0000, "unit": "Pcs" }
+      ]
+    },
+    "availableTypes": ["A", "B"]
   },
   {
     "itemUid": "01M63S11D36Z0TGP6WDST310W4",
@@ -714,7 +726,7 @@ A line can be in one of three states, and the response says which without any gu
     "styleName": "Nine Pack",
     "qty": 7.000,
     "bomType": "B",
-    "bom": { "uid": "...", "type": "B", "yarns": [ ... ], "subItems": [], "accessories": [] },
+    "bom": { "uid": "...", "type": "B", "status": false, "remarks": null, "materials": [ ... ] },
     "availableTypes": ["A", "B"]
   },
   {
@@ -746,10 +758,17 @@ was on has since been deleted.
 | `imagePath` / `imageUrl` | String / null | The SKU's picture; `null` when it has none |
 | `qty` | Number / null | Quantity on the line |
 | `bomType` | String / null | The chosen type, or `null` |
-| `bom` | Object / null | The whole [BOM object](BomAPIDOCS.md#bom-object-response) when one was chosen |
+| `bom` | Object / null | The BOM **as it was last approved** when one was chosen |
+| `bom.status` | Boolean | Whether the live BOM is approved right now. `false` means a change is waiting for approval and `materials` still holds the approved figures |
+| `bom.materials` | Array | What the SKU needs, one row per material, with `reqdQty` already multiplied by this line's quantity. Empty when the BOM has never been approved |
 | `availableTypes` | Array | Every type the SKU has, whether or not the line is already on one, so the choice can always be offered. Empty when the SKU has no BOM |
 
-The `bom` carries its own `status`, so a line made to an unapproved BOM is visible here.
+The `bom` is the **approved** version, never a half-finished edit, so this screen and the
+material requirements always agree. To see or change what someone is editing it to, open the BOM
+itself at `GET /api/v1/boms/{uid}` - that one always shows the live lines, with their uids.
+
+`bom.status` tells you whether a revision is waiting: `false` means the figures here are the
+approved ones and something newer is pending.
 
 **Errors**
 

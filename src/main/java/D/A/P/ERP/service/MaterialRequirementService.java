@@ -1,13 +1,9 @@
 package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.Bom;
-import D.A.P.ERP.entity.BomAccessory;
-import D.A.P.ERP.entity.BomSubItem;
-import D.A.P.ERP.entity.BomYarn;
 import D.A.P.ERP.entity.OrderedItem;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.SROrder;
-import D.A.P.ERP.entity.UnitMaster;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.payload.response.MaterialLineResponse;
 import D.A.P.ERP.payload.response.MaterialRequirementResponse;
@@ -16,6 +12,7 @@ import D.A.P.ERP.payload.response.MaterialRequirementSrResponse;
 import D.A.P.ERP.payload.response.MaterialTotalResponse;
 import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.SROrderRepository;
+import D.A.P.ERP.utils.MaterialLines;
 import D.A.P.ERP.utils.SkuImageUrl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,8 +32,13 @@ import java.util.Objects;
  * What an SR order needs buying and issuing: every material on every SKU's bill of material,
  * multiplied by how many of that SKU were ordered, and then added up across the order.
  * <p>
- * Nothing is stored. This is worked out from the order and the BOMs each time it is asked for,
- * so changing a BOM changes what the order needs without anything having to be recalculated.
+ * Nothing is stored here: this is worked out each time it is asked for. What it reads, though,
+ * is the copy of a BOM taken when it was last <strong>approved</strong>, not the live lines, so
+ * editing a BOM cannot move the numbers under a placed order - the new ones appear only once an
+ * admin has approved the edit.
+ * <p>
+ * Only approved orders are listed, for the same reason: one still waiting for approval is not
+ * being made yet, so nothing needs buying for it.
  */
 @Slf4j
 @Service
@@ -45,18 +46,17 @@ import java.util.Objects;
 @Transactional(readOnly = true)
 public class MaterialRequirementService extends BaseService {
 
-    private static final int QTY_SCALE = 4;
-    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-
     private final SROrderRepository srOrderRepository;
     private final BomRepository bomRepository;
 
     /**
-     * Every SR order, with just enough on each to choose one: the number, the buyer, how many
-     * styles it covers and how many pieces in all.
+     * Every <strong>approved</strong> SR order, with just enough on each to choose one: the
+     * number, the buyer, how many styles it covers and how many pieces in all. An order still
+     * waiting for approval is not being made yet, so nothing needs buying for it.
      */
     public List<MaterialRequirementSrResponse> getOrders() {
-        List<MaterialRequirementSrResponse> orders = srOrderRepository.findAll().stream()
+        // only orders an admin has approved; a pending one is not being made yet
+        List<MaterialRequirementSrResponse> orders = srOrderRepository.findByApproved(true).stream()
                 .map(order -> new MaterialRequirementSrResponse(
                         order.getUid(),
                         SROrder.ION_PREFIX + order.getIon(),
@@ -101,7 +101,7 @@ public class MaterialRequirementService extends BaseService {
             Bom bom = chosenBom(bomsBySku.getOrDefault(sku.getUid(), List.of()), item);
             BigDecimal qty = item.getQty() == null ? BigDecimal.ZERO : item.getQty();
 
-            List<MaterialLineResponse> materials = bom == null ? List.of() : lines(bom, qty);
+            List<MaterialLineResponse> materials = MaterialLines.of(bom, qty);
             materials.forEach(line -> addToTotal(totals, line, sku.getItemCode()));
 
             skus.add(new MaterialRequirementSkuResponse(
@@ -112,6 +112,7 @@ public class MaterialRequirementService extends BaseService {
                     sku.getImage() == null ? null : SkuImageUrl.of(sku.getUid()),
                     item.getQty(),
                     item.getBomType() == null ? null : item.getBomType().name(),
+                    bom != null && bom.isStatus(),
                     materials));
         }
 
@@ -141,72 +142,6 @@ public class MaterialRequirementService extends BaseService {
                     .orElse(null);
         }
         return boms.stream().max(Comparator.comparing(Bom::getId)).orElse(null);
-    }
-
-    private static List<MaterialLineResponse> lines(Bom bom, BigDecimal orderQty) {
-        List<MaterialLineResponse> lines = new ArrayList<>();
-        for (BomYarn line : bom.getYarns()) {
-            lines.add(new MaterialLineResponse(
-                    line.getYarn().getYarnName(), line.getYarn().getUid(), "YARN",
-                    // the colour the BOM asks for, falling back to the one the yarn is filed under
-                    line.getColour() != null ? line.getColour().getColourName()
-                            : line.getYarn().getColour() == null ? null
-                            : line.getYarn().getColour().getColourName(),
-                    null,
-                    line.getPstage() == null ? null : line.getPstage().getPstageName(),
-                    line.isDyeing(), line.getQty(), waste(line.getWaste()),
-                    required(line.getQty(), line.getWaste(), orderQty),
-                    unitName(line.getUnit(), line.getYarn().getUnit())));
-        }
-        for (BomSubItem line : bom.getSubItems()) {
-            lines.add(new MaterialLineResponse(
-                    line.getSubItem().getItemName(), line.getSubItem().getUid(), "SUB_ITEM",
-                    line.getSubItem().getColour() == null ? null
-                            : line.getSubItem().getColour().getColourName(),
-                    line.getSubItem().getSize() == null ? null
-                            : line.getSubItem().getSize().getSizeName(),
-                    line.getPstage() == null ? null : line.getPstage().getPstageName(),
-                    false, line.getQty(), waste(line.getWaste()),
-                    required(line.getQty(), line.getWaste(), orderQty),
-                    unitName(line.getUnit(), line.getSubItem().getUnit())));
-        }
-        for (BomAccessory line : bom.getAccessories()) {
-            lines.add(new MaterialLineResponse(
-                    line.getAccessories().getAccessoriesName(), line.getAccessories().getUid(),
-                    "ACCESSORIES",
-                    null,
-                    line.getAccessories().getSize() == null ? null
-                            : line.getAccessories().getSize().getSizeName(),
-                    line.getPstage() == null ? null : line.getPstage().getPstageName(),
-                    false, line.getQty(), waste(line.getWaste()),
-                    required(line.getQty(), line.getWaste(), orderQty),
-                    unitName(line.getUnit(), line.getAccessories().getUnit())));
-        }
-        return lines;
-    }
-
-    /**
-     * How much of a material the order needs: the amount per piece, times the pieces, plus the
-     * waste that is expected on top.
-     */
-    private static BigDecimal required(BigDecimal unitQty, BigDecimal waste, BigDecimal orderQty) {
-        if (unitQty == null || orderQty == null) {
-            return BigDecimal.ZERO.setScale(QTY_SCALE, RoundingMode.HALF_UP);
-        }
-        BigDecimal factor = BigDecimal.ONE.add(waste(waste).divide(HUNDRED, 6, RoundingMode.HALF_UP));
-        return unitQty.multiply(orderQty).multiply(factor).setScale(QTY_SCALE, RoundingMode.HALF_UP);
-    }
-
-    private static BigDecimal waste(BigDecimal waste) {
-        return waste == null ? BigDecimal.ZERO : waste;
-    }
-
-    /**
-     * The unit the BOM line names, or the one the material is normally measured in.
-     */
-    private static String unitName(UnitMaster lineUnit, UnitMaster materialUnit) {
-        UnitMaster unit = lineUnit != null ? lineUnit : materialUnit;
-        return unit == null ? null : unit.getUnitName();
     }
 
     private static int styles(SROrder order) {
@@ -251,7 +186,7 @@ public class MaterialRequirementService extends BaseService {
         private MaterialTotalResponse toResponse() {
             return new MaterialTotalResponse(first.material(), first.materialUid(),
                     first.materialType(), first.colour(), first.size(), List.copyOf(usedIn),
-                    qty.setScale(QTY_SCALE, RoundingMode.HALF_UP), first.unit());
+                    MaterialLines.scale(qty), first.unit());
         }
     }
 }
