@@ -263,6 +263,18 @@ The same holds for every master listed in [How it works](#how-it-works).
 
 ---
 
+## It may have a BOM of its own
+
+A sub item that is made in the factory rather than bought in has a BOM saying what it is made of.
+That lives at [SubItemBomAPIDOCS.md](SubItemBomAPIDOCS.md), one per sub item.
+
+This affects deleting. A sub item cannot be deleted while:
+
+- a SKU's BOM or another sub item's BOM lists it - `Cannot delete sub item X because BOMs use it`;
+- it has a BOM of its own - `Cannot delete sub item X because it has a BOM of its own; delete that BOM first`.
+
+---
+
 ## Common errors (all APIs)
 
 | Status | When | `message` |

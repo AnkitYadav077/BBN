@@ -270,6 +270,21 @@ The same holds for every master listed in [How it works](#how-it-works).
 
 ---
 
+## Where a yarn is used
+
+A yarn cannot be deleted while any BOM still lists it - a SKU's BOM
+([BomAPIDOCS.md](BomAPIDOCS.md)) or a sub item's own BOM
+([SubItemBomAPIDOCS.md](SubItemBomAPIDOCS.md)). Either way the message is the same:
+
+```
+Cannot delete yarn Cotton 20s because BOMs use it
+```
+
+Remove it from those BOMs first, or set `status` to `false` to hide it from the lists people pick
+from without deleting it.
+
+---
+
 ## Common errors (all APIs)
 
 | Status | When | `message` |

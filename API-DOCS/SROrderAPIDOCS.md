@@ -773,7 +773,7 @@ or when the BOM it was on has since been deleted. On a **pending** order it is a
 | `bomType` | String / null | The chosen type, or `null` |
 | `bom` | Object / null | The BOM **as it was last approved** when one was chosen |
 | `bom.status` | Boolean | Whether the live BOM is approved right now. `false` means a change is waiting for approval and `materials` still holds the approved figures |
-| `bom.materials` | Array | What the SKU needs, one row per material, with `reqdQty` already multiplied by this line's quantity. Empty when the BOM has never been approved |
+| `bom.materials` | Array | What the SKU needs, one row per material, with `reqdQty` already multiplied by this line's quantity. Empty when the BOM has never been approved. A sub item that is made here rather than bought in is followed by what **it** is made of, one `level` deeper - see [MaterialRequirementAPIDOCS.md](MaterialRequirementAPIDOCS.md#sub-items-that-are-made-here-not-bought) |
 | `availableTypes` | Array | Every type the SKU has, whether or not the line is already on one, so the choice can always be offered. Empty when the SKU has no BOM |
 
 The `bom` is the **approved** version, never a half-finished edit, so this screen and the

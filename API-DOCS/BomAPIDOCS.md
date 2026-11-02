@@ -430,6 +430,18 @@ DELETE /api/v1/boms/{uid}/yarns/{lineUid}
 
 ---
 
+## When a sub item is made here rather than bought
+
+A sub item line points at the sub item master. If that sub item is made in the factory, it has a
+**BOM of its own** - what the sub item itself is made of - and that is a separate resource:
+[SubItemBomAPIDOCS.md](SubItemBomAPIDOCS.md).
+
+Nothing on this page changes because of it. A sub item line is still just a sub item and a
+quantity. But material requirements open that second BOM and show what it needs too, so changing
+or approving it moves the figures for every order using the sub item.
+
+---
+
 ## Common errors (all APIs)
 
 | Status | When | `message` |

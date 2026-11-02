@@ -18,6 +18,7 @@ import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.ItemTypeMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
+import D.A.P.ERP.repo.SubItemBomRepository;
 import D.A.P.ERP.repo.SubItemMasterRepository;
 import D.A.P.ERP.repo.UnitMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
@@ -46,6 +47,7 @@ public class SubItemMasterService extends BaseService {
     private final UnitMasterRepository unitMasterRepository;
     private final SubItemMasterMapper subItemMasterMapper;
     private final BomRepository bomRepository;
+    private final SubItemBomRepository subItemBomRepository;
     private final AuditService auditService;
 
     @Transactional
@@ -153,9 +155,15 @@ public class SubItemMasterService extends BaseService {
     public void deleteByUid(String uid) {
         SubItemMaster entity = findByUid(uid);
 
-        if (bomRepository.isSubItemUsed(entity)) {
+        // a SKU's BOM or another sub item's BOM may list it
+        if (bomRepository.isSubItemUsed(entity) || subItemBomRepository.isSubItemUsed(entity)) {
             throw new BadRequestException("Cannot delete sub item " + entity.getItemName()
                     + " because BOMs use it");
+        }
+        // and it may be made of something itself, which is a BOM of its own to clear up first
+        if (subItemBomRepository.existsBySubItem(entity)) {
+            throw new BadRequestException("Cannot delete sub item " + entity.getItemName()
+                    + " because it has a BOM of its own; delete that BOM first");
         }
 
         auditService.recordDelete(RESOURCE, uid, describe(entity));

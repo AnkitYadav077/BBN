@@ -1,5 +1,6 @@
 package D.A.P.ERP.entity;
 
+import D.A.P.ERP.entity.core.ApprovedBomLine;
 import D.A.P.ERP.entity.core.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,7 +33,7 @@ import java.math.BigDecimal;
 @Getter
 @Setter
 @NoArgsConstructor
-public class BomApprovedLine extends BaseEntity {
+public class BomApprovedLine extends BaseEntity implements ApprovedBomLine {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "bom_id", nullable = false)

@@ -16,6 +16,7 @@ import D.A.P.ERP.payload.response.YarnMasterResponse;
 import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.UnitMasterRepository;
+import D.A.P.ERP.repo.SubItemBomRepository;
 import D.A.P.ERP.repo.YarnGroupMasterRepository;
 import D.A.P.ERP.repo.YarnMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
@@ -43,6 +44,7 @@ public class YarnMasterService extends BaseService {
     private final YarnGroupMasterRepository yarnGroupMasterRepository;
     private final YarnMasterMapper yarnMasterMapper;
     private final BomRepository bomRepository;
+    private final SubItemBomRepository subItemBomRepository;
     private final AuditService auditService;
 
     @Transactional
@@ -153,7 +155,8 @@ public class YarnMasterService extends BaseService {
     public void deleteByUid(String uid) {
         YarnMaster entity = findByUid(uid);
 
-        if (bomRepository.isYarnUsed(entity)) {
+        // a SKU's BOM or a sub item's BOM may list it
+        if (bomRepository.isYarnUsed(entity) || subItemBomRepository.isYarnUsed(entity)) {
             throw new BadRequestException("Cannot delete yarn " + entity.getYarnName()
                     + " because BOMs use it");
         }

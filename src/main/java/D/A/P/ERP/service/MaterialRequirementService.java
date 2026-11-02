@@ -4,6 +4,7 @@ import D.A.P.ERP.entity.Bom;
 import D.A.P.ERP.entity.OrderedItem;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.SROrder;
+import D.A.P.ERP.entity.SubItemBom;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.payload.response.MaterialLineResponse;
 import D.A.P.ERP.payload.response.MaterialRequirementResponse;
@@ -12,6 +13,7 @@ import D.A.P.ERP.payload.response.MaterialRequirementSrResponse;
 import D.A.P.ERP.payload.response.MaterialTotalResponse;
 import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.SROrderRepository;
+import D.A.P.ERP.repo.SubItemBomRepository;
 import D.A.P.ERP.utils.MaterialLines;
 import D.A.P.ERP.utils.SkuImageUrl;
 import lombok.RequiredArgsConstructor;
@@ -22,11 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * What an SR order needs buying and issuing: every material on every SKU's bill of material,
@@ -48,6 +53,7 @@ public class MaterialRequirementService extends BaseService {
 
     private final SROrderRepository srOrderRepository;
     private final BomRepository bomRepository;
+    private final SubItemBomRepository subItemBomRepository;
 
     /**
      * Every <strong>approved</strong> SR order, with just enough on each to choose one: the
@@ -92,6 +98,14 @@ public class MaterialRequirementService extends BaseService {
             }
         }
 
+        // a sub item on a BOM may be made here rather than bought in, and then it has a BOM of
+        // its own to open. One lookup, remembered as it goes, serves every line: the same sub item
+        // on two SKUs is fetched once.
+        Map<String, Optional<SubItemBom>> subItemBomCache = new HashMap<>();
+        Function<String, SubItemBom> subItemBoms = subItemUid -> subItemBomCache
+                .computeIfAbsent(subItemUid, subItemBomRepository::findBySubItemUid)
+                .orElse(null);
+
         List<MaterialRequirementSkuResponse> skus = new ArrayList<>(order.getItems().size());
         // one row per material, in the order they were first seen, with the SKUs that need it
         Map<String, Total> totals = new LinkedHashMap<>();
@@ -102,7 +116,7 @@ public class MaterialRequirementService extends BaseService {
                     order.isApproved());
             BigDecimal qty = item.getQty() == null ? BigDecimal.ZERO : item.getQty();
 
-            List<MaterialLineResponse> materials = MaterialLines.of(bom, qty);
+            List<MaterialLineResponse> materials = MaterialLines.of(bom, qty, subItemBoms);
             materials.forEach(line -> addToTotal(totals, line, sku.getItemCode()));
 
             skus.add(new MaterialRequirementSkuResponse(

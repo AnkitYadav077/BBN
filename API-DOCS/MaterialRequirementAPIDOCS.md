@@ -42,11 +42,14 @@ Two calls:
 For every material on a SKU's BOM:
 
 ```
-Reqd. qty  =  Unit qty  x  SKU order qty  x  (1 + Waste / 100)
+Reqd. qty  =  Unit qty  x  how many of the parent  x  (1 + Waste / 100)
 ```
 
-- **Unit qty** is the BOM line's quantity - how much of the material one piece takes.
-- **SKU order qty** is that SKU's quantity on the order line, not the order's total.
+- **Unit qty** is the BOM line's quantity - how much of the material **one** of the thing it is
+  listed on takes.
+- **How many of the parent** is that SKU's quantity on the order line for a line off the SKU's own
+  BOM. For a line inside a sub item it is that sub item's own `reqdQty`, so the sums compound down
+  the tree.
 - **Waste** is the BOM line's waste percentage, what is expected to be lost making it. No waste
   set counts as none.
 
@@ -72,6 +75,34 @@ other SKUs on the order still work out normally.
 A BOM approved before this release has no saved copy to read. Its live lines are used instead,
 since those are what was approved, so nothing has to be re-approved after the upgrade.
 
+### Sub items that are made here, not bought
+
+A sub item on a BOM may be made in the factory rather than bought in, and then it has a
+**BOM of its own** (see [SubItemBomAPIDOCS.md](SubItemBomAPIDOCS.md)). Where it does, that BOM is
+opened too, and what it is made of comes back under the sub item - and again for any sub item on
+that, as far down as it goes.
+
+The sub item stays in the list. That many of it still have to be made, and making them is what
+needs the materials below it, so both are requirements:
+
+```
+Duck Fabric   0.22 x 1200 x 1.05   =  277.2000 Kg    level 0
+  Cotton 20s  1.1  x 277.2 x 1.10  =  335.4120 Kg    level 1
+Carton        0.05 x 1200 x 1.05   =   63.0000 Pcs   level 0
+```
+
+Each line carries `level` and `parent`, so a screen can indent. A top level line has `level` 0
+and `parent: null`; the yarn above has `level` 1 and `parent: "Duck Fabric"`.
+
+Note what `unitQty` means one level in: `1.1` is per **one Kg of fabric**, not per cushion. The
+multiplying is already done - `reqdQty` is always the real figure.
+
+A sub item is left unopened, with nothing under it, when it has no BOM, or has one that has
+**never been approved**. It still appears as a requirement.
+
+Loops cannot happen - a sub item BOM that would close one is refused when it is saved - and the
+walk stops at 10 levels whatever happens, so the screen cannot hang.
+
 ### How the totals are grouped
 
 A material is one row of the totals when it is the **same material, in the same colour, in the
@@ -79,6 +110,10 @@ same unit**. Everything else splits:
 
 - the same yarn in two colours is two rows, because they are bought apart;
 - the same carton on two SKUs is one row, naming both SKUs in `usedIn`.
+
+**Depth does not split a total.** A yarn needed straight off a SKU's BOM and the same yarn needed
+inside a sub item on it are one row, added together - it is one yarn to buy either way. The totals
+are flat and carry no `level`.
 
 ---
 
@@ -167,6 +202,38 @@ empty until it is approved.
       "bomApproved": true,
       "materials": [
         {
+          "material": "Duck Fabric",
+          "materialUid": "01M6862WR5F0EWFR5P3K1D8T90",
+          "materialType": "SUB_ITEM",
+          "colour": "Ivory",
+          "size": "58 Inch",
+          "stage": "Cutting",
+          "dyed": false,
+          "unitQty": 0.2200,
+          "waste": 5.00,
+          "reqdQty": 277.2000,
+          "unit": "Kg",
+          "level": 0,
+          "parent": null,
+          "parentUid": null
+        },
+        {
+          "material": "Cotton 20s",
+          "materialUid": "01M6862WR5F0EWFR5P3K1D8T91",
+          "materialType": "YARN",
+          "colour": "Ivory",
+          "size": null,
+          "stage": "Weaving",
+          "dyed": true,
+          "unitQty": 1.1000,
+          "waste": 10.00,
+          "reqdQty": 335.4120,
+          "unit": "Kg",
+          "level": 1,
+          "parent": "Duck Fabric",
+          "parentUid": "01M6862WR5F0EWFR5P3K1D8T90"
+        },
+        {
           "material": "Carton",
           "materialUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
           "materialType": "ACCESSORIES",
@@ -177,7 +244,10 @@ empty until it is approved.
           "unitQty": 0.0500,
           "waste": 5.00,
           "reqdQty": 63.0000,
-          "unit": "Pcs"
+          "unit": "Pcs",
+          "level": 0,
+          "parent": null,
+          "parentUid": null
         }
       ]
     }
@@ -225,10 +295,13 @@ either.
 | `size` | String / null | The sub item's or accessory's size; always `null` for yarn, which has no size |
 | `stage` | String / null | The production stage the material is used at |
 | `dyed` | Boolean | The yarn line's dyeing flag; always `false` for the other two |
-| `unitQty` | Number | How much one piece takes |
+| `unitQty` | Number | How much **one of what this line hangs off** takes - one piece of the SKU at `level` 0, one of the parent sub item below that |
 | `waste` | Number | The waste percentage; `0.00` when none is set |
-| `reqdQty` | Number | `unitQty x orderQty x (1 + waste / 100)` |
+| `reqdQty` | Number | `unitQty x parent qty x (1 + waste / 100)`. At `level` 0 the parent qty is the SKU's order qty; below that it is the parent line's own `reqdQty` |
 | `unit` | String / null | The unit the BOM line names, or the one the material is normally measured in |
+| `level` | Number | How deep the line sits. `0` is straight off the SKU's BOM, `1` is inside a sub item on it, and so on |
+| `parent` | String / null | The name of the material this line is needed for; `null` at `level` 0 |
+| `parentUid` | String / null | That material's uid; `null` at `level` 0 |
 
 ### `totals[]` - the whole order added up
 

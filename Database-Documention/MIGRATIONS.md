@@ -98,6 +98,25 @@ alter table user_master     add constraint uk_user_master_username          uniq
 `barcode_no` and `currency_name` are nullable, and MySQL lets a unique index hold any number of
 NULLs, so SKUs without a barcode and currencies without a name are unaffected.
 
+## 2026-11-02 (sub item BOMs) - nothing to run
+
+Four new tables, all created by `ddl-auto=update` on its own:
+
+| Table | Holds |
+|---|---|
+| `sub_item_bom` | One BOM per sub item - unique on `sub_item_id` |
+| `sub_item_bom_yarn` | Its yarn lines |
+| `sub_item_bom_sub_item` | Its sub item lines, which is what makes the BOMs a tree |
+| `sub_item_bom_approved_line` | The copy taken when one is approved |
+
+The unique index `uk_sub_item_bom_sub_item` **is** created here, unlike the ones above: Hibernate
+writes the full `create table` for a table it is making for the first time, and only skips
+constraints when altering a table that already exists. Verified against the live schema with
+`show create table sub_item_bom`.
+
+No existing table or column changed, so nothing has to be run by hand and no data has to be
+migrated. Sub items that are bought in simply have no row here.
+
 ## Checking it worked
 
 ```sql

@@ -7,6 +7,7 @@ import D.A.P.ERP.entity.Bom;
 import D.A.P.ERP.entity.OrderedItem;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.SROrder;
+import D.A.P.ERP.entity.SubItemBom;
 import D.A.P.ERP.entity.UserMaster;
 import D.A.P.ERP.enums.BomType;
 import D.A.P.ERP.exception.BadRequestException;
@@ -26,6 +27,7 @@ import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.CurrencyMasterRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SROrderRepository;
+import D.A.P.ERP.repo.SubItemBomRepository;
 import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
 import D.A.P.ERP.utils.MaterialLines;
@@ -38,11 +40,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 @Slf4j
 @Service
@@ -58,6 +62,7 @@ public class SROrderService extends BaseService {
     private final UserMasterRepository userMasterRepository;
     private final SKUMasterRepository skuMasterRepository;
     private final BomRepository bomRepository;
+    private final SubItemBomRepository subItemBomRepository;
     private final SROrderMapper srOrderMapper;
     private final BomMapper bomMapper;
     private final AuditService auditService;
@@ -409,6 +414,14 @@ public class SROrderService extends BaseService {
             }
         }
 
+        // a sub item on a BOM may be made here rather than bought in, and then it has a BOM of
+        // its own to open. One lookup, remembered as it goes, serves every line: the same sub item
+        // on two SKUs is fetched once.
+        Map<String, Optional<SubItemBom>> subItemBomCache = new HashMap<>();
+        Function<String, SubItemBom> subItemBoms = subItemUid -> subItemBomCache
+                .computeIfAbsent(subItemUid, subItemBomRepository::findBySubItemUid)
+                .orElse(null);
+
         List<SROrderBomResponse> lines = new ArrayList<>(order.getItems().size());
         for (OrderedItem item : order.getItems()) {
             List<Bom> boms = bySku.getOrDefault(item.getSku().getUid(), List.of());
@@ -428,7 +441,7 @@ public class SROrderService extends BaseService {
             // so the two screens never disagree. Its live lines are at /api/v1/boms/{uid}.
             ApprovedBomResponse bom = chosen == null ? null : new ApprovedBomResponse(
                     chosen.getUid(), chosen.getType().name(), chosen.isStatus(), chosen.getRemarks(),
-                    MaterialLines.of(chosen, item.getQty()));
+                    MaterialLines.of(chosen, item.getQty(), subItemBoms));
             lines.add(new SROrderBomResponse(item.getUid(), sku.getItemCode(), sku.getUid(),
                     sku.getStyleName(),
                     sku.getImage() == null ? null : sku.getImage().getImagePath(),

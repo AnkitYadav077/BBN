@@ -42,6 +42,17 @@ erDiagram
     USER_MASTER ||--o{ SR_ORDER : "marketing_head_id"
     USER_MASTER ||--o{ SR_ORDER : "merchandiser_id"
     USER_MASTER ||--o{ SR_ORDER : "product_head_id"
+    SUB_ITEM_MASTER ||--o| SUB_ITEM_BOM : "sub_item_id"
+    SUB_ITEM_BOM ||--o{ SUB_ITEM_BOM_APPROVED_LINE : "sub_item_bom_id"
+    PSTAGE_MASTER ||--o{ SUB_ITEM_BOM_SUB_ITEM : "pstage_id"
+    SUB_ITEM_BOM ||--o{ SUB_ITEM_BOM_SUB_ITEM : "sub_item_bom_id"
+    SUB_ITEM_MASTER ||--o{ SUB_ITEM_BOM_SUB_ITEM : "sub_item_id"
+    UNIT_MASTER ||--o{ SUB_ITEM_BOM_SUB_ITEM : "unit_id"
+    COLOUR_MASTER ||--o{ SUB_ITEM_BOM_YARN : "colour_id"
+    PSTAGE_MASTER ||--o{ SUB_ITEM_BOM_YARN : "pstage_id"
+    SUB_ITEM_BOM ||--o{ SUB_ITEM_BOM_YARN : "sub_item_bom_id"
+    UNIT_MASTER ||--o{ SUB_ITEM_BOM_YARN : "unit_id"
+    YARN_MASTER ||--o{ SUB_ITEM_BOM_YARN : "yarn_id"
     COLOUR_MASTER ||--o{ SUB_ITEM_MASTER : "colour_id"
     ITEM_TYPE_MASTER ||--o{ SUB_ITEM_MASTER : "item_type_id"
     SIZE_MASTER ||--o{ SUB_ITEM_MASTER : "size_id"
@@ -397,6 +408,68 @@ erDiagram
         bigint currency_id FK
         bigint ion UK
         bit(1) is_approve
+    }
+    SUB_ITEM_BOM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(500) remarks
+        bit(1) status
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint sub_item_id FK
+    }
+    SUB_ITEM_BOM_APPROVED_LINE {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) colour
+        bit(1) dyed
+        int line_order
+        varchar(150) material_name
+        varchar(20) material_type
+        varchar(64) material_uid
+        varchar(150) size
+        varchar(100) stage
+        varchar(50) unit_name
+        decimal unit_qty
+        decimal waste
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint sub_item_bom_id FK
+    }
+    SUB_ITEM_BOM_SUB_ITEM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal qty
+        decimal waste
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint sub_item_bom_id FK
+        bigint pstage_id FK
+        bigint sub_item_id FK
+        bigint unit_id FK
+    }
+    SUB_ITEM_BOM_YARN {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        bit(1) is_coning
+        bit(1) is_dyeing
+        decimal qty
+        decimal waste
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint sub_item_bom_id FK
+        bigint colour_id FK
+        bigint pstage_id FK
+        bigint unit_id FK
+        bigint yarn_id FK
     }
     SUB_ITEM_MASTER {
         bigint id PK
