@@ -238,6 +238,97 @@ class BomAndOrderApprovalTest {
                 .isEqualTo(new BigDecimal("300.0000"));
     }
 
+    /**
+     * The approve screen's two tabs. An order edited after approval belongs on both: the approved
+     * tab still says what is being made, the pending tab says what is being asked for instead.
+     */
+    @Test
+    void anEditedOrderIsOnBothTabsWithItsOwnBomOnEach() {
+        BomResponse a = createBom("A", yarnAUid, "1.5");
+        BomResponse b = createBom("B", yarnBUid, "2.5");
+        bomService.approve(a.uid());
+        bomService.approve(b.uid());
+        flush();
+
+        SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
+                buyerUid, null, "PO-TABS", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                null, null, null,
+                List.of(new OrderedItemRequest(skuUid, new BigDecimal("69"), new BigDecimal("9"),
+                        null, null, null, null, null))));
+        String orderUid = order.uid();
+        String itemUid = order.items().getFirst().uid();
+
+        srOrderService.approve(orderUid);
+        srOrderService.updateItem(orderUid, itemUid, bomTypeOnly("A"));
+        srOrderService.approve(orderUid);
+        flush();
+
+        // approved on A, and nothing waiting
+        assertThat(bomTypeOnTab(true, orderUid)).isEqualTo("A");
+        assertThat(uidsOnTab(false)).doesNotContain(orderUid);
+
+        // move it to B
+        srOrderService.updateItem(orderUid, itemUid, bomTypeOnly("B"));
+        flush();
+
+        // on both tabs now, each showing its own version
+        assertThat(bomTypeOnTab(true, orderUid)).isEqualTo("A");
+        assertThat(bomTypeOnTab(false, orderUid)).isEqualTo("B");
+
+        srOrderService.approve(orderUid);
+        flush();
+
+        // approving swaps the approved tab over to B and empties the pending one
+        assertThat(bomTypeOnTab(true, orderUid)).isEqualTo("B");
+        assertThat(uidsOnTab(false)).doesNotContain(orderUid);
+    }
+
+    @Test
+    void editingTheRateAlsoSendsTheOrderBack() {
+        BomResponse a = createBom("A", yarnAUid, "1.5");
+        bomService.approve(a.uid());
+        flush();
+
+        SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
+                buyerUid, null, "PO-RATE", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                null, null, null,
+                List.of(new OrderedItemRequest(skuUid, new BigDecimal("69"), new BigDecimal("9"),
+                        null, null, null, null, null))));
+        srOrderService.approve(order.uid());
+        flush();
+
+        srOrderService.updateItem(order.uid(), order.items().getFirst().uid(),
+                new OrderedItemUpdateRequest(null, null, new BigDecimal("11"), null, null, null,
+                        null, null));
+        flush();
+
+        assertThat(srOrderService.getByUid(order.uid()).isApprove()).isFalse();
+        // the approved tab still carries the rate that was signed off
+        assertThat(approvedLineOf(order.uid()).rate()).isEqualByComparingTo("9");
+    }
+
+    @Test
+    void editingARemarkLeavesTheApprovalAlone() {
+        BomResponse a = createBom("A", yarnAUid, "1.5");
+        bomService.approve(a.uid());
+        flush();
+
+        SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
+                buyerUid, null, "PO-NOTE", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                null, null, null,
+                List.of(new OrderedItemRequest(skuUid, new BigDecimal("69"), new BigDecimal("9"),
+                        null, null, null, null, null))));
+        srOrderService.approve(order.uid());
+        flush();
+
+        srOrderService.updateItem(order.uid(), order.items().getFirst().uid(),
+                new OrderedItemUpdateRequest(null, null, null, null, null, null, "rush", null));
+        flush();
+
+        // a note about an order does not change what is being made
+        assertThat(srOrderService.getByUid(order.uid()).isApprove()).isTrue();
+    }
+
     @Test
     void anOrderNeverApprovedIsNotListedAndHasNoMaterials() {
         BomResponse a = createBom("A", yarnAUid, "1.5");
@@ -271,6 +362,27 @@ class BomAndOrderApprovalTest {
     private List<MaterialLineResponse> materialsOf(String orderUid) {
         return materialRequirementService.getByOrderUid(orderUid)
                 .skus().getFirst().materials();
+    }
+
+    /** The BOM type an order shows on the approved (true) or pending (false) tab. */
+    private String bomTypeOnTab(boolean approved, String orderUid) {
+        return srOrderService.getByApproved(approved).stream()
+                .filter(o -> o.uid().equals(orderUid))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("order not on tab approved=" + approved))
+                .items().getFirst().bomType();
+    }
+
+    private List<String> uidsOnTab(boolean approved) {
+        return srOrderService.getByApproved(approved).stream().map(SROrderResponse::uid).toList();
+    }
+
+    private D.A.P.ERP.payload.response.OrderedItemResponse approvedLineOf(String orderUid) {
+        return srOrderService.getByApproved(true).stream()
+                .filter(o -> o.uid().equals(orderUid))
+                .findFirst()
+                .orElseThrow()
+                .items().getFirst();
     }
 
     private List<String> listedUids() {

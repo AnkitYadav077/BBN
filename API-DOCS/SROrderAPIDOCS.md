@@ -96,16 +96,26 @@ A new order starts **unapproved** (`isApprove: false`). An admin or super admin 
 
 Approving also settles what each line is made to: every line still without a BOM takes its SKU's most recently made one, and keeps it from then on. Each is written to the audit log as its own `<itemCode>.bomType` entry. See [Which BOM a line is made to](#which-bom-a-line-is-made-to).
 
-**An edit that changes what the order needs sends it back.** Changing a line's `bomType`, its `qty` or its SKU, and adding or removing a line, all set `isApprove` back to `false` on an approved order - what has to be bought has changed, so it has to be looked at again. Each one is written to the audit log as an `isApprove: true -> false` entry beside the change that caused it.
+**An edit to what was agreed sends the order back.** Four line fields do it - `skuUid`, `qty`, `rate` and `bomType` - and so does adding or removing a line. Between them they are what the order is: what is being made, how much of it, for how much, and to which recipe. Any of them sets `isApprove` back to `false` on an approved order, and is written to the audit log as an `isApprove: true -> false` entry beside the change that caused it.
 
-Everything else leaves the approval alone: a `rate`, a `remark`, a percentage, a production head, and any of the order's own fields like the buyer or the dates. None of those change what has to be bought.
+Everything else leaves the approval alone: a `remark`, a percentage, a production head, and the order's own fields like the buyer or the dates.
+
+**An order edited after approval is on both lists at once.** This is the part worth building the screen around:
+
+```
+SR-1 approved on BOM A        approved list: SR-1 (BOM A)    pending list: -
+line moved to BOM B           approved list: SR-1 (BOM A)    pending list: SR-1 (BOM B)
+approved again                approved list: SR-1 (BOM B)    pending list: -
+```
+
+The approved list goes on saying what was signed off and is being made; the pending list says what is being asked for instead. Only approving swaps the first over to the second.
 
 There is no way to unapprove **by hand** - no API sets the flag back on its own. Approving one that is already approved changes nothing and writes no second audit entry, so the button can safely be pressed twice.
 
 Two things follow from this, worth knowing before building the screen:
 
 - A line's `bomType` can only be changed on an **approved** order, and changing it makes the order pending. So moving a line from `A` to `B` and then to `C` means approving in between.
-- A pending order drops off `GET /api/v1/material-requirements`, which lists approved orders only.
+- `isApprove` on a row of the **approved** list is still the order's state right now, so an order edited since its approval reads `false` there. That is deliberate: it is how the screen can say "approved, revision pending" rather than hide the edit. Use the list it came from, not `isApprove`, to decide which version a row is.
 
 Who approved it and when is in the audit log, as an `isApprove: false -> true` entry against that order.
 
@@ -506,7 +516,13 @@ Approving an order that is already approved returns it unchanged and writes noth
 GET /api/v1/sr-orders/approved
 ```
 
-**Success: `200 OK`** - an array of [order objects](#order-object-response), every one with `isApprove: true`. Returns `[]` when none are approved yet.
+**Success: `200 OK`** - an array of [order objects](#order-object-response). Returns `[]` when nothing has ever been approved.
+
+Every order that has **ever** been approved, each shown **as it was approved** - its `items` come from the copy taken at that approval, not from the live lines. So an order edited since is still here with what was signed off, and is on section 8's list at the same time with what is being asked for instead.
+
+Because of that, `isApprove` is **not** always `true` here: it is the order's state right now, so an order with an edit waiting reads `false`. Use the fact that the row came from this call, not the flag, to know it is the approved version. The flag tells you whether a revision is pending.
+
+`items[].uid` is the live line each copy was taken from, so it can still be passed to section 12. A line removed since the last approval is still listed, and then that uid no longer exists.
 
 **Errors**
 
@@ -525,6 +541,8 @@ GET /api/v1/sr-orders/unapproved
 ```
 
 **Success: `200 OK`** - an array of [order objects](#order-object-response), every one with `isApprove: false`. Returns `[]` when nothing is waiting.
+
+These are shown **as they stand now**, live, because this is the queue of what is being asked for. An order that was approved and then edited appears here with the edit, and on section 7's list with what it was approved as.
 
 **Errors**
 

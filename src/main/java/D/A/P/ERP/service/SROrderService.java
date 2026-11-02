@@ -59,11 +59,12 @@ public class SROrderService extends BaseService {
     private static final String RESOURCE = "SR order";
 
     /**
-     * The line fields that change what an order needs buying, and so send it back for approval
-     * when one of them is edited. Everything else on a line - the rate, the percentages, the
-     * remarks, the production head - leaves the approval where it is.
+     * The line fields that send an order back for approval when one of them is edited: what is
+     * being made, how much of it, for how much, and to which recipe. The rest of a line - the
+     * percentages, the remarks, the production head - leaves the approval where it is, and so do
+     * the order's own fields like the buyer and the dates.
      */
-    private static final Set<String> REQUIREMENT_FIELDS = Set.of("sku", "qty", "bomType");
+    private static final Set<String> APPROVAL_FIELDS = Set.of("sku", "qty", "rate", "bomType");
 
     private final SROrderRepository srOrderRepository;
     private final BuyerMasterRepository buyerMasterRepository;
@@ -114,10 +115,21 @@ public class SROrderService extends BaseService {
      * Orders an admin has approved, or the ones still waiting.
      */
     public List<SROrderResponse> getByApproved(boolean approved) {
-        List<SROrder> orders = srOrderRepository.findByApproved(approved);
-        log.info("SR orders fetched by approval: approved={}, count={}", approved, orders.size());
+        if (!approved) {
+            // the queue of orders waiting to be looked at, as they stand now
+            List<SROrder> pending = srOrderRepository.findByApproved(false);
+            log.info("SR orders fetched by approval: approved=false, count={}", pending.size());
 
-        return srOrderMapper.toResponseList(orders);
+            return srOrderMapper.toResponseList(pending);
+        }
+
+        // Every order that has ever been approved, shown as it was approved. An order edited
+        // since is on both lists at once, and that is the point: this one says what was signed
+        // off and is being made, the pending one says what is being asked for instead.
+        List<SROrder> everApproved = srOrderRepository.findByEverApproved(true);
+        log.info("SR orders fetched by approval: approved=true, count={}", everApproved.size());
+
+        return everApproved.stream().map(srOrderMapper::toApprovedResponse).toList();
     }
 
     /**
@@ -387,7 +399,7 @@ public class SROrderService extends BaseService {
                 .map(change -> new AuditChange(item.getSku().getItemCode() + "." + change.getFieldName(),
                         change.getOldValue(), change.getNewValue()))
                 .toList());
-        if (changes.stream().map(AuditChange::getFieldName).anyMatch(REQUIREMENT_FIELDS::contains)) {
+        if (changes.stream().map(AuditChange::getFieldName).anyMatch(APPROVAL_FIELDS::contains)) {
             needsApproval(order, entries);
         }
         auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(), entries);

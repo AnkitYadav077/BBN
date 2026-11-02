@@ -123,12 +123,17 @@ A new table and a new column, both created by `ddl-auto=update`:
 
 | What | Holds |
 |---|---|
-| `sr_order_approved_item` | Each order line - SKU, qty, BOM type - as it stood when the order was last approved |
+| `sr_order_approved_item` | Each order line as it stood when the order was last approved - the whole line, so the approved order can be shown complete |
 | `sr_order.ever_approved` | Whether the order has **ever** been approved, which is not the same as `is_approve` |
 
-Material requirements now read the copy instead of the live lines, and list orders by
-`ever_approved` instead of `is_approve`. So an order edited after approval goes on showing the
-figures that were signed off until the edit is approved too.
+Material requirements read the copy instead of the live lines, and both they and
+`GET /api/v1/sr-orders/approved` list orders by `ever_approved` instead of `is_approve`. So an
+order edited after approval goes on showing what was signed off until the edit is approved too,
+and appears on the pending list at the same time with what is being asked for.
+
+Four line fields send an approved order back: `sku_id`, `qty`, `rate` and `bom_type`, plus a line
+being added or removed. The rest of a line is copied so the approved order can be shown whole,
+but editing it leaves the approval alone.
 
 **This one needs a backfill.** `ddl-auto=update` adds `ever_approved` as `0` for every existing
 row, so orders approved before this release would drop off the requirements list, and they have no
@@ -140,9 +145,11 @@ update sr_order set ever_approved = true where is_approve = true;
 
 -- and they need a copy to read; this builds it from their live lines
 insert into sr_order_approved_item
-    (uid, created_date, sr_order_id, sku_id, item_uid, bom_type, qty, line_order)
+    (uid, created_date, sr_order_id, sku_id, item_uid, bom_type, qty, rate, prod_head_id,
+     order_percent, prod_percent, remarks, line_order)
 select
     lower(hex(random_bytes(16))), now(6), i.sr_order_id, i.sku_id, i.uid, i.bom_type, i.qty,
+    i.rate, i.prod_head_id, i.order_percent, i.prod_percent, i.remarks,
     row_number() over (partition by i.sr_order_id order by i.id) - 1
 from ordered_item i
 join sr_order o on o.id = i.sr_order_id

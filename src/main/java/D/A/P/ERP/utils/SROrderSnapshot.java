@@ -11,9 +11,8 @@ import java.util.List;
  * Copies an order's lines as they stand, for {@code SROrderService} to save when the order is
  * approved.
  * <p>
- * Only what material requirements are worked out from is copied - the SKU, the quantity and the
- * BOM the line is made to. A rate, a remark or a percentage does not change what has to be
- * bought, so it is neither copied nor able to send the order back for approval.
+ * The whole line is copied, so the approved order can be shown complete. That is a wider set than
+ * the fields which send an order back for approval - see {@code SROrderService.APPROVAL_FIELDS}.
  *
  * @see BomSnapshot the same arrangement one level down, for a BOM's lines
  */
@@ -30,6 +29,11 @@ public final class SROrderSnapshot {
             line.setItemUid(item.getUid());
             line.setBomType(item.getBomType());
             line.setQty(item.getQty());
+            line.setRate(item.getRate());
+            line.setProdHead(item.getProdHead());
+            line.setOrderPercent(item.getOrderPercent());
+            line.setProdPercent(item.getProdPercent());
+            line.setRemarks(item.getRemarks());
             line.setLineOrder(lines.size());
             lines.add(line);
         }

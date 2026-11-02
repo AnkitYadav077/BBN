@@ -47,7 +47,9 @@ public interface SROrderRepository extends JpaRepository<SROrder, Long> {
      */
     // approvedItems is the only list fetched here, so it can be joined: this query does not
     // touch items, and Hibernate cannot join-fetch two lists at once
-    @EntityGraph(attributePaths = {"buyer", "currency", "approvedItems", "approvedItems.sku"})
+    @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead",
+            "productHead", "approvedItems", "approvedItems.sku", "approvedItems.sku.image",
+            "approvedItems.sku.colour", "approvedItems.sku.size", "approvedItems.prodHead"})
     List<SROrder> findByEverApproved(boolean everApproved);
 
     @Query("select coalesce(max(o.ion), 0) from SROrder o")

@@ -24,9 +24,14 @@ import java.math.BigDecimal;
  * 1200 to 2000 sends the order back for approval and the requirements go on saying 1200 until
  * someone signs the change off.
  * <p>
- * Only what the requirements are worked out from is copied: the SKU, how many, and the BOM the
- * line is made to. A rate or a remark does not change what has to be bought, is not copied, and
- * does not send the order back.
+ * The whole line is copied, so the approved order can be shown complete without reading the live
+ * one - which may since have been edited, or removed altogether.
+ * <p>
+ * What is copied is not the same question as what sends the order back for approval. Four fields
+ * do that: the SKU, the quantity, the rate and the BOM type - what is being made, how much of it,
+ * for how much, and to which recipe. The rest is copied so a screen has it, but editing a remark
+ * or a percentage leaves the approval alone, and this copy then shows the older one until the
+ * next approval.
  * <p>
  * {@code itemUid} is the live line this was copied from, kept so a screen can still offer to edit
  * it. A line removed after the last approval leaves its copy behind - that is the point, the order
@@ -60,6 +65,22 @@ public class SROrderApprovedItem extends BaseEntity {
 
     @Column(precision = 18, scale = 3)
     private BigDecimal qty;
+
+    @Column(precision = 18, scale = 4)
+    private BigDecimal rate;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "prod_head_id")
+    private UserMaster prodHead;
+
+    @Column(precision = 6, scale = 2)
+    private BigDecimal orderPercent;
+
+    @Column(precision = 6, scale = 2)
+    private BigDecimal prodPercent;
+
+    @Column(length = 500)
+    private String remarks;
 
     // keeps the lines in the order the order lists them
     @Column(nullable = false)

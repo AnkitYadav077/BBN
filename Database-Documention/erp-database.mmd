@@ -42,6 +42,7 @@ erDiagram
     USER_MASTER ||--o{ SR_ORDER : "marketing_head_id"
     USER_MASTER ||--o{ SR_ORDER : "merchandiser_id"
     USER_MASTER ||--o{ SR_ORDER : "product_head_id"
+    USER_MASTER ||--o{ SR_ORDER_APPROVED_ITEM : "prod_head_id"
     SKU_MASTER ||--o{ SR_ORDER_APPROVED_ITEM : "sku_id"
     SR_ORDER ||--o{ SR_ORDER_APPROVED_ITEM : "sr_order_id"
     SUB_ITEM_MASTER ||--o| SUB_ITEM_BOM : "sub_item_id"
@@ -425,6 +426,11 @@ erDiagram
         bigint last_modified_by_id FK
         bigint sku_id FK
         bigint sr_order_id FK
+        decimal order_percent
+        decimal prod_percent
+        decimal rate
+        varchar(500) remarks
+        bigint prod_head_id FK
     }
     SUB_ITEM_BOM {
         bigint id PK

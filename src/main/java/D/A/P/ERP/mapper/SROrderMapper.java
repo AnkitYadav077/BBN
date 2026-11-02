@@ -2,6 +2,7 @@ package D.A.P.ERP.mapper;
 
 import D.A.P.ERP.entity.OrderedItem;
 import D.A.P.ERP.entity.SROrder;
+import D.A.P.ERP.entity.SROrderApprovedItem;
 import D.A.P.ERP.entity.SkuImage;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SROrderUpdateRequest;
@@ -10,6 +11,7 @@ import D.A.P.ERP.payload.response.SROrderResponse;
 import D.A.P.ERP.utils.SkuImageUrl;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
+import org.mapstruct.IterableMapping;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 import org.mapstruct.MappingTarget;
@@ -66,9 +68,45 @@ public interface SROrderMapper {
     @Mapping(target = "marketingHeadUid", source = "marketingHead.uid")
     @Mapping(target = "productHead", source = "productHead.username")
     @Mapping(target = "productHeadUid", source = "productHead.uid")
+    @Named("liveResponse")
     SROrderResponse toResponse(SROrder order);
 
+    @IterableMapping(qualifiedByName = "liveResponse")
     List<SROrderResponse> toResponseList(List<SROrder> orders);
+
+    /**
+     * The order as it was last <strong>approved</strong>: the same shape, but the lines come from
+     * the copy taken at that approval rather than from the live ones.
+     * <p>
+     * {@code isApprove} is still the order's state right now, not true by virtue of being on this
+     * list. An order edited since its approval reads false here, which is how a screen can show
+     * "approved, revision pending" rather than pretending the edit is not there.
+     */
+    @Mapping(target = "ion", source = "ion", qualifiedByName = "prefixedIon")
+    @Mapping(target = "isApprove", source = "approved")
+    @Mapping(target = "buyer", source = "buyer.buyerName")
+    @Mapping(target = "buyerUid", source = "buyer.uid")
+    @Mapping(target = "currency", source = "currency.currencyCode")
+    @Mapping(target = "currencyUid", source = "currency.uid")
+    @Mapping(target = "merchandiser", source = "merchandiser.username")
+    @Mapping(target = "merchandiserUid", source = "merchandiser.uid")
+    @Mapping(target = "marketingHead", source = "marketingHead.username")
+    @Mapping(target = "marketingHeadUid", source = "marketingHead.uid")
+    @Mapping(target = "productHead", source = "productHead.username")
+    @Mapping(target = "productHeadUid", source = "productHead.uid")
+    @Mapping(target = "items", source = "approvedItems")
+    SROrderResponse toApprovedResponse(SROrder order);
+
+    // uid is the live line this was copied from, so the screen can still offer to edit it
+    @Mapping(target = "uid", source = "itemUid")
+    @Mapping(target = "sku", source = "sku.itemCode")
+    @Mapping(target = "skuUid", source = "sku.uid")
+    @Mapping(target = "styleName", source = "sku.styleName")
+    @Mapping(target = "imagePath", source = "sku.image.imagePath")
+    @Mapping(target = "imageUrl", source = "sku.image", qualifiedByName = "skuImageUrl")
+    @Mapping(target = "prodHead", source = "prodHead.username")
+    @Mapping(target = "prodHeadUid", source = "prodHead.uid")
+    OrderedItemResponse toApprovedItemResponse(SROrderApprovedItem item);
 
     @Mapping(target = "sku", source = "sku.itemCode")
     @Mapping(target = "skuUid", source = "sku.uid")
