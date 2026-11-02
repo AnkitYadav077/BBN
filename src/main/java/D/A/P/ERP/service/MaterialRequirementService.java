@@ -98,7 +98,8 @@ public class MaterialRequirementService extends BaseService {
 
         for (OrderedItem item : order.getItems()) {
             SKUMaster sku = item.getSku();
-            Bom bom = chosenBom(bomsBySku.getOrDefault(sku.getUid(), List.of()), item);
+            Bom bom = chosenBom(bomsBySku.getOrDefault(sku.getUid(), List.of()), item,
+                    order.isApproved());
             BigDecimal qty = item.getQty() == null ? BigDecimal.ZERO : item.getQty();
 
             List<MaterialLineResponse> materials = MaterialLines.of(bom, qty);
@@ -131,15 +132,20 @@ public class MaterialRequirementService extends BaseService {
     // ------------------------------------------------------------------ working it out
 
     /**
-     * The BOM a line is made to. A line that names a type gets that one; one that does not gets
-     * the SKU's most recent, the same BOM a new line would have defaulted to.
+     * The BOM a line is made to. A line that names a type gets that one. One that does not gets
+     * the SKU's most recent, but only on an approved order - a pending one has nothing chosen for
+     * it, because what it is to be made to is not settled until an admin approves it.
      */
-    private static Bom chosenBom(List<Bom> boms, OrderedItem item) {
+    private static Bom chosenBom(List<Bom> boms, OrderedItem item, boolean approved) {
         if (item.getBomType() != null) {
             return boms.stream()
                     .filter(bom -> bom.getType() == item.getBomType())
                     .findFirst()
                     .orElse(null);
+        }
+        // a pending order is not being made to anything yet, so nothing is guessed for it
+        if (!approved) {
+            return null;
         }
         return boms.stream().max(Comparator.comparing(Bom::getId)).orElse(null);
     }

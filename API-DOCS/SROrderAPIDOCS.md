@@ -54,19 +54,29 @@ A SKU can have up to four bills of material, `A` to `D` (see [BomAPIDOCS.md](Bom
 order line says which **one** of them it is made to, in `bomType`. **One only** - a line cannot be
 `A` and `B` at once; the field holds a single letter.
 
-A letter that is sent must point at a BOM the SKU actually has, otherwise the call is refused:
+**No BOM goes on an order until the order is approved.** A new order starts unapproved, so every
+line on it starts with `bomType: null`, and sending a letter while it is still pending is refused:
+
+```
+bomType cannot be set until SR order SR-627 is approved
+```
+
+Nothing is chosen for a pending order either - it is not being made yet, so what it is to be made
+to is not settled. Its material requirements come back empty until it is approved.
+
+**Approving settles it.** The moment an order is approved, every line still without a BOM takes
+its SKU's most recently made one. If 8PK has A, B and C, and C was made last, that line lands on
+C. A SKU with no BOM at all leaves the line empty, which is the signal that one has to be made.
+
+From then on the line keeps that BOM, so making a new BOM later never moves an order that has
+already been committed. On an approved order a letter that is sent must point at a BOM the SKU
+actually has, otherwise the call is refused:
 
 ```
 SKU 8PK has no BOM of type C
 ```
 
-**Leaving it out is fine - a new line takes the SKU's most recently made BOM.** If 8PK has A, B
-and C, and C was made last, a line that says nothing lands on C. A SKU with no BOM at all leaves
-the line empty, which is the signal that one has to be made.
-
-Only **new** lines default. Once a line exists, a `PATCH` that leaves `bomType` out means "do not
-change it" - so making a new BOM later never moves a line that is already placed. Lines added
-after that new BOM will pick it up, because by then it is the most recent one.
+A `PATCH` that leaves `bomType` out means "do not change it".
 
 To see every line of an order beside its BOM - and, for the lines that have not chosen yet, the
 types available - use [GET /api/v1/sr-orders/{uid}/boms](#13-get-the-bom-of-every-line). That
@@ -77,6 +87,8 @@ Deleting the order deletes its lines with it.
 ### Approval
 
 A new order starts **unapproved** (`isApprove: false`). An admin or super admin approves it with section 6, and from then on it shows up in the approved list.
+
+Approving also settles what each line is made to: every line still without a BOM takes its SKU's most recently made one, and keeps it from then on. Each is written to the audit log as its own `<itemCode>.bomType` entry. See [Which BOM a line is made to](#which-bom-a-line-is-made-to).
 
 **There is no way to unapprove.** Once an order is approved it stays approved; nothing in the API sets the flag back. Approving one that is already approved changes nothing and writes no second audit entry, so the button can safely be pressed twice.
 
@@ -592,7 +604,7 @@ POST /api/v1/sr-orders/01M5H2KAK8TJ748AP9YSEDNGHG/items
 | Field | Required | Rules |
 |---|---|---|
 | `skuUid` | Yes | `uid` of an existing SKU; `404` if it does not exist |
-| `bomType` | No | Which BOM to make this line to: `A`, `B`, `C` or `D`, one only. **The SKU must already have a BOM of that type** or the call is refused. Left out on a new line, the SKU's most recent BOM is used |
+| `bomType` | No | Which BOM to make this line to: `A`, `B`, `C` or `D`, one only. **Only on an approved order** - sending it while the order is still pending is refused. **The SKU must already have a BOM of that type** or the call is refused. Left out, the line gets its BOM when the order is approved |
 | `qty` | No | 0 or more, up to 3 decimals |
 | `rate` | No | 0 or more, up to 4 decimals |
 | `prodHeadUid` | No | `uid` of an existing user; `404` if it does not exist |
@@ -744,11 +756,12 @@ A line can be in one of three states, and the response says which without any gu
 | The line | `bomType` | `bom` | `availableTypes` | What it means |
 |---|---|---|---|---|
 | is on a BOM | the letter | the whole BOM | every type the SKU has | `bom` holds every yarn, sub item and accessory. `availableTypes` is still filled, so the line can be moved to another |
+| is on a pending order | `null` | `null` | every type the SKU has | Nothing is chosen until the order is approved. `availableTypes` still shows what it will be able to choose from |
 | has no BOM to be on | `null` | `null` | `[]` | The SKU has no BOM at all - one has to be made first |
 
-A line is normally on a BOM already, because a new line takes the SKU's most recent one. It is
-`null` only when the SKU had no BOM when the line was made and still has none, or when the BOM it
-was on has since been deleted.
+On an **approved** order a line is normally on a BOM already, because approving gives it the SKU's
+most recent one. It is `null` there only when the SKU had no BOM at approval and still has none,
+or when the BOM it was on has since been deleted. On a **pending** order it is always `null`.
 
 | Field | Type | Description |
 |---|---|---|

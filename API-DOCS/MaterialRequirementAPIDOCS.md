@@ -10,8 +10,9 @@ multiplied by how many of that SKU were ordered, and then added up across the wh
 ## How it works
 
 **Only approved work counts.** Call 1 lists only SR orders an admin has approved - one still
-waiting is not being made yet, so nothing needs buying for it. And both calls read the copy of a
-BOM taken when it was **last approved**, not its live lines.
+waiting is not being made yet, so nothing needs buying for it. A pending order has no BOM on any
+line at all, so call 2 shows it with every `materials` list empty. And both calls read the copy of
+a BOM taken when it was **last approved**, not its live lines.
 
 That second part matters. Changing anything a BOM is made of sends it back for approval, and
 until an admin approves it the requirements go on showing the numbers that were signed off:
@@ -59,14 +60,14 @@ Quantities come back with 4 decimal places.
 
 ### Which BOM a SKU is made to
 
-The order line says, in its `bomType` (see [SROrderAPIDOCS.md](SROrderAPIDOCS.md)). A line that
-does not name one falls back on the SKU's most recently made BOM, which is the same one a new
-line would have defaulted to.
+The order line says, in its `bomType` (see [SROrderAPIDOCS.md](SROrderAPIDOCS.md)). A line is
+given one when its order is approved, and can be moved to another of the SKU's types after that.
+Nothing is chosen while the order is pending.
 
-A SKU comes back with an empty `materials` list when it has **no BOM at all**, or has one that
-has **never been approved**. Either way it is the signal that something has to happen before the
-order can be costed - it is not an error, and the other SKUs on the order still work out
-normally.
+A SKU comes back with an empty `materials` list when its order is **still pending**, when the SKU
+has **no BOM at all**, or when it has one that has **never been approved**. Any of those is the
+signal that something has to happen before the order can be costed - it is not an error, and the
+other SKUs on the order still work out normally.
 
 A BOM approved before this release has no saved copy to read. Its live lines are used instead,
 since those are what was approved, so nothing has to be re-approved after the upgrade.
@@ -135,8 +136,9 @@ GET /api/v1/material-requirements
 GET /api/v1/material-requirements/01M6863DZ2PPWRP53DJ3S9YPX8
 ```
 
-The uid is the **SR order's** uid, the `srUid` from call 1. This one works for any order,
-approved or not, so a pending order can still be previewed.
+The uid is the **SR order's** uid, the `srUid` from call 1. It works for any order, approved or
+not, but a **pending** order has no BOM on any line yet, so every `materials` list comes back
+empty until it is approved.
 
 **Success: `200 OK`**
 
@@ -208,7 +210,7 @@ either.
 | `colour` / `size` | String / null | The SKU's own colour and size |
 | `imagePath` / `imageUrl` | String / null | The SKU's picture; `null` when it has none (see [SKUMasterAPIDOCS.md](SKUMasterAPIDOCS.md#images)) |
 | `orderQty` | Number / null | How many of this SKU were ordered - what every `reqdQty` below is multiplied by |
-| `bomType` | String / null | Which BOM it is made to; `null` when the SKU has none |
+| `bomType` | String / null | Which BOM it is made to; `null` while the order is still pending, or when the SKU has no BOM |
 | `bomApproved` | Boolean | Whether that BOM is approved **right now**. `false` means someone is part way through changing it - the `materials` below are still the approved ones |
 | `materials` | Array | What this SKU needs; `[]` when it has no BOM |
 

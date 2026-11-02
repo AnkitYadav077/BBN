@@ -72,7 +72,7 @@ public class SROrderService extends BaseService {
         order.setMerchandiser(findUserByUidOrNull(request.merchandiserUid()));
         order.setMarketingHead(findUserByUidOrNull(request.marketingHeadUid()));
         order.setProductHead(findUserByUidOrNull(request.productHeadUid()));
-        buildItems(request.items()).forEach(order::addItem);
+        buildItems(order, request.items()).forEach(order::addItem);
 
         SROrder saved = srOrderRepository.save(order);
         auditService.recordCreate(RESOURCE, saved.getUid(), saved.getBuyerOrderNo());
@@ -118,8 +118,23 @@ public class SROrderService extends BaseService {
         }
 
         order.setApproved(true);
-        auditService.recordUpdate(RESOURCE, order.getUid(), order.getBuyerOrderNo(),
-                List.of(new AuditChange("isApprove", false, true)));
+
+        List<AuditChange> changes = new ArrayList<>();
+        changes.add(new AuditChange("isApprove", false, true));
+        // approving is what settles what the order is made to, so every line still without a BOM
+        // takes its SKU's most recent one now and keeps it from here on. Fixing it at this moment
+        // is what stops a BOM made later moving an order that has already been committed.
+        for (OrderedItem item : order.getItems()) {
+            if (item.getBomType() == null) {
+                BomType chosen = latestBomType(item.getSku());
+                if (chosen != null) {
+                    item.setBomType(chosen);
+                    changes.add(new AuditChange(item.getSku().getItemCode() + ".bomType",
+                            null, chosen));
+                }
+            }
+        }
+        auditService.recordUpdate(RESOURCE, order.getUid(), order.getBuyerOrderNo(), changes);
 
         SROrder saved = srOrderRepository.saveAndFlush(order);
         log.info("SR order approved: uid={}, ion={}{}", saved.getUid(), SROrder.ION_PREFIX, saved.getIon());
@@ -173,25 +188,45 @@ public class SROrderService extends BaseService {
     }
 
     /**
+     * The type a line is on, for a new line or one being added.
+     * <p>
+     * Nothing is attached while the order is still waiting for approval: naming a BOM is refused
+     * and none is chosen. A pending order is not being made yet, so what it is to be made to is
+     * not settled, and picking one anyway would let its requirements be read off a BOM nobody has
+     * committed the order to.
+     * <p>
+     * On an approved order the letter that was asked for is used, or - when nobody asked - the
+     * SKU's most recently made BOM. A SKU with no BOM at all leaves the line empty, which is the
+     * signal that one has to be made before the line can be worked.
+     */
+    private BomType bomTypeFor(SROrder order, SKUMaster sku, String bomType) {
+        if (bomType != null) {
+            requireApprovedForBom(order);
+            return parseBomType(sku, bomType);
+        }
+        return order.isApproved() ? latestBomType(sku) : null;
+    }
+
+    /**
+     * Refuses to put a BOM on an order an admin has not approved yet.
+     */
+    private static void requireApprovedForBom(SROrder order) {
+        if (!order.isApproved()) {
+            throw new BadRequestException("bomType cannot be set until SR order "
+                    + SROrder.ION_PREFIX + order.getIon() + " is approved");
+        }
+    }
+
+    /** The SKU's most recently made BOM, or none when it has no BOM at all. */
+    private BomType latestBomType(SKUMaster sku) {
+        return bomRepository.findFirstBySkuOrderByIdDesc(sku).map(Bom::getType).orElse(null);
+    }
+
+    /**
      * Turns the letter on a line into a BOM type, and refuses one the SKU has no BOM for. The
      * letter is there to say which BOM the line is made to, so pointing it at a BOM that does
      * not exist is a mistake worth catching now rather than on the shop floor.
      */
-    /**
-     * The type a brand new line starts on: the one that was asked for, or - when nobody asked -
-     * the SKU's most recently made BOM. A SKU with no BOM at all leaves the line empty, which is
-     * the signal that one has to be made before the line can be worked.
-     * <p>
-     * Only new lines default. An update that leaves bomType out means "do not change it", so it
-     * must not quietly move the line onto a BOM made since.
-     */
-    private BomType defaultBomType(SKUMaster sku, String bomType) {
-        if (bomType != null) {
-            return parseBomType(sku, bomType);
-        }
-        return bomRepository.findFirstBySkuOrderByIdDesc(sku).map(Bom::getType).orElse(null);
-    }
-
     private BomType parseBomType(SKUMaster sku, String bomType) {
         BomType type;
         try {
@@ -242,7 +277,7 @@ public class SROrderService extends BaseService {
         item.setOrderPercent(request.orderPercent());
         item.setProdPercent(request.prodPercent());
         item.setRemarks(request.remarks());
-        item.setBomType(defaultBomType(item.getSku(), request.bomType()));
+        item.setBomType(bomTypeFor(order, item.getSku(), request.bomType()));
         order.addItem(item);
 
         auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(),
@@ -296,6 +331,7 @@ public class SROrderService extends BaseService {
             item.setRemarks(request.remarks());
         }
         if (request.bomType() != null) {
+            requireApprovedForBom(order);
             BomType newType = parseBomType(item.getSku(), request.bomType());
             if (newType != item.getBomType()) {
                 changes.add(new AuditChange("bomType", item.getBomType(), newType));
@@ -406,7 +442,7 @@ public class SROrderService extends BaseService {
         return lines;
     }
 
-    private List<OrderedItem> buildItems(List<OrderedItemRequest> requested) {
+    private List<OrderedItem> buildItems(SROrder order, List<OrderedItemRequest> requested) {
         if (requested == null || requested.isEmpty()) {
             return List.of();
         }
@@ -420,7 +456,7 @@ public class SROrderService extends BaseService {
             item.setOrderPercent(line.orderPercent());
             item.setProdPercent(line.prodPercent());
             item.setRemarks(line.remarks());
-            item.setBomType(defaultBomType(item.getSku(), line.bomType()));
+            item.setBomType(bomTypeFor(order, item.getSku(), line.bomType()));
             items.add(item);
         }
         return items;
