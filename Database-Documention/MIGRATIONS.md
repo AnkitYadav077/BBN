@@ -117,6 +117,57 @@ constraints when altering a table that already exists. Verified against the live
 No existing table or column changed, so nothing has to be run by hand and no data has to be
 migrated. Sub items that are bought in simply have no row here.
 
+## 2026-11-02 (SR order approval copy) - one update to run
+
+A new table and a new column, both created by `ddl-auto=update`:
+
+| What | Holds |
+|---|---|
+| `sr_order_approved_item` | Each order line - SKU, qty, BOM type - as it stood when the order was last approved |
+| `sr_order.ever_approved` | Whether the order has **ever** been approved, which is not the same as `is_approve` |
+
+Material requirements now read the copy instead of the live lines, and list orders by
+`ever_approved` instead of `is_approve`. So an order edited after approval goes on showing the
+figures that were signed off until the edit is approved too.
+
+**This one needs a backfill.** `ddl-auto=update` adds `ever_approved` as `0` for every existing
+row, so orders approved before this release would drop off the requirements list, and they have no
+copy to read either. Run both of these once per database:
+
+```sql
+-- orders already approved have been approved at least once
+update sr_order set ever_approved = true where is_approve = true;
+
+-- and they need a copy to read; this builds it from their live lines
+insert into sr_order_approved_item
+    (uid, created_date, sr_order_id, sku_id, item_uid, bom_type, qty, line_order)
+select
+    lower(hex(random_bytes(16))), now(6), i.sr_order_id, i.sku_id, i.uid, i.bom_type, i.qty,
+    row_number() over (partition by i.sr_order_id order by i.id) - 1
+from ordered_item i
+join sr_order o on o.id = i.sr_order_id
+where o.ever_approved = true
+  and not exists (select 1 from sr_order_approved_item a where a.sr_order_id = o.id);
+```
+
+The second statement takes the live lines as the approved ones, which is what they were before
+this release - nothing else was ever recorded. It skips any order that already has a copy, so
+running it twice is harmless.
+
+Neither was needed on production in this case: every table except `user_master`, `role_master`
+and `department_master` had just been emptied, so there were no orders to backfill.
+
+### Checking the backfill
+
+```sql
+select o.id, concat('SR-', o.ion) sr, o.is_approve, o.ever_approved,
+       (select count(*) from ordered_item i where i.sr_order_id = o.id) live_lines,
+       (select count(*) from sr_order_approved_item a where a.sr_order_id = o.id) copied_lines
+from sr_order o order by o.id;
+```
+
+Every row with `ever_approved = 1` should have `copied_lines` equal to `live_lines`.
+
 ## Checking it worked
 
 ```sql

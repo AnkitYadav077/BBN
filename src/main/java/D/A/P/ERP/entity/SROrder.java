@@ -39,11 +39,25 @@ public class SROrder extends BaseEntity {
     private Long ion;
 
     /**
-     * A new order starts unapproved. An admin or super admin approves it, and nothing sets it
-     * back: see SROrderService#approve.
+     * Whether the order is approved <strong>as it stands</strong>. A new order starts unapproved.
+     * An admin or super admin approves it, and an edit that changes what the order needs buying
+     * sets it back: see SROrderService#approve.
      */
     @Column(name = "is_approve", nullable = false)
     private boolean approved;
+
+    /**
+     * Whether the order has <strong>ever</strong> been approved.
+     * <p>
+     * Not the same question as {@link #approved}, and material requirements ask this one. An
+     * order edited after approval is no longer approved but has a last approved state to show,
+     * so it stays on the requirements list with those figures until the edit is signed off. One
+     * that has never been approved has nothing to show and never appears.
+     * <p>
+     * Once true it stays true.
+     */
+    @Column(nullable = false)
+    private boolean everApproved;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "buyer_id", nullable = false)
@@ -84,6 +98,28 @@ public class SROrder extends BaseEntity {
     @OrderBy("id")
     @BatchSize(size = 50)
     private List<OrderedItem> items = new ArrayList<>();
+
+    /**
+     * The lines as they stood when the order was last approved. Material requirements read these
+     * rather than the live lines, so an edit cannot change what is being bought until it has been
+     * approved. Rebuilt from scratch on every approval.
+     */
+    @OneToMany(mappedBy = "srOrder", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("lineOrder, id")
+    @BatchSize(size = 50)
+    private List<SROrderApprovedItem> approvedItems = new ArrayList<>();
+
+    /**
+     * Throws away what was approved and copies the live lines in their place.
+     */
+    public void replaceApprovedItems(List<SROrderApprovedItem> lines) {
+        approvedItems.forEach(line -> line.setSrOrder(null));
+        approvedItems.clear();
+        lines.forEach(line -> {
+            line.setSrOrder(this);
+            approvedItems.add(line);
+        });
+    }
 
     public void addItem(OrderedItem item) {
         item.setSrOrder(this);

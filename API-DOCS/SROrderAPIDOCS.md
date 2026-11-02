@@ -80,7 +80,13 @@ A `PATCH` that leaves `bomType` out means "do not change it".
 
 To see every line of an order beside its BOM - and, for the lines that have not chosen yet, the
 types available - use [GET /api/v1/sr-orders/{uid}/boms](#13-get-the-bom-of-every-line). That
-shows the BOM **as it was last approved**, the same figures the material requirements use.
+shows each BOM **as it was last approved**, so the quantities on it are the signed off ones.
+
+One difference from the material requirements screen is worth knowing. That call reads the
+**live** order lines, because it is what the order is edited through - you have to be able to see
+the line you just changed. Material requirements read the order **as it was last approved**. So
+between an edit and its approval the two disagree on purpose: this call shows the new quantity,
+the requirements still show the old one. Once the order is approved again they agree.
 
 Deleting the order deletes its lines with it.
 
@@ -90,7 +96,16 @@ A new order starts **unapproved** (`isApprove: false`). An admin or super admin 
 
 Approving also settles what each line is made to: every line still without a BOM takes its SKU's most recently made one, and keeps it from then on. Each is written to the audit log as its own `<itemCode>.bomType` entry. See [Which BOM a line is made to](#which-bom-a-line-is-made-to).
 
-**There is no way to unapprove.** Once an order is approved it stays approved; nothing in the API sets the flag back. Approving one that is already approved changes nothing and writes no second audit entry, so the button can safely be pressed twice.
+**An edit that changes what the order needs sends it back.** Changing a line's `bomType`, its `qty` or its SKU, and adding or removing a line, all set `isApprove` back to `false` on an approved order - what has to be bought has changed, so it has to be looked at again. Each one is written to the audit log as an `isApprove: true -> false` entry beside the change that caused it.
+
+Everything else leaves the approval alone: a `rate`, a `remark`, a percentage, a production head, and any of the order's own fields like the buyer or the dates. None of those change what has to be bought.
+
+There is no way to unapprove **by hand** - no API sets the flag back on its own. Approving one that is already approved changes nothing and writes no second audit entry, so the button can safely be pressed twice.
+
+Two things follow from this, worth knowing before building the screen:
+
+- A line's `bomType` can only be changed on an **approved** order, and changing it makes the order pending. So moving a line from `A` to `B` and then to `C` means approving in between.
+- A pending order drops off `GET /api/v1/material-requirements`, which lists approved orders only.
 
 Who approved it and when is in the audit log, as an `isApprove: false -> true` entry against that order.
 

@@ -30,6 +30,7 @@ import D.A.P.ERP.repo.SROrderRepository;
 import D.A.P.ERP.repo.SubItemBomRepository;
 import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
+import D.A.P.ERP.utils.SROrderSnapshot;
 import D.A.P.ERP.utils.MaterialLines;
 import D.A.P.ERP.utils.SkuImageUrl;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -55,6 +57,13 @@ import java.util.function.Function;
 public class SROrderService extends BaseService {
 
     private static final String RESOURCE = "SR order";
+
+    /**
+     * The line fields that change what an order needs buying, and so send it back for approval
+     * when one of them is edited. Everything else on a line - the rate, the percentages, the
+     * remarks, the production head - leaves the approval where it is.
+     */
+    private static final Set<String> REQUIREMENT_FIELDS = Set.of("sku", "qty", "bomType");
 
     private final SROrderRepository srOrderRepository;
     private final BuyerMasterRepository buyerMasterRepository;
@@ -139,10 +148,17 @@ public class SROrderService extends BaseService {
                 }
             }
         }
+        order.setEverApproved(true);
+        // what is approved is what the lines say right now; the copy is what material
+        // requirements will read until the next approval, so an edit afterwards cannot move what
+        // is being bought on its own
+        order.replaceApprovedItems(SROrderSnapshot.of(order));
+
         auditService.recordUpdate(RESOURCE, order.getUid(), order.getBuyerOrderNo(), changes);
 
         SROrder saved = srOrderRepository.saveAndFlush(order);
-        log.info("SR order approved: uid={}, ion={}{}", saved.getUid(), SROrder.ION_PREFIX, saved.getIon());
+        log.info("SR order approved: uid={}, ion={}{}, approvedLines={}", saved.getUid(),
+                SROrder.ION_PREFIX, saved.getIon(), saved.getApprovedItems().size());
 
         return srOrderMapper.toResponse(saved);
     }
@@ -210,6 +226,21 @@ public class SROrderService extends BaseService {
             return parseBomType(sku, bomType);
         }
         return order.isApproved() ? latestBomType(sku) : null;
+    }
+
+    /**
+     * Sends the order back for approval. Anything that changes what it needs buying has to be
+     * looked at again, and until it is the order drops off the material requirements list.
+     * <p>
+     * Only what moves the figures does this: the BOM a line is made to, how many are ordered,
+     * which SKU, and lines appearing or disappearing. A rate, a remark, a percentage or a
+     * production head does not change what has to be bought, so it leaves the approval alone.
+     */
+    private static void needsApproval(SROrder order, List<AuditChange> changes) {
+        if (order.isApproved()) {
+            changes.add(new AuditChange("isApprove", true, false));
+            order.setApproved(false);
+        }
     }
 
     /**
@@ -285,8 +316,11 @@ public class SROrderService extends BaseService {
         item.setBomType(bomTypeFor(order, item.getSku(), request.bomType()));
         order.addItem(item);
 
-        auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(),
+        List<AuditChange> changes = new ArrayList<>(
                 List.of(new AuditChange("itemAdded", null, describe(item))));
+        // the BOM was worked out above, while the order was still approved, so this comes after
+        needsApproval(order, changes);
+        auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(), changes);
 
         SROrder saved = srOrderRepository.saveAndFlush(order);
         log.info("SR order line added: orderUid={}, sku={}", orderUid, item.getSku().getItemCode());
@@ -347,12 +381,16 @@ public class SROrderService extends BaseService {
             return srOrderMapper.toResponse(order);
         }
 
-        // each change names its line, so one order's history stays readable
-        List<AuditChange> labelled = changes.stream()
+        // each change names its line, so one order's history stays readable. The approval entry
+        // is added after, because it belongs to the order rather than to the line.
+        List<AuditChange> entries = new ArrayList<>(changes.stream()
                 .map(change -> new AuditChange(item.getSku().getItemCode() + "." + change.getFieldName(),
                         change.getOldValue(), change.getNewValue()))
-                .toList();
-        auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(), labelled);
+                .toList());
+        if (changes.stream().map(AuditChange::getFieldName).anyMatch(REQUIREMENT_FIELDS::contains)) {
+            needsApproval(order, entries);
+        }
+        auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(), entries);
 
         SROrder saved = srOrderRepository.saveAndFlush(order);
         log.info("SR order line updated: orderUid={}, itemUid={}, changedFields={}", orderUid, itemUid,
@@ -369,8 +407,10 @@ public class SROrderService extends BaseService {
         SROrder order = findByUid(orderUid);
         OrderedItem item = findItem(order, itemUid);
 
-        auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(),
+        List<AuditChange> changes = new ArrayList<>(
                 List.of(new AuditChange("itemRemoved", describe(item), null)));
+        needsApproval(order, changes);
+        auditService.recordUpdate(RESOURCE, orderUid, order.getBuyerOrderNo(), changes);
 
         order.removeItem(item);
         srOrderRepository.saveAndFlush(order);

@@ -28,6 +28,9 @@ public interface SROrderMapper {
     @IgnoreBaseEntityFields
     @Mapping(target = "ion", ignore = true)
     @Mapping(target = "approved", ignore = true)
+    // approving is what fills these; see SROrderService#approve
+    @Mapping(target = "everApproved", ignore = true)
+    @Mapping(target = "approvedItems", ignore = true)
     @Mapping(target = "buyer", ignore = true)
     @Mapping(target = "currency", ignore = true)
     @Mapping(target = "merchandiser", ignore = true)
@@ -39,6 +42,9 @@ public interface SROrderMapper {
     @IgnoreBaseEntityFields
     @Mapping(target = "ion", ignore = true)
     @Mapping(target = "approved", ignore = true)
+    // approving is what fills these; see SROrderService#approve
+    @Mapping(target = "everApproved", ignore = true)
+    @Mapping(target = "approvedItems", ignore = true)
     @Mapping(target = "buyer", ignore = true)
     @Mapping(target = "currency", ignore = true)
     @Mapping(target = "merchandiser", ignore = true)

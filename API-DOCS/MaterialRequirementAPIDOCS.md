@@ -9,10 +9,25 @@ multiplied by how many of that SKU were ordered, and then added up across the wh
 
 ## How it works
 
-**Only approved work counts.** Call 1 lists only SR orders an admin has approved - one still
-waiting is not being made yet, so nothing needs buying for it. A pending order has no BOM on any
-line at all, so call 2 shows it with every `materials` list empty. And both calls read the copy of
-a BOM taken when it was **last approved**, not its live lines.
+**Only approved work counts, and only as it was approved.** Two copies are read, never the live
+rows:
+
+| Read | Taken when | So an edit to |
+|---|---|---|
+| The order's lines - SKU, qty, BOM type | the order was last approved | qty or BOM type does not move the figures until the order is approved again |
+| Each BOM's lines | that BOM was last approved | a BOM does not move them until that BOM is approved again |
+
+Call 1 lists every order that has **ever** been approved. An order edited since is no longer
+approved but still has a last approved state, so it stays on the list with the figures that were
+signed off. One that has **never** been approved has nothing to show and is not listed at all; ask
+call 2 for it and it comes back with no SKUs.
+
+```
+SR-627 approved, qty 1200          ->  listed, 1200 worth of materials
+someone changes qty to 2000        ->  isApprove goes false
+                                   ->  still listed, still 1200 worth
+an admin approves again            ->  listed, 2000 worth
+```
 
 That second part matters. Changing anything a BOM is made of sends it back for approval, and
 until an admin approves it the requirements go on showing the numbers that were signed off:
@@ -25,7 +40,13 @@ an admin approves                               ->  requirements say 100.8 Pcs
 ```
 
 Each SKU carries `bomApproved` so a screen can say "this BOM is being revised" while still
-showing the approved figures.
+showing the approved figures. The order's own `isApprove` (see
+[SROrderAPIDOCS.md](SROrderAPIDOCS.md)) says the same thing about the order.
+
+Note what this means for the lines call 2 returns: they are the lines **as approved**. A line
+added since the last approval is not there yet, and one removed since is still there - the order
+still needs what was signed off. `itemUid` points at the live line it was copied from, which may
+no longer exist.
 
 Nothing else is stored: the arithmetic is done fresh on every call, so a change in order
 quantity shows up straight away.
@@ -125,6 +146,8 @@ are flat and carry no `level`.
 GET /api/v1/material-requirements
 ```
 
+Every order that has ever been approved, with the figures from its last approval.
+
 **Success: `200 OK`**
 
 ```json
@@ -153,7 +176,10 @@ GET /api/v1/material-requirements
 | `styles` | Number | How many **different** SKUs the order covers |
 | `orderQty` | Number | Every line's quantity added together |
 
-`[]` when no order has been approved yet. There is no filter or paging yet.
+`[]` when no order has ever been approved. There is no filter or paging yet.
+
+`styles` and `orderQty` are counted off the approved copy too, so the header always agrees
+with the lines call 2 returns.
 
 **Errors**
 
@@ -171,9 +197,12 @@ GET /api/v1/material-requirements
 GET /api/v1/material-requirements/01M6863DZ2PPWRP53DJ3S9YPX8
 ```
 
-The uid is the **SR order's** uid, the `srUid` from call 1. It works for any order, approved or
-not, but a **pending** order has no BOM on any line yet, so every `materials` list comes back
-empty until it is approved.
+The uid is the **SR order's** uid, the `srUid` from call 1. It works for any order, but what comes
+back is the order **as last approved**:
+
+- never approved - `skus` and `totals` are both `[]`. There is nothing signed off to work from;
+- approved - the approved lines and their materials;
+- approved and edited since - still the approved lines, not the edited ones.
 
 **Success: `200 OK`**
 
@@ -274,13 +303,13 @@ either.
 
 | Field | Type | Description |
 |---|---|---|
-| `itemUid` | String | `uid` of the order line, for `PATCH /sr-orders/{uid}/items/{itemUid}` |
+| `itemUid` | String | `uid` of the live order line this was copied from, for `PATCH /sr-orders/{uid}/items/{itemUid}`. A line removed since the last approval still appears here, and then this uid no longer exists |
 | `sku` / `skuUid` | String | Item code and uid of the SKU |
 | `styleName` | String | Style name of the SKU |
 | `colour` / `size` | String / null | The SKU's own colour and size |
 | `imagePath` / `imageUrl` | String / null | The SKU's picture; `null` when it has none (see [SKUMasterAPIDOCS.md](SKUMasterAPIDOCS.md#images)) |
 | `orderQty` | Number / null | How many of this SKU were ordered - what every `reqdQty` below is multiplied by |
-| `bomType` | String / null | Which BOM it is made to; `null` while the order is still pending, or when the SKU has no BOM |
+| `bomType` | String / null | Which BOM it was approved against; `null` when the SKU had no BOM at the time, and then the SKU's most recent BOM is used if one has been made since |
 | `bomApproved` | Boolean | Whether that BOM is approved **right now**. `false` means someone is part way through changing it - the `materials` below are still the approved ones |
 | `materials` | Array | What this SKU needs; `[]` when it has no BOM |
 

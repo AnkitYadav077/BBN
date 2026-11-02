@@ -1,7 +1,7 @@
 package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.Bom;
-import D.A.P.ERP.entity.OrderedItem;
+import D.A.P.ERP.entity.SROrderApprovedItem;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.SROrder;
 import D.A.P.ERP.entity.SubItemBom;
@@ -61,8 +61,9 @@ public class MaterialRequirementService extends BaseService {
      * waiting for approval is not being made yet, so nothing needs buying for it.
      */
     public List<MaterialRequirementSrResponse> getOrders() {
-        // only orders an admin has approved; a pending one is not being made yet
-        List<MaterialRequirementSrResponse> orders = srOrderRepository.findByApproved(true).stream()
+        // every order that has ever been approved. One edited since is listed with the figures
+        // that were last signed off, not the edited ones; one never approved is not listed at all.
+        List<MaterialRequirementSrResponse> orders = srOrderRepository.findByEverApproved(true).stream()
                 .map(order -> new MaterialRequirementSrResponse(
                         order.getUid(),
                         SROrder.ION_PREFIX + order.getIon(),
@@ -86,8 +87,12 @@ public class MaterialRequirementService extends BaseService {
         SROrder order = srOrderRepository.findByUid(orderUid)
                 .orElseThrow(() -> new ResourceNotFoundException("SR order", "uid", orderUid));
 
+        // the lines as they were last approved, which is what the figures are worked out from.
+        // An order never approved has none, and comes back with no SKUs at all.
+        List<SROrderApprovedItem> approvedItems = order.getApprovedItems();
+
         // every BOM of every SKU on the order, in one query rather than one per line
-        List<String> skuUids = order.getItems().stream()
+        List<String> skuUids = approvedItems.stream()
                 .map(item -> item.getSku().getUid())
                 .distinct()
                 .toList();
@@ -106,21 +111,20 @@ public class MaterialRequirementService extends BaseService {
                 .computeIfAbsent(subItemUid, subItemBomRepository::findBySubItemUid)
                 .orElse(null);
 
-        List<MaterialRequirementSkuResponse> skus = new ArrayList<>(order.getItems().size());
+        List<MaterialRequirementSkuResponse> skus = new ArrayList<>(approvedItems.size());
         // one row per material, in the order they were first seen, with the SKUs that need it
         Map<String, Total> totals = new LinkedHashMap<>();
 
-        for (OrderedItem item : order.getItems()) {
+        for (SROrderApprovedItem item : approvedItems) {
             SKUMaster sku = item.getSku();
-            Bom bom = chosenBom(bomsBySku.getOrDefault(sku.getUid(), List.of()), item,
-                    order.isApproved());
+            Bom bom = chosenBom(bomsBySku.getOrDefault(sku.getUid(), List.of()), item);
             BigDecimal qty = item.getQty() == null ? BigDecimal.ZERO : item.getQty();
 
             List<MaterialLineResponse> materials = MaterialLines.of(bom, qty, subItemBoms);
             materials.forEach(line -> addToTotal(totals, line, sku.getItemCode()));
 
             skus.add(new MaterialRequirementSkuResponse(
-                    item.getUid(), sku.getItemCode(), sku.getUid(), sku.getStyleName(),
+                    item.getItemUid(), sku.getItemCode(), sku.getUid(), sku.getStyleName(),
                     sku.getColour() == null ? null : sku.getColour().getColourName(),
                     sku.getSize() == null ? null : sku.getSize().getSizeName(),
                     sku.getImage() == null ? null : sku.getImage().getImagePath(),
@@ -146,31 +150,34 @@ public class MaterialRequirementService extends BaseService {
     // ------------------------------------------------------------------ working it out
 
     /**
-     * The BOM a line is made to. A line that names a type gets that one. One that does not gets
-     * the SKU's most recent, but only on an approved order - a pending one has nothing chosen for
-     * it, because what it is to be made to is not settled until an admin approves it.
+     * The BOM an approved line is made to - the type that was approved with it.
+     * <p>
+     * A line approved without one is a SKU that had no BOM at the time. Nothing was signed off
+     * for it, so there is nothing an edit could move, and the SKU's most recent BOM is used if
+     * one has been made since. That is also what stops such a line being stuck with nothing for
+     * ever, since approving an already approved order does not take a fresh copy.
      */
-    private static Bom chosenBom(List<Bom> boms, OrderedItem item, boolean approved) {
+    private static Bom chosenBom(List<Bom> boms, SROrderApprovedItem item) {
         if (item.getBomType() != null) {
             return boms.stream()
                     .filter(bom -> bom.getType() == item.getBomType())
                     .findFirst()
                     .orElse(null);
         }
-        // a pending order is not being made to anything yet, so nothing is guessed for it
-        if (!approved) {
-            return null;
-        }
         return boms.stream().max(Comparator.comparing(Bom::getId)).orElse(null);
     }
 
+    // both of these count the approved copy, so the header agrees with the lines below it
     private static int styles(SROrder order) {
-        return (int) order.getItems().stream().map(item -> item.getSku().getUid()).distinct().count();
+        return (int) order.getApprovedItems().stream()
+                .map(item -> item.getSku().getUid())
+                .distinct()
+                .count();
     }
 
     private static BigDecimal orderQty(SROrder order) {
-        return order.getItems().stream()
-                .map(OrderedItem::getQty)
+        return order.getApprovedItems().stream()
+                .map(SROrderApprovedItem::getQty)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
