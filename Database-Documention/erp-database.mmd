@@ -62,6 +62,7 @@ erDiagram
     UNIT_MASTER ||--o{ SUB_ITEM_MASTER : "unit_id"
     DEPARTMENT_MASTER ||--o{ USER_MASTER : "department_id"
     ROLE_MASTER ||--o{ USER_MASTER : "role_id"
+    VENDOR_TYPE_MASTER ||--o{ VENDOR_MASTER : "vendor_type_id"
     COLOUR_MASTER ||--o{ YARN_MASTER : "colour_id"
     UNIT_MASTER ||--o{ YARN_MASTER : "unit_id"
     YARN_GROUP_MASTER ||--o{ YARN_MASTER : "yarn_group_id"
@@ -534,6 +535,43 @@ erDiagram
         varchar(100) username UK
         varchar(128) email UK
         bigint department_id FK
+    }
+    VENDOR_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(50) account_no
+        varchar(500) address_line1
+        varchar(500) address_line2
+        varchar(150) bank_name
+        varchar(150) branch
+        varchar(100) city
+        varchar(50) code UK
+        varchar(100) contact_person
+        varchar(128) email
+        varchar(50) gst_number UK
+        varchar(20) ifsc
+        varchar(20) mobile
+        varchar(20) pan_number UK
+        int payment_terms_days
+        varchar(6) pin_code
+        varchar(100) state
+        bit(1) status
+        enum supplier_locality
+        varchar(150) supplier_name UK
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint vendor_type_id FK
+    }
+    VENDOR_TYPE_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) vendor_type_name UK
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
     }
     YARN_GROUP_MASTER {
         bigint id PK

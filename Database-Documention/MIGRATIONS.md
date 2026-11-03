@@ -175,6 +175,26 @@ from sr_order o order by o.id;
 
 Every row with `ever_approved = 1` should have `copied_lines` equal to `live_lines`.
 
+## 2026-11-03 (vendors) - nothing to run
+
+Two new tables, both created by `ddl-auto=update`:
+
+| Table | Holds |
+|---|---|
+| `vendor_type_master` | What a vendor supplies - one name per row, unique |
+| `vendor_master` | The suppliers themselves |
+
+Every column on `vendor_master` is nullable but `uid` and `status`: a vendor is entered as a name
+and filled in as the paperwork arrives, so nothing is forced.
+
+Four of them still carry a unique index - `code`, `supplier_name`, `gst_number` and `pan_number`.
+That works precisely because MySQL counts two NULLs as different: any number of vendors may have
+no GST number yet, but no two may share one that is filled in. The service checks the same four
+case-insensitively before saving, so the refusal names the field rather than surfacing as a bare
+constraint error.
+
+No existing table or column changed, so nothing has to be run by hand.
+
 ## Checking it worked
 
 ```sql
