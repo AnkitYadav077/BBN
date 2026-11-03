@@ -10,6 +10,7 @@ import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.VendorMasterMapper;
 import D.A.P.ERP.payload.request.VendorMasterRequest;
 import D.A.P.ERP.payload.response.VendorMasterResponse;
+import D.A.P.ERP.repo.PurchaseOrderRepository;
 import D.A.P.ERP.repo.VendorMasterRepository;
 import D.A.P.ERP.repo.VendorTypeMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
@@ -47,6 +48,7 @@ public class VendorMasterService extends BaseService {
 
     private final VendorMasterRepository vendorMasterRepository;
     private final VendorTypeMasterRepository vendorTypeMasterRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
     private final VendorMasterMapper vendorMasterMapper;
     private final AuditService auditService;
 
@@ -186,6 +188,11 @@ public class VendorMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         VendorMaster entity = findByUid(uid);
+
+        if (purchaseOrderRepository.existsByVendor(entity)) {
+            throw new BadRequestException("Cannot delete vendor " + describe(entity)
+                    + " because purchase orders are on it. Set status false to retire it instead.");
+        }
 
         auditService.recordDelete(RESOURCE, uid, describe(entity));
         vendorMasterRepository.delete(entity);

@@ -195,6 +195,38 @@ constraint error.
 
 No existing table or column changed, so nothing has to be run by hand.
 
+## 2026-11-03 (purchase orders) - nothing to run
+
+Two new tables, both created by `ddl-auto=update`:
+
+| Table | Holds |
+|---|---|
+| `purchase_order` | One order on one vendor, cut against an SR order |
+| `purchase_order_item` | What is being bought on it, and at what rate |
+
+Worth knowing about the shape of these two.
+
+**Nothing about required, ordered or balance is stored.** Required is worked out from the
+approved BOMs, ordered by adding up the lines of every purchase order already cut against the SR
+order, and balance is the difference. A column would mean two answers to one question, and the
+stored one going wrong the moment a BOM is approved.
+
+**`purchase_order_item.colour` and `unit_name` are text, not links.** A requirement is one
+material, in one colour, in one unit, and the approved copy of a BOM spells those out as text -
+so matching an order line back to the requirement it fills compares the same text. Held as
+links, renaming a colour would quietly break the match, the order would drop out of the ordered
+total, and the same quantity could be bought twice.
+
+**`po_no` is not unique and not generated.** It is saved exactly as given, and one SR order's
+requirement split across three vendors gives three orders carrying the same number. The uid tells
+them apart.
+
+The item table already has `sub_item_id` and `accessories_id` beside `yarn_id`, though only yarn
+can be ordered through the API today. They are there so the other two need no change to the table
+when their turn comes.
+
+No existing table or column changed, so nothing has to be run by hand.
+
 ## Checking it worked
 
 ```sql

@@ -1,0 +1,27 @@
+package D.A.P.ERP.payload.response;
+
+import java.math.BigDecimal;
+
+/**
+ * One line of a purchase order.
+ * <p>
+ * The three amounts are all given because a purchase screen shows all three: {@code amount} is
+ * what the goods cost, {@code gstAmount} the tax on top, {@code totalAmount} the two together.
+ */
+public record PurchaseOrderItemResponse(
+        String uid,
+        String material,
+        String materialUid,
+        String materialType,
+        String colour,
+        String unit,
+        String pstage,
+        String pstageUid,
+        BigDecimal qty,
+        BigDecimal rate,
+        BigDecimal gstPercent,
+        BigDecimal amount,
+        BigDecimal gstAmount,
+        BigDecimal totalAmount
+) {
+}
