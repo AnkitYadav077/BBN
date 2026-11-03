@@ -281,7 +281,6 @@ back is the order **as last approved**:
       ]
     }
   ],
-  "materialStatus": [ ... see below ... ],
   "totals": [
     {
       "material": "Carton",
@@ -292,6 +291,22 @@ back is the order **as last approved**:
       "usedIn": ["CUS-4343", "CUS-4545"],
       "totalReqdQty": 105.0000,
       "unit": "Pcs"
+    }
+  ],
+  "materialStatus": [
+    {
+      "material": "Carton",
+      "materialUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+      "materialType": "ACCESSORIES",
+      "colour": null,
+      "unit": "Pcs",
+      "reqdQty": 105.0000,
+      "poNo": "PO/2627/000001",
+      "vendor": "Acme Packaging",
+      "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Z",
+      "poApproved": false,
+      "orderQty": 60.0000,
+      "orderBalance": 45.0000
     }
   ]
 }
