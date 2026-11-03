@@ -304,6 +304,8 @@ back is the order **as last approved**:
       "poNo": "PO/2627/000001",
       "vendor": "Acme Packaging",
       "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Z",
+      "poDate": "2026-11-03",
+      "poCreatedDate": "2026-11-03T18:33:58",
       "poApproved": false,
       "orderQty": 60.0000,
       "orderBalance": 45.0000
@@ -379,6 +381,8 @@ repeated on all four:
     "poNo": "PO/2627/000001",
     "vendor": "Acme Yarns",
     "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+    "poDate": "2026-11-03",
+    "poCreatedDate": "2026-11-03T18:33:58",
     "poApproved": false,
     "orderQty": 80.0000,
     "orderBalance": 40.0000
@@ -393,6 +397,8 @@ repeated on all four:
     "poNo": "PO/2627/000002",
     "vendor": "Bharat Fibres",
     "vendorUid": "01M6862WR5F0EWFR5P3K1D8T90",
+    "poDate": "2026-11-04",
+    "poCreatedDate": "2026-11-04T09:12:04",
     "poApproved": true,
     "orderQty": 60.0000,
     "orderBalance": 40.0000
@@ -407,6 +413,8 @@ repeated on all four:
 | `reqdQty` | Number | What the whole order needs. The same on each of the material's rows |
 | `poNo` | String / null | The purchase order this row is for; `null` when nothing has been ordered yet |
 | `vendor` / `vendorUid` | String / null | Who it was ordered from; `null` with `poNo` |
+| `poDate` | Date / null | The date written on that purchase order, `yyyy-MM-dd`. Nobody has to fill it in, so it can be `null` even when there is an order |
+| `poCreatedDate` | DateTime / null | When the order was actually cut here, `yyyy-MM-ddTHH:mm:ss`. Always there when there is an order - use it when `poDate` is empty |
 | `poApproved` | Boolean | Whether **that** purchase order is approved. `false` on a row with no order |
 | `orderQty` | Number | How much that one purchase order bought. `0` on a row with no order |
 | `orderBalance` | Number | How much of the material is **still to order**. The same on each of its rows - it answers "how much more to buy", not "how much after this one" |

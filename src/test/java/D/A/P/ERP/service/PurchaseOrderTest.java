@@ -377,6 +377,33 @@ class PurchaseOrderTest {
     }
 
     @Test
+    void saysWhenEachOrderWasCut() {
+        purchaseOrderService.create(new PurchaseOrderCreateRequest(
+                orderUid, vendorAUid, LocalDate.now().minusDays(3), null, null, null, null, null,
+                List.of(item(sharedYarnUid, "80"))));
+        flush();
+
+        assertThat(statusFor(sharedYarnUid)).singleElement().satisfies(row -> {
+            // the date written on the order, and when it was actually cut here
+            assertThat(row.poDate()).isEqualTo(LocalDate.now().minusDays(3));
+            assertThat(row.poCreatedDate()).isNotNull();
+            assertThat(row.poCreatedDate().toLocalDate()).isEqualTo(LocalDate.now());
+        });
+    }
+
+    @Test
+    void stillSaysWhenAnOrderWasCutWithNoDateOnIt() {
+        cut(vendorAUid, sharedYarnUid, "80");
+        flush();
+
+        assertThat(statusFor(sharedYarnUid)).singleElement().satisfies(row -> {
+            // nobody filled the date in, so only the one we record is there
+            assertThat(row.poDate()).isNull();
+            assertThat(row.poCreatedDate()).isNotNull();
+        });
+    }
+
+    @Test
     void marksTheRowOfAnOrderThatHasBeenApproved() {
         PurchaseOrderResponse po = cut(vendorAUid, sharedYarnUid, "80");
         purchaseOrderService.approve(po.uid());

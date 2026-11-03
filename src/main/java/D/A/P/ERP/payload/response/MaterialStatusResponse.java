@@ -1,6 +1,8 @@
 package D.A.P.ERP.payload.response;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * One material an order needs, beside one purchase order that has been cut for it.
@@ -12,6 +14,11 @@ import java.math.BigDecimal;
  * <p>
  * {@code orderBalance} is what is left to order of the material as a whole, so it reads the same
  * on each of its rows - it answers "how much more to buy", not "how much after this one".
+ * <p>
+ * Two dates, because they answer different questions. {@code poDate} is the date written on the
+ * order, which is what the paperwork goes by and which nobody has to fill in.
+ * {@code poCreatedDate} is when the order was actually cut here, and is always there - use it
+ * when the first is empty.
  */
 public record MaterialStatusResponse(
         String material,
@@ -23,6 +30,8 @@ public record MaterialStatusResponse(
         String poNo,
         String vendor,
         String vendorUid,
+        LocalDate poDate,
+        LocalDateTime poCreatedDate,
         boolean poApproved,
         BigDecimal orderQty,
         BigDecimal orderBalance

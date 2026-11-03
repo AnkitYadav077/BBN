@@ -192,7 +192,7 @@ public class MaterialRequirementService extends BaseService {
             if (onPos.isEmpty()) {
                 status.add(new MaterialStatusResponse(total.material(), total.materialUid(),
                         total.materialType(), total.colour(), total.unit(),
-                        total.totalReqdQty(), null, null, null, false,
+                        total.totalReqdQty(), null, null, null, null, null, false,
                         MaterialLines.scale(BigDecimal.ZERO), balance));
                 continue;
             }
@@ -200,7 +200,8 @@ public class MaterialRequirementService extends BaseService {
                 status.add(new MaterialStatusResponse(total.material(), total.materialUid(),
                         total.materialType(), total.colour(), total.unit(),
                         total.totalReqdQty(), onPo.poNo(), onPo.vendor(), onPo.vendorUid(),
-                        onPo.approved(), MaterialLines.scale(onPo.qty()), balance));
+                        onPo.poDate(), onPo.poCreatedDate(), onPo.approved(),
+                        MaterialLines.scale(onPo.qty()), balance));
             }
         }
         log.info("Material status built: orderUid={}, rows={}", orderUid, status.size());
@@ -216,6 +217,8 @@ public class MaterialRequirementService extends BaseService {
         private final String poNo;
         private final String vendor;
         private final String vendorUid;
+        private final java.time.LocalDate poDate;
+        private final java.time.LocalDateTime poCreatedDate;
         private final boolean approved;
         private BigDecimal qty = BigDecimal.ZERO;
 
@@ -223,6 +226,8 @@ public class MaterialRequirementService extends BaseService {
             this.poNo = line.getPurchaseOrder().getPoNo();
             this.vendor = line.getPurchaseOrder().getVendor().getSupplierName();
             this.vendorUid = line.getPurchaseOrder().getVendor().getUid();
+            this.poDate = line.getPurchaseOrder().getPoDate();
+            this.poCreatedDate = line.getPurchaseOrder().getCreatedDate().orElse(null);
             this.approved = line.getPurchaseOrder().isApproved();
         }
 
@@ -240,6 +245,14 @@ public class MaterialRequirementService extends BaseService {
 
         private String vendorUid() {
             return vendorUid;
+        }
+
+        private java.time.LocalDate poDate() {
+            return poDate;
+        }
+
+        private java.time.LocalDateTime poCreatedDate() {
+            return poCreatedDate;
         }
 
         private boolean approved() {
