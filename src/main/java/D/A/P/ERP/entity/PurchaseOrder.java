@@ -40,14 +40,16 @@ import java.util.List;
 public class PurchaseOrder extends BaseEntity {
 
     /**
-     * The purchase order number, saved exactly as it was given - no prefix is added and none is
-     * generated. It starts as the buyer's PO from the SR order, which is where the number comes
-     * from in the first place.
+     * The purchase order number, generated here and never repeated - {@code PO/2627/000001}.
      * <p>
-     * Not unique: one SR order's requirement is often split across several vendors, and those
-     * orders carry the same number. The uid is what tells them apart.
+     * The middle is the financial year the order falls in, taken from its PO date, and the last
+     * part counts within that year from one. The counter starts again each April, which is why
+     * the year has to be part of the number for it to stay unique.
+     * <p>
+     * The unique index is what guarantees it. Two orders created in the same instant would work
+     * out the same next number, and the second insert fails rather than quietly repeating it.
      */
-    @Column(length = 100)
+    @Column(nullable = false, unique = true, length = 32)
     private String poNo;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

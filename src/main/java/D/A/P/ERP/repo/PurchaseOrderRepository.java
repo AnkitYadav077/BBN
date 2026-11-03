@@ -38,6 +38,23 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
     List<PurchaseOrder> findByApproved(boolean approved);
 
     /**
+     * The largest count used by any purchase order number so far, or nothing when none has been
+     * generated yet.
+     * <p>
+     * Across every year, not within one: the count never starts again, so a six digit number
+     * used once is never used again whatever year it is.
+     * <p>
+     * The {@code like} keeps out anything not in the generated shape - an order saved before the
+     * numbers were generated carries whatever was typed, and its last six characters are not a
+     * count.
+     */
+    @Query("""
+            select max(cast(substring(p.poNo, 9, 6) as integer)) from PurchaseOrder p
+            where p.poNo like 'PO/____/______'
+            """)
+    Optional<Integer> highestPoCount();
+
+    /**
      * Every line already ordered against one SR order, whatever vendor it went to and whether or
      * not it has been approved.
      * <p>
@@ -51,10 +68,12 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
      */
     @Query("""
             select i from PurchaseOrderItem i
+            left join fetch i.purchaseOrder po
+            left join fetch po.vendor
             left join fetch i.yarn
             left join fetch i.subItem
             left join fetch i.accessories
-            where i.purchaseOrder.srOrder.uid = :srOrderUid
+            where po.srOrder.uid = :srOrderUid
             """)
     List<PurchaseOrderItem> findLinesBySrOrder(String srOrderUid);
 

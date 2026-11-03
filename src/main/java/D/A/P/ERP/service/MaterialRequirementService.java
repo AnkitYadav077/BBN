@@ -4,17 +4,21 @@ import D.A.P.ERP.entity.Bom;
 import D.A.P.ERP.entity.SROrderApprovedItem;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.SROrder;
+import D.A.P.ERP.entity.PurchaseOrderItem;
 import D.A.P.ERP.entity.SubItemBom;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.payload.response.MaterialLineResponse;
 import D.A.P.ERP.payload.response.MaterialRequirementResponse;
 import D.A.P.ERP.payload.response.MaterialRequirementSkuResponse;
 import D.A.P.ERP.payload.response.MaterialRequirementSrResponse;
+import D.A.P.ERP.payload.response.MaterialStatusResponse;
 import D.A.P.ERP.payload.response.MaterialTotalResponse;
 import D.A.P.ERP.repo.BomRepository;
+import D.A.P.ERP.repo.PurchaseOrderRepository;
 import D.A.P.ERP.repo.SROrderRepository;
 import D.A.P.ERP.repo.SubItemBomRepository;
 import D.A.P.ERP.utils.MaterialLines;
+import D.A.P.ERP.utils.RequirementKey;
 import D.A.P.ERP.utils.SkuImageUrl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +58,7 @@ public class MaterialRequirementService extends BaseService {
     private final SROrderRepository srOrderRepository;
     private final BomRepository bomRepository;
     private final SubItemBomRepository subItemBomRepository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
 
     /**
      * Every <strong>approved</strong> SR order, with just enough on each to choose one: the
@@ -144,7 +149,106 @@ public class MaterialRequirementService extends BaseService {
         return new MaterialRequirementResponse(
                 order.getUid(), SROrder.ION_PREFIX + order.getIon(), order.getOrderDate(),
                 order.getBuyerOrderNo(), order.getBuyer().getBuyerCode(),
-                order.getBuyer().getBuyerName(), styles(order), orderQty(order), skus, combined);
+                order.getBuyer().getBuyerName(), styles(order), orderQty(order), skus, combined,
+                materialStatus(orderUid, combined));
+    }
+
+    /**
+     * Each material beside the purchase orders cut for it.
+     * <p>
+     * One row per purchase order, so a material bought from four vendors appears four times,
+     * each row naming its own order and what was bought on it. A material nothing has been
+     * ordered for yet gets a single row with no order on it, which is what makes this a status
+     * of everything rather than only of what has been started.
+     * <p>
+     * An order counts whether or not it has been approved, the same way the purchase screen
+     * counts it: a quantity promised to a vendor is not available to promise again. Each row
+     * carries {@code poApproved} so a screen can still tell the two apart.
+     */
+    private List<MaterialStatusResponse> materialStatus(String orderUid,
+                                                        List<MaterialTotalResponse> totals) {
+        // the lines already ordered, gathered per requirement and then per purchase order
+        Map<String, Map<String, OrderedOnPo>> byRequirement = new LinkedHashMap<>();
+        for (PurchaseOrderItem line : purchaseOrderRepository.findLinesBySrOrder(orderUid)) {
+            byRequirement
+                    .computeIfAbsent(RequirementKey.of(line), k -> new LinkedHashMap<>())
+                    .computeIfAbsent(line.getPurchaseOrder().getUid(), k -> new OrderedOnPo(line))
+                    .add(line.getQty());
+        }
+
+        List<MaterialStatusResponse> status = new ArrayList<>();
+        for (MaterialTotalResponse total : totals) {
+            String key = RequirementKey.of(total.materialType(), total.materialUid(),
+                    total.colour(), total.unit());
+            Map<String, OrderedOnPo> onPos = byRequirement.getOrDefault(key, Map.of());
+
+            BigDecimal orderedInAll = onPos.values().stream()
+                    .map(OrderedOnPo::qty)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            // what is left of the material as a whole, so it reads the same on each of its rows
+            BigDecimal balance = MaterialLines.scale(
+                    total.totalReqdQty().subtract(orderedInAll).max(BigDecimal.ZERO));
+
+            if (onPos.isEmpty()) {
+                status.add(new MaterialStatusResponse(total.material(), total.materialUid(),
+                        total.materialType(), total.colour(), total.unit(),
+                        total.totalReqdQty(), null, null, null, false,
+                        MaterialLines.scale(BigDecimal.ZERO), balance));
+                continue;
+            }
+            for (OrderedOnPo onPo : onPos.values()) {
+                status.add(new MaterialStatusResponse(total.material(), total.materialUid(),
+                        total.materialType(), total.colour(), total.unit(),
+                        total.totalReqdQty(), onPo.poNo(), onPo.vendor(), onPo.vendorUid(),
+                        onPo.approved(), MaterialLines.scale(onPo.qty()), balance));
+            }
+        }
+        log.info("Material status built: orderUid={}, rows={}", orderUid, status.size());
+
+        return status;
+    }
+
+    /**
+     * How much of one material one purchase order bought. A purchase order can carry the same
+     * material on two lines, so they are added up rather than shown twice.
+     */
+    private static final class OrderedOnPo {
+        private final String poNo;
+        private final String vendor;
+        private final String vendorUid;
+        private final boolean approved;
+        private BigDecimal qty = BigDecimal.ZERO;
+
+        private OrderedOnPo(PurchaseOrderItem line) {
+            this.poNo = line.getPurchaseOrder().getPoNo();
+            this.vendor = line.getPurchaseOrder().getVendor().getSupplierName();
+            this.vendorUid = line.getPurchaseOrder().getVendor().getUid();
+            this.approved = line.getPurchaseOrder().isApproved();
+        }
+
+        private void add(BigDecimal more) {
+            qty = qty.add(more == null ? BigDecimal.ZERO : more);
+        }
+
+        private String poNo() {
+            return poNo;
+        }
+
+        private String vendor() {
+            return vendor;
+        }
+
+        private String vendorUid() {
+            return vendorUid;
+        }
+
+        private boolean approved() {
+            return approved;
+        }
+
+        private BigDecimal qty() {
+            return qty;
+        }
     }
 
     // ------------------------------------------------------------------ working it out
@@ -188,8 +292,8 @@ public class MaterialRequirementService extends BaseService {
      * one total naming both.
      */
     private static void addToTotal(Map<String, Total> totals, MaterialLineResponse line, String sku) {
-        String key = String.join("|", line.materialType(), line.materialUid(),
-                String.valueOf(line.colour()), String.valueOf(line.unit()));
+        String key = RequirementKey.of(line.materialType(), line.materialUid(), line.colour(),
+                line.unit());
         totals.computeIfAbsent(key, k -> new Total(line)).add(line.reqdQty(), sku);
     }
 

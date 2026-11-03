@@ -217,15 +217,54 @@ so matching an order line back to the requirement it fills compares the same tex
 links, renaming a colour would quietly break the match, the order would drop out of the ordered
 total, and the same quantity could be bought twice.
 
-**`po_no` is not unique and not generated.** It is saved exactly as given, and one SR order's
-requirement split across three vendors gives three orders carrying the same number. The uid tells
-them apart.
+**`po_no` is generated and unique** - see the entry below, which has the one statement that has
+to be run by hand.
 
 The item table already has `sub_item_id` and `accessories_id` beside `yarn_id`, though only yarn
 can be ordered through the API today. They are there so the other two need no change to the table
 when their turn comes.
 
 No existing table or column changed, so nothing has to be run by hand.
+
+## 2026-11-03 (purchase order numbers) - two statements to run
+
+`po_no` started out as a plain column, saved as whatever was typed. It is now generated -
+`PO/2627/000001`, the count never starting again - and has to be unique, or two orders could end
+up sharing a number.
+
+`ddl-auto=update` **will not do this**: the column already exists, and it never changes one that
+does. Run both statements once per database that already has the table:
+
+```sql
+alter table purchase_order modify column po_no varchar(32) not null;
+alter table purchase_order add unique key uk_purchase_order_po_no (po_no);
+```
+
+Both were run on the development database. **Production needs them too** - the table was created
+there by an earlier deploy, with the old column.
+
+### Before running: check what is there
+
+The first statement fails if any row has no number, the second if two rows share one:
+
+```sql
+select count(*) total, count(po_no) with_number from purchase_order;
+select po_no, count(*) n from purchase_order group by po_no having n > 1;
+```
+
+Clear anything they report first. An order saved under the old code carries whatever was typed -
+usually the buyer's PO - which is left alone: the generator skips anything not in the
+`PO/____/______` shape when working out the next count, so an old number cannot throw it off.
+
+### Checking it worked
+
+```sql
+select column_name, column_type, is_nullable, column_key
+from information_schema.columns
+where table_schema = database() and table_name = 'purchase_order' and column_name = 'po_no';
+```
+
+It should read `varchar(32)`, `NO`, `UNI`.
 
 ## Checking it worked
 

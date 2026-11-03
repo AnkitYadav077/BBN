@@ -12,6 +12,7 @@ import D.A.P.ERP.payload.request.BomYarnRequest;
 import D.A.P.ERP.payload.request.OrderedItemRequest;
 import D.A.P.ERP.payload.request.PurchaseOrderCreateRequest;
 import D.A.P.ERP.payload.request.PurchaseOrderItemRequest;
+import D.A.P.ERP.payload.response.MaterialStatusResponse;
 import D.A.P.ERP.payload.response.PoRequirementLineResponse;
 import D.A.P.ERP.payload.response.PoRequirementResponse;
 import D.A.P.ERP.payload.response.PurchaseOrderResponse;
@@ -51,6 +52,7 @@ class PurchaseOrderTest {
 
     @Autowired PurchaseOrderService purchaseOrderService;
     @Autowired BomService bomService;
+    @Autowired MaterialRequirementService materialRequirementService;
     @Autowired SROrderService srOrderService;
     @Autowired SKUMasterRepository skuRepository;
     @Autowired YarnMasterRepository yarnRepository;
@@ -210,7 +212,7 @@ class PurchaseOrderTest {
     void addsUpTwoLinesOfOneRequestBeforeCheckingThem() {
         // 100 and 100 are each under the 180, but together they are not
         assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorAUid, null, null, null, null, null, null, null,
+                orderUid, vendorAUid, null, null, null, null, null, null,
                 List.of(item(sharedYarnUid, "100"), item(sharedYarnUid, "100")))))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("only 180 left to order");
@@ -243,7 +245,7 @@ class PurchaseOrderTest {
     @Test
     void refusesAnEndDateBeforeItsStart() {
         assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorAUid, null, null, LocalDate.now().plusDays(10),
+                orderUid, vendorAUid, null, LocalDate.now().plusDays(10),
                 LocalDate.now().plusDays(5), null, null, null,
                 List.of(item(sharedYarnUid, "10")))))
                 .isInstanceOf(BadRequestException.class)
@@ -269,8 +271,7 @@ class PurchaseOrderTest {
     @Test
     void givesTheAmountWithAndWithoutTax() {
         PurchaseOrderResponse po = purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorAUid, "PO/26-27/0001", LocalDate.now(), null, null, null, null,
-                "first lot",
+                orderUid, vendorAUid, LocalDate.now(), null, null, null, null, "first lot",
                 List.of(new PurchaseOrderItemRequest(sharedYarnUid, colourName, null, null,
                         new BigDecimal("12"), new BigDecimal("100"), new BigDecimal("18")))));
 
@@ -282,18 +283,109 @@ class PurchaseOrderTest {
         assertThat(po.amount()).isEqualByComparingTo("1200.00");
         assertThat(po.gstAmount()).isEqualByComparingTo("216.00");
         assertThat(po.totalAmount()).isEqualByComparingTo("1416.00");
-        // saved exactly as given, with no prefix added
-        assertThat(po.poNo()).isEqualTo("PO/26-27/0001");
+        // generated, never given
+        assertThat(po.poNo()).matches("PO/\\d{4}/\\d{6}");
+    }
+
+    // ---------------------------------------------------------------- the number
+
+    @Test
+    void generatesTheNumberWithTheFinancialYearAndASixDigitCount() {
+        PurchaseOrderResponse po = cut(vendorAUid, sharedYarnUid, "10");
+
+        // PO/<two years' last digits>/<six digits>, e.g. PO/2627/000001
+        assertThat(po.poNo()).matches("PO/\\d{4}/\\d{6}");
+        assertThat(po.poNo()).startsWith("PO/" + expectedFinancialYear() + "/");
     }
 
     @Test
-    void takesThePoNumberFromTheOrderWhenNoneIsGiven() {
+    void neverGivesTheSameCountTwice() {
+        String first = cut(vendorAUid, sharedYarnUid, "10").poNo();
+        flush();
+        String second = cut(vendorBUid, sharedYarnUid, "10").poNo();
+        flush();
+        String third = cut(vendorAUid, otherYarnUid, "10").poNo();
+        flush();
+
+        assertThat(List.of(first, second, third)).doesNotHaveDuplicates();
+        // and they climb, so a count once used is never reached again
+        assertThat(countOf(second)).isEqualTo(countOf(first) + 1);
+        assertThat(countOf(third)).isEqualTo(countOf(second) + 1);
+    }
+
+    @Test
+    void doesNotTakeTheNumberFromTheOrdersBuyerPo() {
         PurchaseOrderResponse po = cut(vendorAUid, sharedYarnUid, "10");
 
-        assertThat(po.poNo()).isEqualTo("PO-TEST");
+        // the buyer's PO is carried through, but it is not the purchase order's own number
+        assertThat(po.buyerOrderNo()).isEqualTo("PO-TEST");
+        assertThat(po.poNo()).isNotEqualTo("PO-TEST");
+    }
+
+    // ---------------------------------------------------------------- the status section
+
+    @Test
+    void showsARowPerPurchaseOrderUnderTheRequirements() {
+        cut(vendorAUid, sharedYarnUid, "80");
+        flush();
+        cut(vendorBUid, sharedYarnUid, "60");
+        flush();
+
+        List<MaterialStatusResponse> status = statusFor(sharedYarnUid);
+
+        // two vendors, two rows, each with its own order
+        assertThat(status).hasSize(2);
+        assertThat(status).extracting(MaterialStatusResponse::orderQty)
+                .containsExactlyInAnyOrder(new BigDecimal("80.0000"), new BigDecimal("60.0000"));
+        assertThat(status).extracting(MaterialStatusResponse::poNo).doesNotHaveDuplicates();
+        // the material and what is left read the same on both
+        assertThat(status).allSatisfy(row -> {
+            assertThat(row.reqdQty()).isEqualByComparingTo("180");
+            assertThat(row.orderBalance()).isEqualByComparingTo("40");
+            assertThat(row.poApproved()).isFalse();
+        });
+    }
+
+    @Test
+    void showsAMaterialWithNoOrderYetAsOneEmptyRow() {
+        List<MaterialStatusResponse> status = statusFor(sharedYarnUid);
+
+        assertThat(status).singleElement().satisfies(row -> {
+            assertThat(row.poNo()).isNull();
+            assertThat(row.vendor()).isNull();
+            assertThat(row.orderQty()).isEqualByComparingTo("0");
+            assertThat(row.orderBalance()).isEqualByComparingTo("180");
+        });
+    }
+
+    @Test
+    void marksTheRowOfAnOrderThatHasBeenApproved() {
+        PurchaseOrderResponse po = cut(vendorAUid, sharedYarnUid, "80");
+        purchaseOrderService.approve(po.uid());
+        flush();
+
+        assertThat(statusFor(sharedYarnUid)).singleElement()
+                .satisfies(row -> assertThat(row.poApproved()).isTrue());
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private List<MaterialStatusResponse> statusFor(String materialUid) {
+        return materialRequirementService.getByOrderUid(orderUid).materialStatus().stream()
+                .filter(row -> row.materialUid().equals(materialUid))
+                .toList();
+    }
+
+    /** The six digit count at the end of a generated number. */
+    private static int countOf(String poNo) {
+        return Integer.parseInt(poNo.substring(poNo.lastIndexOf('/') + 1));
+    }
+
+    private static String expectedFinancialYear() {
+        LocalDate today = LocalDate.now();
+        int start = today.getMonthValue() >= 4 ? today.getYear() : today.getYear() - 1;
+        return "%02d%02d".formatted(start % 100, (start + 1) % 100);
+    }
 
     private PoRequirementResponse yarnRequirements() {
         return purchaseOrderService.getRequirements(orderUid, "YARN");
@@ -308,7 +400,7 @@ class PurchaseOrderTest {
 
     private PurchaseOrderResponse cut(String vendorUid, String materialUid, String qty) {
         return purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorUid, null, null, null, null, null, null, null,
+                orderUid, vendorUid, null, null, null, null, null, null,
                 List.of(item(materialUid, qty))));
     }
 

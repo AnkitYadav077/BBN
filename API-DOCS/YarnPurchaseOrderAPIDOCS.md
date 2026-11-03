@@ -24,6 +24,29 @@ vendor for some or all of it.
 already holds all three, but the screens are being built for yarn first. The other two work the
 same way when their turn comes.
 
+## The purchase order number
+
+`poNo` is **generated here and never sent in** - `PO/2627/000001`.
+
+```
+PO / 2627 / 000001
+     |      |
+     |      the count, six digits
+     the financial year the PO date falls in, two years' last digits
+```
+
+The financial year turns on **1 April**: an order dated 3 November 2026 is in 2026-27, so
+`2627`. When no `poDate` is given, today's is used.
+
+**The count never starts again.** Not in April, not ever - it is one past the highest ever used,
+so a six digit number used once is never used again whatever year sits in front of it. The column
+carries a unique index, so even two orders created in the same instant cannot end up sharing a
+number: the second is refused rather than quietly repeating the first.
+
+This is **not** the buyer's PO. That one comes from the SR order and is on the response as
+`buyerOrderNo`, and on call 1 as `poNo` - which is the buyer's, because call 1 is describing the
+SR order rather than a purchase order.
+
 ## How it fits together
 
 ```
@@ -131,8 +154,9 @@ The uid is the **SR order's**. `materialType` defaults to `YARN`.
 }
 ```
 
-The header is the SR order's own: `poNo` is the **buyer's PO** given when the SR was created, not
-a number of our own.
+The header is the SR order's own: `poNo` here is the **buyer's PO** given when the SR was
+created. It is not a purchase order number - those are generated when an order is cut, and look
+like `PO/2627/000001`.
 
 | Field | Type | Description |
 |---|---|---|
@@ -168,7 +192,6 @@ POST /api/v1/purchase-orders
 {
   "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
   "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
-  "poNo": "PO777",
   "poDate": "2026-11-03",
   "deliveryStartDate": "2026-11-10",
   "deliveryEndDate": "2026-11-18",
@@ -193,7 +216,6 @@ POST /api/v1/purchase-orders
 |---|---|---|
 | `srOrderUid` | Yes | The SR order being bought for |
 | `vendorUid` | Yes | One vendor per order (see [VendorMasterAPIDOCS.md](VendorMasterAPIDOCS.md)) |
-| `poNo` | No | **Saved exactly as given, no prefix added.** Left out, the SR order's buyer PO is used |
 | `poDate` | No | `yyyy-MM-dd` |
 | `deliveryStartDate` / `deliveryEndDate` | No | `yyyy-MM-dd`. The end cannot be before the start |
 | `purchaseConcernUid` | No | `uid` of a user - who in the office is placing it |
@@ -330,8 +352,9 @@ PATCH /api/v1/purchase-orders/{uid}
 { "deliveryEndDate": "2026-11-25", "remarks": "split delivery" }
 ```
 
-Takes `vendorUid`, `poNo`, `poDate`, `deliveryStartDate`, `deliveryEndDate`,
-`purchaseConcernUid`, `deliverToUid` and `remarks`, all optional. Only what is sent changes.
+Takes `vendorUid`, `poDate`, `deliveryStartDate`, `deliveryEndDate`, `purchaseConcernUid`,
+`deliverToUid` and `remarks`, all optional. Only what is sent changes. `poNo` is not among them -
+it is generated once and stays.
 
 **The lines and the SR order cannot be changed here.** Which materials are being bought, and how
 much of each, is what the balance is worked out from - changing it means deleting the order and

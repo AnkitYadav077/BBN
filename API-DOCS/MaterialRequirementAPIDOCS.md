@@ -281,6 +281,7 @@ back is the order **as last approved**:
       ]
     }
   ],
+  "materialStatus": [ ... see below ... ],
   "totals": [
     {
       "material": "Carton",
@@ -341,6 +342,69 @@ either.
 | `usedIn` | Array | The item codes of every SKU that needs it, in the order they appear |
 | `totalReqdQty` | Number | Every SKU's `reqdQty` for this material added together |
 | `unit` | String / null | As above |
+
+### `materialStatus[]` - what has been bought against each material
+
+Below the totals, the same materials again - this time beside the purchase orders cut for them
+(see [PurchaseOrderAPIDOCS.md](YarnPurchaseOrderAPIDOCS.md)).
+
+**One row per purchase order, not per material.** 180 Kg bought from four vendors is four rows,
+each naming its own order and what was bought on it, with the material and the required quantity
+repeated on all four:
+
+```json
+"materialStatus": [
+  {
+    "material": "2/6 jute",
+    "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+    "materialType": "YARN",
+    "colour": "Black",
+    "unit": "KG",
+    "reqdQty": 180.0000,
+    "poNo": "PO/2627/000001",
+    "vendor": "Acme Yarns",
+    "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+    "poApproved": false,
+    "orderQty": 80.0000,
+    "orderBalance": 40.0000
+  },
+  {
+    "material": "2/6 jute",
+    "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+    "materialType": "YARN",
+    "colour": "Black",
+    "unit": "KG",
+    "reqdQty": 180.0000,
+    "poNo": "PO/2627/000002",
+    "vendor": "Bharat Fibres",
+    "vendorUid": "01M6862WR5F0EWFR5P3K1D8T90",
+    "poApproved": true,
+    "orderQty": 60.0000,
+    "orderBalance": 40.0000
+  }
+]
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `material` / `materialUid` / `materialType` | String | The material, repeated on each of its rows |
+| `colour` / `unit` | String / null | As on the totals |
+| `reqdQty` | Number | What the whole order needs. The same on each of the material's rows |
+| `poNo` | String / null | The purchase order this row is for; `null` when nothing has been ordered yet |
+| `vendor` / `vendorUid` | String / null | Who it was ordered from; `null` with `poNo` |
+| `poApproved` | Boolean | Whether **that** purchase order is approved. `false` on a row with no order |
+| `orderQty` | Number | How much that one purchase order bought. `0` on a row with no order |
+| `orderBalance` | Number | How much of the material is **still to order**. The same on each of its rows - it answers "how much more to buy", not "how much after this one" |
+
+A material nothing has been ordered for yet gets **one** row, with `poNo`, `vendor` and
+`vendorUid` all `null`, `orderQty` `0` and `orderBalance` equal to `reqdQty`. That way this is a
+status of everything the order needs, not only of what has been started.
+
+**An order counts before it is approved.** A quantity promised to a vendor is not available to
+promise again, so `orderBalance` drops as soon as the order is cut. `poApproved` is there so a
+screen can still tell a committed order from a signed-off one.
+
+`materialStatus` is `[]` whenever `totals` is - there is nothing to report the status of.
 
 **Errors**
 

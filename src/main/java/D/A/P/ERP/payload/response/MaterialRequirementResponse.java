@@ -18,6 +18,7 @@ public record MaterialRequirementResponse(
         int styles,
         BigDecimal orderQty,
         List<MaterialRequirementSkuResponse> skus,
-        List<MaterialTotalResponse> totals
+        List<MaterialTotalResponse> totals,
+        List<MaterialStatusResponse> materialStatus
 ) {
 }

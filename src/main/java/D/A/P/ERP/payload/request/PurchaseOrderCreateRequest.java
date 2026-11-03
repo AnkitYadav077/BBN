@@ -24,10 +24,6 @@ public record PurchaseOrderCreateRequest(
         @NotBlank @Size(min = 1, max = 64)
         String vendorUid,
 
-        /** Saved exactly as given. Left out, the buyer's PO from the SR order is used. */
-        @Size(max = 100)
-        String poNo,
-
         LocalDate poDate,
 
         LocalDate deliveryStartDate,

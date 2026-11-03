@@ -16,9 +16,6 @@ public record PurchaseOrderUpdateRequest(
         @Size(min = 1, max = 64)
         String vendorUid,
 
-        @Size(max = 100)
-        String poNo,
-
         LocalDate poDate,
 
         LocalDate deliveryStartDate,

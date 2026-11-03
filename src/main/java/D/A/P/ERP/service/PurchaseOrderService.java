@@ -29,6 +29,7 @@ import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.repo.VendorMasterRepository;
 import D.A.P.ERP.repo.YarnMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
+import D.A.P.ERP.utils.RequirementKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -76,6 +77,7 @@ public class PurchaseOrderService extends BaseService {
     private static final int QTY_SCALE = 4;
     private static final int MONEY_SCALE = 2;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final String PO_NO_PREFIX = "PO/";
 
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final SROrderRepository srOrderRepository;
@@ -169,10 +171,9 @@ public class PurchaseOrderService extends BaseService {
 
         PurchaseOrder po = new PurchaseOrder();
         po.setSrOrder(srOrder);
-        // saved as given; the buyer's PO from the SR order is where the number comes from
-        po.setPoNo(request.poNo() != null ? request.poNo() : srOrder.getBuyerOrderNo());
-        po.setVendor(findVendor(request.vendorUid()));
         po.setPoDate(request.poDate());
+        po.setPoNo(nextPoNo(po.getPoDate()));
+        po.setVendor(findVendor(request.vendorUid()));
         po.setDeliveryStartDate(request.deliveryStartDate());
         po.setDeliveryEndDate(request.deliveryEndDate());
         po.setPurchaseConcern(request.purchaseConcernUid() == null ? null
@@ -367,9 +368,6 @@ public class PurchaseOrderService extends BaseService {
                 po.setDeliverTo(unit);
             }
         }
-        if (request.poNo() != null) {
-            po.setPoNo(request.poNo());
-        }
         if (request.poDate() != null) {
             po.setPoDate(request.poDate());
         }
@@ -435,6 +433,37 @@ public class PurchaseOrderService extends BaseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Production stage", "uid", uid));
     }
 
+    /**
+     * The next purchase order number - {@code PO/2627/000001}, then {@code PO/2627/000002}.
+     * <p>
+     * The middle is the financial year the order falls in. The six digit count is one past the
+     * highest ever used and <strong>never starts again</strong>, not even in April: a count used
+     * once is never used again, whatever year is in front of it. So the year says when the order
+     * was placed, and the count is what makes the number unique.
+     * <p>
+     * Two orders created in the same instant would work out the same count. The unique index on
+     * the column is what stops the second being saved, so a number is never repeated even then.
+     */
+    private String nextPoNo(java.time.LocalDate poDate) {
+        int next = purchaseOrderRepository.highestPoCount().orElse(0) + 1;
+        if (next > 999_999) {
+            throw new BadRequestException("Purchase order numbers are exhausted:"
+                    + " 999999 have been used");
+        }
+        return PO_NO_PREFIX
+                + financialYear(poDate == null ? java.time.LocalDate.now() : poDate)
+                + "/" + "%06d".formatted(next);
+    }
+
+    /**
+     * The financial year a date falls in, as the two years' last digits - 3 November 2026 is in
+     * 2026-27, so {@code 2627}. The year turns on 1 April.
+     */
+    private static String financialYear(java.time.LocalDate date) {
+        int startYear = date.getMonthValue() >= 4 ? date.getYear() : date.getYear() - 1;
+        return "%02d%02d".formatted(startYear % 100, (startYear + 1) % 100);
+    }
+
     private static void validateDates(java.time.LocalDate start, java.time.LocalDate end) {
         if (start != null && end != null && end.isBefore(start)) {
             throw new BadRequestException("deliveryEndDate cannot be before deliveryStartDate");
@@ -452,23 +481,17 @@ public class PurchaseOrderService extends BaseService {
         }
     }
 
-    /**
-     * What makes one requirement row different from another: the material, the colour it is
-     * wanted in and the unit it is measured in. Built the same way from a requirement total and
-     * from an order line, which is how the two are matched.
-     */
     private static String key(String materialType, String materialUid, String colour, String unit) {
-        return String.join("|", materialType, materialUid, String.valueOf(colour), String.valueOf(unit));
+        return RequirementKey.of(materialType, materialUid, colour, unit);
     }
 
     private static String key(PurchaseOrderItem line) {
-        return key(line.getMaterialType().name(), line.materialUid(), line.getColour(),
-                line.getUnitName());
+        return RequirementKey.of(line);
     }
 
     private static String keyOf(PoRequirementLineResponse requirement) {
-        return key(requirement.materialType(), requirement.materialUid(), requirement.colour(),
-                requirement.unit());
+        return RequirementKey.of(requirement.materialType(), requirement.materialUid(),
+                requirement.colour(), requirement.unit());
     }
 
     // ------------------------------------------------------------------ building the response
