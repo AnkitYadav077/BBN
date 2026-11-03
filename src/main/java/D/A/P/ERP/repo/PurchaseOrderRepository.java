@@ -41,18 +41,20 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
      * The largest count used by any purchase order number so far, or nothing when none has been
      * generated yet.
      * <p>
-     * Across every year, not within one: the count never starts again, so a six digit number
-     * used once is never used again whatever year it is.
+     * Across every year, not within one: the count never starts again, so a count used once is
+     * never used again whatever year it is.
+     * <p>
+     * The count is read from the ninth character to the end rather than for a fixed six, because
+     * it grows a digit when it passes 999999 and must still be read whole after that.
      * <p>
      * The {@code like} keeps out anything not in the generated shape - an order saved before the
-     * numbers were generated carries whatever was typed, and its last six characters are not a
-     * count.
+     * numbers were generated carries whatever was typed, and the end of it is not a count.
      */
     @Query("""
-            select max(cast(substring(p.poNo, 9, 6) as integer)) from PurchaseOrder p
-            where p.poNo like 'PO/____/______'
+            select max(cast(substring(p.poNo, 9) as long)) from PurchaseOrder p
+            where p.poNo like 'PO/____/%'
             """)
-    Optional<Integer> highestPoCount();
+    Optional<Long> highestPoCount();
 
     /**
      * Every line already ordered against one SR order, whatever vendor it went to and whether or

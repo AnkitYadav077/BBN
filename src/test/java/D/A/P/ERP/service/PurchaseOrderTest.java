@@ -3,6 +3,7 @@ package D.A.P.ERP.service;
 import D.A.P.ERP.entity.BuyerMaster;
 import D.A.P.ERP.entity.ColourMaster;
 import D.A.P.ERP.entity.CurrencyMaster;
+import D.A.P.ERP.entity.PurchaseOrder;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.VendorMaster;
 import D.A.P.ERP.entity.YarnMaster;
@@ -60,6 +61,8 @@ class PurchaseOrderTest {
     @Autowired BuyerMasterRepository buyerRepository;
     @Autowired CurrencyMasterRepository currencyRepository;
     @Autowired VendorMasterRepository vendorRepository;
+    @Autowired D.A.P.ERP.repo.PurchaseOrderRepository purchaseOrderRepository;
+    @Autowired D.A.P.ERP.repo.SROrderRepository srOrderRepository;
     @Autowired EntityManager em;
 
     private String sharedYarnUid;
@@ -284,7 +287,7 @@ class PurchaseOrderTest {
         assertThat(po.gstAmount()).isEqualByComparingTo("216.00");
         assertThat(po.totalAmount()).isEqualByComparingTo("1416.00");
         // generated, never given
-        assertThat(po.poNo()).matches("PO/\\d{4}/\\d{6}");
+        assertThat(po.poNo()).matches("PO/\\d{4}/\\d{6,}");
     }
 
     // ---------------------------------------------------------------- the number
@@ -294,7 +297,7 @@ class PurchaseOrderTest {
         PurchaseOrderResponse po = cut(vendorAUid, sharedYarnUid, "10");
 
         // PO/<two years' last digits>/<six digits>, e.g. PO/2627/000001
-        assertThat(po.poNo()).matches("PO/\\d{4}/\\d{6}");
+        assertThat(po.poNo()).matches("PO/\\d{4}/\\d{6,}");
         assertThat(po.poNo()).startsWith("PO/" + expectedFinancialYear() + "/");
     }
 
@@ -311,6 +314,21 @@ class PurchaseOrderTest {
         // and they climb, so a count once used is never reached again
         assertThat(countOf(second)).isEqualTo(countOf(first) + 1);
         assertThat(countOf(third)).isEqualTo(countOf(second) + 1);
+    }
+
+    @Test
+    void growsPastSixDigitsRatherThanRunningOut() {
+        // park an order on the last six digit number, the way the millionth would leave things
+        PurchaseOrder last = new PurchaseOrder();
+        last.setSrOrder(srOrderRepository.findByUid(orderUid).orElseThrow());
+        last.setVendor(vendorRepository.findByUid(vendorAUid).orElseThrow());
+        last.setPoNo("PO/" + expectedFinancialYear() + "/999999");
+        purchaseOrderRepository.saveAndFlush(last);
+        flush();
+
+        // the next one is seven digits rather than a refusal or a repeat
+        assertThat(cut(vendorAUid, sharedYarnUid, "10").poNo())
+                .isEqualTo("PO/" + expectedFinancialYear() + "/1000000");
     }
 
     @Test

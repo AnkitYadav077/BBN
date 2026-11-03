@@ -39,9 +39,19 @@ The financial year turns on **1 April**: an order dated 3 November 2026 is in 20
 `2627`. When no `poDate` is given, today's is used.
 
 **The count never starts again.** Not in April, not ever - it is one past the highest ever used,
-so a six digit number used once is never used again whatever year sits in front of it. The column
-carries a unique index, so even two orders created in the same instant cannot end up sharing a
-number: the second is refused rather than quietly repeating the first.
+so a count used once is never used again whatever year sits in front of it. The column carries a
+unique index, so even two orders created in the same instant cannot end up sharing a number: the
+second is refused rather than quietly repeating the first.
+
+**Six digits is a minimum, not a limit.** The numbers cannot run out and leave an order unable to
+be cut - the 999999th is followed by `PO/2627/1000000`, and they simply grow a digit:
+
+```
+PO/2627/999999
+PO/2627/1000000     seven digits, and on from there
+```
+
+So treat `poNo` as a string of unknown length rather than parsing a fixed six digits out of it.
 
 This is **not** the buyer's PO. That one comes from the SR order and is on the response as
 `buyerOrderNo`, and on call 1 as `poNo` - which is the buyer's, because call 1 is describing the

@@ -436,20 +436,20 @@ public class PurchaseOrderService extends BaseService {
     /**
      * The next purchase order number - {@code PO/2627/000001}, then {@code PO/2627/000002}.
      * <p>
-     * The middle is the financial year the order falls in. The six digit count is one past the
-     * highest ever used and <strong>never starts again</strong>, not even in April: a count used
-     * once is never used again, whatever year is in front of it. So the year says when the order
-     * was placed, and the count is what makes the number unique.
+     * The middle is the financial year the order falls in. The count is one past the highest
+     * ever used and <strong>never starts again</strong>, not even in April: a count used once is
+     * never used again, whatever year is in front of it. So the year says when the order was
+     * placed, and the count is what makes the number unique.
+     * <p>
+     * Six digits is a minimum, not a limit. The 999999th order is followed by
+     * {@code PO/2627/1000000} and the numbers simply get a digit longer, so they cannot run out
+     * and leave an order unable to be cut.
      * <p>
      * Two orders created in the same instant would work out the same count. The unique index on
      * the column is what stops the second being saved, so a number is never repeated even then.
      */
     private String nextPoNo(java.time.LocalDate poDate) {
-        int next = purchaseOrderRepository.highestPoCount().orElse(0) + 1;
-        if (next > 999_999) {
-            throw new BadRequestException("Purchase order numbers are exhausted:"
-                    + " 999999 have been used");
-        }
+        long next = purchaseOrderRepository.highestPoCount().orElse(0L) + 1;
         return PO_NO_PREFIX
                 + financialYear(poDate == null ? java.time.LocalDate.now() : poDate)
                 + "/" + "%06d".formatted(next);
