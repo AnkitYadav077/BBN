@@ -295,6 +295,11 @@ erDiagram
         varchar(100) plant_unit_name UK
         bigint created_by_id FK
         bigint last_modified_by_id FK
+        varchar(500) address_line1
+        varchar(500) address_line2
+        varchar(100) city
+        varchar(6) pin_code
+        varchar(100) state
     }
     PSTAGE_MASTER {
         bigint id PK

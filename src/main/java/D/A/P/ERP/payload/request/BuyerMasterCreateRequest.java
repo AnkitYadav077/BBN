@@ -11,7 +11,8 @@ public record BuyerMasterCreateRequest(
         @NotBlank @Size(max = 150)
         String buyerName,
 
-        @NotBlank @Size(max = 50)
+        /** Optional. Unique where it is given. */
+        @Size(max = 50)
         String buyerCode,
 
         @Size(max = 500)

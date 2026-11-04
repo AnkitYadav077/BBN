@@ -123,7 +123,14 @@ public class BuyerMasterService extends BaseService {
         }
     }
 
+    /**
+     * Refuses a code another buyer already has. A buyer with no code yet clashes with nobody -
+     * two buyers waiting to be coded are two buyers, not the same one twice.
+     */
     private void validateUniqueBuyerCode(String buyerCode) {
+        if (buyerCode == null) {
+            return;
+        }
         if (buyerMasterRepository.existsByBuyerCode(buyerCode)) {
             throw new DuplicateResourceException(RESOURCE, "buyerCode", buyerCode);
         }

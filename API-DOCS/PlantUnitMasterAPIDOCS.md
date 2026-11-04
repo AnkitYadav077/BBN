@@ -45,6 +45,11 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
   "id": 1,
   "uid": "01M5VX0FH8XEGCFTV1K1H3E5XB",
   "plantUnitName": "Unit 1",
+  "addressLine1": "Plot 14, Industrial Area",
+  "addressLine2": "Phase II",
+  "city": "Panipat",
+  "pinCode": "132103",
+  "state": "Haryana",
   "createdDate": "2026-10-26T16:14:50.123456",
   "lastModifiedDate": null
 }
@@ -55,6 +60,9 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 | `id` | Number | Database id |
 | `uid` | String | Unique public id |
 | `plantUnitName` | String | The name (unique, ignoring case) |
+| `addressLine1` / `addressLine2` | String / null | Where the unit is |
+| `city` / `state` | String / null | |
+| `pinCode` | String / null | Six digits |
 | `createdDate` | DateTime | When it was created |
 | `lastModifiedDate` | DateTime / null | When it was last renamed; `null` if never renamed |
 
@@ -70,13 +78,24 @@ POST /api/v1/plant-units
 
 ```json
 {
-  "plantUnitName": "Unit 1"
+  "plantUnitName": "Unit 1",
+  "addressLine1": "Plot 14, Industrial Area",
+  "addressLine2": "Phase II",
+  "city": "Panipat",
+  "pinCode": "132103",
+  "state": "Haryana"
 }
 ```
 
 | Field | Required | Rules |
 |---|---|---|
 | `plantUnitName` | Yes | Max 100 characters. Must start with a letter or digit; only letters, digits, spaces and the symbols & ( ) . / ' and - . Must not already exist, ignoring case |
+| `addressLine1` / `addressLine2` | No | Up to 500 characters each |
+| `city` / `state` | No | Up to 100 characters each |
+| `pinCode` | No | **Exactly 6 digits** when given |
+
+The address is optional, all of it. On a `PATCH` only what is sent changes - leaving a field out
+means "do not touch it", not "clear it".
 
 **Success: `201 Created`** - returns the [plant unit object](#plant-unit-object-response).
 

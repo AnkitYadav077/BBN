@@ -10,6 +10,7 @@ import D.A.P.ERP.payload.request.PlantUnitMasterRequest;
 import D.A.P.ERP.payload.response.PlantUnitMasterResponse;
 import D.A.P.ERP.repo.DepartmentMasterRepository;
 import D.A.P.ERP.repo.PlantUnitMasterRepository;
+import D.A.P.ERP.utils.ChangeTracker;
 import D.A.P.ERP.repo.PurchaseOrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +40,11 @@ public class PlantUnitMasterService extends BaseService {
 
         PlantUnitMaster plantUnit = new PlantUnitMaster();
         plantUnit.setPlantUnitName(name);
+        plantUnit.setAddressLine1(normalizeOrNull(request.addressLine1()));
+        plantUnit.setAddressLine2(normalizeOrNull(request.addressLine2()));
+        plantUnit.setCity(normalizeOrNull(request.city()));
+        plantUnit.setPinCode(normalizeOrNull(request.pinCode()));
+        plantUnit.setState(normalizeOrNull(request.state()));
 
         PlantUnitMaster saved = plantUnitMasterRepository.save(plantUnit);
         auditService.recordCreate(RESOURCE, saved.getUid(), saved.getPlantUnitName());
@@ -65,22 +71,36 @@ public class PlantUnitMasterService extends BaseService {
     public PlantUnitMasterResponse updateByUid(String uid, PlantUnitMasterRequest request) {
         PlantUnitMaster plantUnit = findByUid(uid);
 
+        List<AuditChange> changes = ChangeTracker.changes(request, plantUnit);
+        // the name is trimmed before it is compared, so it is tracked by hand below
+        changes.removeIf(change -> "plantUnitName".equals(change.getFieldName()));
+
         String oldName = plantUnit.getPlantUnitName();
         String newName = normalize(request.plantUnitName());
-        if (newName.equals(oldName)) {
-            return plantUnitMasterMapper.toResponse(plantUnit);
-        }
-        // a rename that only changes case still belongs to this row, so it is not a duplicate
-        if (!newName.equalsIgnoreCase(oldName)) {
-            validateUniqueName(newName);
+        if (!newName.equals(oldName)) {
+            // a rename that only changes case still belongs to this row, so no duplicate
+            if (!newName.equalsIgnoreCase(oldName)) {
+                validateUniqueName(newName);
+            }
+            changes.add(new AuditChange("plantUnitName", oldName, newName));
+            plantUnit.setPlantUnitName(newName);
         }
 
-        plantUnit.setPlantUnitName(newName);
-        auditService.recordUpdate(RESOURCE, uid, newName, List.of(new AuditChange("plantUnitName", oldName, newName)));
+        apply(normalizeOrNull(request.addressLine1()), plantUnit::setAddressLine1);
+        apply(normalizeOrNull(request.addressLine2()), plantUnit::setAddressLine2);
+        apply(normalizeOrNull(request.city()), plantUnit::setCity);
+        apply(normalizeOrNull(request.pinCode()), plantUnit::setPinCode);
+        apply(normalizeOrNull(request.state()), plantUnit::setState);
+
+        if (changes.isEmpty()) {
+            return plantUnitMasterMapper.toResponse(plantUnit);
+        }
+        auditService.recordUpdate(RESOURCE, uid, plantUnit.getPlantUnitName(), changes);
 
         // flush so @PreUpdate sets lastModifiedDate before the response is built
         PlantUnitMaster updated = plantUnitMasterRepository.saveAndFlush(plantUnit);
-        log.info("Plant unit updated: uid={}, plantUnitName {} -> {}", uid, oldName, newName);
+        log.info("Plant unit updated: uid={}, changedFields={}", uid,
+                ChangeTracker.fieldNames(changes));
 
         return plantUnitMasterMapper.toResponse(updated);
     }
@@ -105,6 +125,25 @@ public class PlantUnitMasterService extends BaseService {
     private PlantUnitMaster findByUid(String uid) {
         return plantUnitMasterRepository.findByUid(uid)
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, "uid", uid));
+    }
+
+    /**
+     * Sets a field when the request gave one, and leaves it alone when it did not. Leaving a
+     * field out of a PATCH means "do not touch it" rather than "clear it".
+     */
+    private static void apply(String value, java.util.function.Consumer<String> setter) {
+        if (value != null) {
+            setter.accept(value);
+        }
+    }
+
+    // like normalize, but an absent or empty value stays absent rather than becoming ""
+    private static String normalizeOrNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = normalize(value);
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private void validateUniqueName(String name) {

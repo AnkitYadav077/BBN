@@ -22,4 +22,21 @@ public class PlantUnitMaster extends BaseEntity {
     // stored as typed but trimmed; two units cannot differ only by case
     @Column(nullable = false, unique = true, length = 100)
     private String plantUnitName;
+
+    // where the unit is. All optional - the name is what identifies it
+    @Column(length = 500)
+    private String addressLine1;
+
+    @Column(length = 500)
+    private String addressLine2;
+
+    @Column(length = 100)
+    private String city;
+
+    // exactly six digits when given; the request checks it before it reaches here
+    @Column(length = 6)
+    private String pinCode;
+
+    @Column(length = 100)
+    private String state;
 }

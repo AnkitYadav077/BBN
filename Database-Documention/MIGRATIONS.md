@@ -266,6 +266,35 @@ where table_schema = database() and table_name = 'purchase_order' and column_nam
 
 It should read `varchar(32)`, `NO`, `UNI`.
 
+## 2026-11-04 (optional buyer code, plant unit address) - one statement to run
+
+`buyer_master.buyer_code` is now optional - a buyer is often entered before anyone has given it a
+code. It stays unique where it is filled in, because MySQL counts two NULLs as different.
+
+`ddl-auto=update` **will not drop the NOT NULL**: the column already exists, and it never changes
+one that does. Run this once per database:
+
+```sql
+alter table buyer_master modify column buyer_code varchar(50) null;
+```
+
+Run on the development database. **Production needs it too.**
+
+The five new columns on `plant_unit_master` - `address_line1`, `address_line2`, `city`,
+`pin_code`, `state` - need nothing: they are new, and new columns are added on their own.
+
+Nothing was needed for size either. `length`, `width` and `height` were already
+`decimal(12,3)`, so `3.45` and `3.5` were always stored as sent; there was nothing to change.
+
+### Checking it worked
+
+```sql
+select column_name, is_nullable, column_key from information_schema.columns
+where table_schema = database() and table_name = 'buyer_master' and column_name = 'buyer_code';
+```
+
+It should read `YES` and `UNI`.
+
 ## Checking it worked
 
 ```sql

@@ -24,7 +24,14 @@ public class BuyerMaster extends BaseEntity {
     @Column(nullable = false, unique = true, length = 150)
     private String buyerName;
 
-    @Column(nullable = false, unique = true, length = 50)
+    /**
+     * Optional. Buyers are often entered from an email before anyone has given them a code, so
+     * one can be saved without it and coded later.
+     * <p>
+     * Still unique where it is filled in: the database counts two empties as different, so any
+     * number of buyers may be waiting for a code, but no two may share one.
+     */
+    @Column(unique = true, length = 50)
     private String buyerCode;
 
     @Column(length = 500)

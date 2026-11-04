@@ -66,7 +66,7 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 | `sizeName` | String | The name, as entered (unique, ignoring case) |
 | `unit` | String | Name of the unit |
 | `unitUid` | String | `uid` of the unit |
-| `length` | Number / null | Length in that unit |
+| `length` | Number / null | Length in that unit. **Decimals are kept** - up to three places, so `3.45` and `3.5` are both stored as sent |
 | `width` | Number / null | Width in that unit |
 | `height` | Number / null | Height in that unit |
 | `roundShape` | Boolean | `true` for a round size |
