@@ -20,9 +20,32 @@ vendor for some or all of it.
 | 9 | PATCH | `/api/v1/purchase-orders/{uid}` | Change its header |
 | 10 | DELETE | `/api/v1/purchase-orders/{uid}` | Delete one |
 
-**Only yarn today.** `materialType` takes `YARN`, `SUB_ITEM` or `ACCESSORIES`, and the table
-already holds all three, but the screens are being built for yarn first. The other two work the
-same way when their turn comes.
+**One API, three kinds of material.** `materialType` takes `YARN`, `SUB_ITEM` or
+`ACCESSORIES`, and every call on this page works the same for all three - the same endpoints,
+the same request, the same rules about the balance. There is nothing separate to build or
+integrate for each: change the one parameter.
+
+```
+GET /api/v1/purchase-orders/requirements/{srUid}?materialType=YARN
+GET /api/v1/purchase-orders/requirements/{srUid}?materialType=ACCESSORIES
+GET /api/v1/purchase-orders/requirements/{srUid}?materialType=SUB_ITEM
+```
+
+Each call returns **only** that kind, and the balances are kept apart - ordering a carton takes
+nothing off the yarn.
+
+What differs between them is only what the materials themselves have:
+
+| | `colour` | `size` | `usedIn` |
+|---|---|---|---|
+| `YARN` | the colour the BOM asks for | always `null` - yarn has no size | the SKUs that need it |
+| `SUB_ITEM` | its own colour | its own size | the SKUs that need it |
+| `ACCESSORIES` | **always `null`** - an accessory has no colour | its own size | the SKUs that need it |
+
+A column a screen has no use for can simply be left out of it - an accessories screen with no
+Colour and no Used in column is fine, the fields are just ignored. What must still go back
+unchanged when cutting the order is `materialUid`, `colour` and `unit`, whatever they are: for
+an accessory that means sending no `colour` at all, because the requirement row has none.
 
 ## The purchase order number
 
