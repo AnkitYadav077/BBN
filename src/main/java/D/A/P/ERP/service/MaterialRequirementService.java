@@ -156,8 +156,7 @@ public class MaterialRequirementService extends BaseService {
     /**
      * Each material beside the purchase orders cut for it.
      * <p>
-     * One row per purchase order and per way it was bought, so a material bought from four
-     * vendors appears four times,
+     * One row per purchase order, so a material bought from four vendors appears four times,
      * each row naming its own order and what was bought on it. A material nothing has been
      * ordered for yet gets a single row with no order on it, which is what makes this a status
      * of everything rather than only of what has been started.
@@ -173,9 +172,7 @@ public class MaterialRequirementService extends BaseService {
         for (PurchaseOrderItem line : purchaseOrderRepository.findLinesBySrOrder(orderUid)) {
             byRequirement
                     .computeIfAbsent(RequirementKey.of(line), k -> new LinkedHashMap<>())
-                    .computeIfAbsent(line.getPurchaseOrder().getUid()
-                                    + "|" + (line.getSubItemType() == null ? "" : line.getSubItemType()),
-                            k -> new OrderedOnPo(line))
+                    .computeIfAbsent(line.getPurchaseOrder().getUid(), k -> new OrderedOnPo(line))
                     .add(line.getQty());
         }
 
@@ -195,7 +192,7 @@ public class MaterialRequirementService extends BaseService {
             if (onPos.isEmpty()) {
                 status.add(new MaterialStatusResponse(total.material(), total.materialUid(),
                         total.materialType(), total.colour(), total.unit(),
-                        total.totalReqdQty(), null, null, null, null, null, null, false,
+                        total.totalReqdQty(), null, null, null, null, null, false,
                         MaterialLines.scale(BigDecimal.ZERO), balance));
                 continue;
             }
@@ -203,7 +200,7 @@ public class MaterialRequirementService extends BaseService {
                 status.add(new MaterialStatusResponse(total.material(), total.materialUid(),
                         total.materialType(), total.colour(), total.unit(),
                         total.totalReqdQty(), onPo.poNo(), onPo.vendor(), onPo.vendorUid(),
-                        onPo.subItemType(), onPo.poDate(), onPo.poCreatedDate(), onPo.approved(),
+                        onPo.poDate(), onPo.poCreatedDate(), onPo.approved(),
                         MaterialLines.scale(onPo.qty()), balance));
             }
         }
@@ -220,7 +217,6 @@ public class MaterialRequirementService extends BaseService {
         private final String poNo;
         private final String vendor;
         private final String vendorUid;
-        private final String subItemType;
         private final java.time.LocalDate poDate;
         private final java.time.LocalDateTime poCreatedDate;
         private final boolean approved;
@@ -230,7 +226,6 @@ public class MaterialRequirementService extends BaseService {
             this.poNo = line.getPurchaseOrder().getPoNo();
             this.vendor = line.getPurchaseOrder().getVendor().getSupplierName();
             this.vendorUid = line.getPurchaseOrder().getVendor().getUid();
-            this.subItemType = line.getSubItemType() == null ? null : line.getSubItemType().name();
             this.poDate = line.getPurchaseOrder().getPoDate();
             this.poCreatedDate = line.getPurchaseOrder().getCreatedDate().orElse(null);
             this.approved = line.getPurchaseOrder().isApproved();
@@ -250,10 +245,6 @@ public class MaterialRequirementService extends BaseService {
 
         private String vendorUid() {
             return vendorUid;
-        }
-
-        private String subItemType() {
-            return subItemType;
         }
 
         private java.time.LocalDate poDate() {

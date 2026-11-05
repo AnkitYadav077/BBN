@@ -17,7 +17,6 @@ public record PurchaseOrderItemResponse(
         String unit,
         String pstage,
         String pstageUid,
-        String subItemType,
         BigDecimal qty,
         BigDecimal rate,
         BigDecimal gstPercent,

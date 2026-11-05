@@ -304,7 +304,6 @@ back is the order **as last approved**:
       "poNo": "PO/2627/000001",
       "vendor": "Acme Packaging",
       "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Z",
-      "subItemType": null,
       "poDate": "2026-11-03",
       "poCreatedDate": "2026-11-03T18:33:58",
       "poApproved": false,
@@ -364,16 +363,11 @@ either.
 ### `materialStatus[]` - what has been bought against each material
 
 Below the totals, the same materials again - this time beside the purchase orders cut for them
-(see [PurchaseOrderAPIDOCS.md](PurchaseOrderAPIDOCS.md)).
+(see [PurchaseOrderAPIDOCS.md](YarnPurchaseOrderAPIDOCS.md)).
 
 **One row per purchase order, not per material.** 180 Kg bought from four vendors is four rows,
 each naming its own order and what was bought on it, with the material and the required quantity
-repeated on all four.
-
-For a **sub item** the split goes one finer: a row per order *and per way it was bought*. One
-order that job worked 120 and bought 80 of the same sub item gives two rows, both naming that
-one order, because they are two different things being bought rather than one of 200. See
-[PurchaseOrderAPIDOCS.md](PurchaseOrderAPIDOCS.md#job-work-or-purchase-for-sub-items).
+repeated on all four:
 
 ```json
 "materialStatus": [
@@ -387,7 +381,6 @@ one order, because they are two different things being bought rather than one of
     "poNo": "PO/2627/000001",
     "vendor": "Acme Yarns",
     "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
-    "subItemType": null,
     "poDate": "2026-11-03",
     "poCreatedDate": "2026-11-03T18:33:58",
     "poApproved": false,
@@ -404,7 +397,6 @@ one order, because they are two different things being bought rather than one of
     "poNo": "PO/2627/000002",
     "vendor": "Bharat Fibres",
     "vendorUid": "01M6862WR5F0EWFR5P3K1D8T90",
-    "subItemType": null,
     "poDate": "2026-11-04",
     "poCreatedDate": "2026-11-04T09:12:04",
     "poApproved": true,
@@ -421,7 +413,6 @@ one order, because they are two different things being bought rather than one of
 | `reqdQty` | Number | What the whole order needs. The same on each of the material's rows |
 | `poNo` | String / null | The purchase order this row is for; `null` when nothing has been ordered yet |
 | `vendor` / `vendorUid` | String / null | Who it was ordered from; `null` with `poNo` |
-| `subItemType` | String / null | For a **sub item**, whether that order job worked it or bought it - `JOB_WORK` or `PURCHASE`. Always `null` for yarn and accessories, and `null` on a sub item order where nobody said |
 | `poDate` | Date / null | The date written on that purchase order, `yyyy-MM-dd`. Nobody has to fill it in, so it can be `null` even when there is an order |
 | `poCreatedDate` | DateTime / null | When the order was actually cut here, `yyyy-MM-ddTHH:mm:ss`. Always there when there is an order - use it when `poDate` is empty |
 | `poApproved` | Boolean | Whether **that** purchase order is approved. `false` on a row with no order |
