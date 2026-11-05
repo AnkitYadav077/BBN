@@ -15,6 +15,11 @@ import java.time.LocalDateTime;
  * {@code orderBalance} is what is left to order of the material as a whole, so it reads the same
  * on each of its rows - it answers "how much more to buy", not "how much after this one".
  * <p>
+ * {@code subItemType} says whether a sub item was job worked or bought on that order, and is
+ * null for yarn and accessories, where the question does not arise. One order that bought the
+ * same sub item both ways gives a row for each, because they are two different things being
+ * bought rather than one.
+ * <p>
  * Two dates, because they answer different questions. {@code poDate} is the date written on the
  * order, which is what the paperwork goes by and which nobody has to fill in.
  * {@code poCreatedDate} is when the order was actually cut here, and is always there - use it
@@ -30,6 +35,7 @@ public record MaterialStatusResponse(
         String poNo,
         String vendor,
         String vendorUid,
+        String subItemType,
         LocalDate poDate,
         LocalDateTime poCreatedDate,
         boolean poApproved,

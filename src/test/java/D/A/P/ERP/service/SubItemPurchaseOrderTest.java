@@ -16,6 +16,7 @@ import D.A.P.ERP.payload.request.OrderedItemRequest;
 import D.A.P.ERP.payload.request.PurchaseOrderCreateRequest;
 import D.A.P.ERP.payload.request.PurchaseOrderItemRequest;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
+import D.A.P.ERP.payload.response.MaterialStatusResponse;
 import D.A.P.ERP.payload.response.PoRequirementLineResponse;
 import D.A.P.ERP.payload.response.PurchaseOrderResponse;
 import D.A.P.ERP.payload.response.SROrderResponse;
@@ -55,6 +56,7 @@ class SubItemPurchaseOrderTest {
 
     @Autowired PurchaseOrderService purchaseOrderService;
     @Autowired BomService bomService;
+    @Autowired MaterialRequirementService materialRequirementService;
     @Autowired SROrderService srOrderService;
     @Autowired SKUMasterRepository skuRepository;
     @Autowired SubItemMasterRepository subItemRepository;
@@ -175,6 +177,55 @@ class SubItemPurchaseOrderTest {
     void refusesAWordThatIsNeitherJobWorkNorPurchase() {
         assertThatThrownBy(() -> cut("10", "RENTAL"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    // ---------------------------------------------------------------- on the status screen
+
+    @Test
+    void saysOnTheMaterialStatusWhetherEachOrderWasJobWorkOrPurchase() {
+        cut("120", "JOB_WORK");
+        flush();
+        cut("80", "PURCHASE");
+        flush();
+
+        List<MaterialStatusResponse> status = materialRequirementService.getByOrderUid(orderUid)
+                .materialStatus().stream()
+                .filter(row -> row.materialUid().equals(panelUid))
+                .toList();
+
+        assertThat(status).hasSize(2);
+        assertThat(status).extracting(MaterialStatusResponse::subItemType,
+                        MaterialStatusResponse::orderQty)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("JOB_WORK", new BigDecimal("120.0000")),
+                        org.assertj.core.groups.Tuple.tuple("PURCHASE", new BigDecimal("80.0000")));
+    }
+
+    @Test
+    void splitsOneOrderThatBoughtTheSameSubItemBothWays() {
+        // 120 sent out and 80 bought, on one purchase order
+        purchaseOrderService.create(new PurchaseOrderCreateRequest(
+                orderUid, vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(panelUid, colourName, unitName, null,
+                                "JOB_WORK", new BigDecimal("120"), null, null),
+                        new PurchaseOrderItemRequest(panelUid, colourName, unitName, null,
+                                "PURCHASE", new BigDecimal("80"), null, null))));
+        flush();
+
+        List<MaterialStatusResponse> status = materialRequirementService.getByOrderUid(orderUid)
+                .materialStatus().stream()
+                .filter(row -> row.materialUid().equals(panelUid))
+                .toList();
+
+        // one order, but two different things bought, so two rows rather than one lumped together
+        assertThat(status).hasSize(2);
+        // both rows name the same order, because there is only one - they differ by how it bought
+        assertThat(status).extracting(MaterialStatusResponse::poNo).containsOnly(status.getFirst().poNo());
+        assertThat(status).extracting(MaterialStatusResponse::subItemType,
+                        MaterialStatusResponse::orderQty)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("JOB_WORK", new BigDecimal("120.0000")),
+                        org.assertj.core.groups.Tuple.tuple("PURCHASE", new BigDecimal("80.0000")));
     }
 
     // ---------------------------------------------------------------- helpers
