@@ -5,18 +5,24 @@ import D.A.P.ERP.entity.PStageMaster;
 import D.A.P.ERP.entity.PlantUnitMaster;
 import D.A.P.ERP.entity.PurchaseOrder;
 import D.A.P.ERP.entity.PurchaseOrderItem;
+import D.A.P.ERP.entity.PurchaseOrderItemMaterial;
 import D.A.P.ERP.entity.SROrder;
+import D.A.P.ERP.entity.SubItemBom;
 import D.A.P.ERP.entity.UserMaster;
 import D.A.P.ERP.entity.VendorMaster;
+import D.A.P.ERP.entity.core.ApprovedBomLine;
 import D.A.P.ERP.enums.MaterialType;
+import D.A.P.ERP.enums.SubItemType;
 import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.payload.request.PurchaseOrderCreateRequest;
 import D.A.P.ERP.payload.request.PurchaseOrderItemRequest;
 import D.A.P.ERP.payload.request.PurchaseOrderUpdateRequest;
 import D.A.P.ERP.payload.response.MaterialTotalResponse;
+import D.A.P.ERP.payload.response.PoRequirementBomLineResponse;
 import D.A.P.ERP.payload.response.PoRequirementLineResponse;
 import D.A.P.ERP.payload.response.PoRequirementResponse;
+import D.A.P.ERP.payload.response.PurchaseOrderItemMaterialResponse;
 import D.A.P.ERP.payload.response.PurchaseOrderItemResponse;
 import D.A.P.ERP.payload.response.PurchaseOrderResponse;
 import D.A.P.ERP.repo.AccessoriesMasterRepository;
@@ -24,11 +30,14 @@ import D.A.P.ERP.repo.PStageMasterRepository;
 import D.A.P.ERP.repo.PlantUnitMasterRepository;
 import D.A.P.ERP.repo.PurchaseOrderRepository;
 import D.A.P.ERP.repo.SROrderRepository;
+import D.A.P.ERP.repo.SubItemBomRepository;
 import D.A.P.ERP.repo.SubItemMasterRepository;
 import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.repo.VendorMasterRepository;
 import D.A.P.ERP.repo.YarnMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
+import D.A.P.ERP.utils.MaterialLines;
+import D.A.P.ERP.utils.SubItemBomSnapshot;
 import D.A.P.ERP.utils.RequirementKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -88,6 +97,7 @@ public class PurchaseOrderService extends BaseService {
     private final YarnMasterRepository yarnMasterRepository;
     private final SubItemMasterRepository subItemMasterRepository;
     private final AccessoriesMasterRepository accessoriesMasterRepository;
+    private final SubItemBomRepository subItemBomRepository;
     private final MaterialRequirementService materialRequirementService;
     private final AuditService auditService;
 
@@ -101,13 +111,19 @@ public class PurchaseOrderService extends BaseService {
      * order and the approved copies of its BOMs, and both open a sub item that is made here into
      * what it is made of.
      */
+    /** Without the sub items' own BOMs, which is all the yarn and accessory screens want. */
     public PoRequirementResponse getRequirements(String srOrderUid, String materialType) {
+        return getRequirements(srOrderUid, materialType, false);
+    }
+
+    public PoRequirementResponse getRequirements(String srOrderUid, String materialType,
+                                                 boolean withBom) {
         MaterialType type = parseMaterialType(materialType);
         SROrder order = srOrderRepository.findByUid(srOrderUid)
                 .orElseThrow(() -> new ResourceNotFoundException("SR order", "uid", srOrderUid));
 
-        List<PoRequirementLineResponse> lines = requirementLines(srOrderUid, type).values()
-                .stream().toList();
+        List<PoRequirementLineResponse> lines = requirementLines(srOrderUid, type, withBom)
+                .values().stream().toList();
         log.info("Purchase requirements fetched: srOrderUid={}, materialType={}, lines={}",
                 srOrderUid, type, lines.size());
 
@@ -122,7 +138,14 @@ public class PurchaseOrderService extends BaseService {
      * The requirement rows of one material type, keyed the same way a purchase order line is, so
      * the two can be matched.
      */
-    private Map<String, PoRequirementLineResponse> requirementLines(String srOrderUid, MaterialType type) {
+    private Map<String, PoRequirementLineResponse> requirementLines(String srOrderUid,
+                                                                    MaterialType type) {
+        return requirementLines(srOrderUid, type, false);
+    }
+
+    private Map<String, PoRequirementLineResponse> requirementLines(String srOrderUid,
+                                                                    MaterialType type,
+                                                                    boolean withBom) {
         List<MaterialTotalResponse> totals = materialRequirementService
                 .getByOrderUid(srOrderUid).totals();
         Map<String, BigDecimal> orderedByKey = orderedByKey(srOrderUid);
@@ -138,12 +161,50 @@ public class PurchaseOrderService extends BaseService {
             // balance is nothing left rather than a negative amount to buy
             BigDecimal balance = total.totalReqdQty().subtract(ordered).max(BigDecimal.ZERO);
 
+            // only a sub item has a BOM of its own to open
+            SubItemBom ownBom = total.materialType().equals(MaterialType.SUB_ITEM.name())
+                    ? subItemBomRepository.findBySubItemUid(total.materialUid()).orElse(null)
+                    : null;
+            boolean bomApproved = ownBom != null && !approvedLinesOf(ownBom).isEmpty();
+
             lines.put(key, new PoRequirementLineResponse(
                     total.material(), total.materialUid(), total.materialType(), total.usedIn(),
                     total.colour(), total.size(), total.unit(),
-                    qty(total.totalReqdQty()), qty(ordered), qty(balance)));
+                    qty(total.totalReqdQty()), qty(ordered), qty(balance),
+                    bomApproved,
+                    withBom && bomApproved ? bomLines(ownBom) : List.of()));
         }
         return lines;
+    }
+
+    /**
+     * What a sub item is made of, per one of it, from its BOM as it was last approved.
+     * <p>
+     * The quantities already carry the waste on each line, so multiplying by how many are being
+     * made gives what has to go out with a job work order and nothing further has to be added.
+     */
+    private static List<PoRequirementBomLineResponse> bomLines(SubItemBom bom) {
+        List<PoRequirementBomLineResponse> lines = new ArrayList<>();
+        for (ApprovedBomLine line : approvedLinesOf(bom)) {
+            lines.add(new PoRequirementBomLineResponse(
+                    line.getMaterialName(), line.getMaterialUid(), line.getMaterialType(),
+                    line.getColour(), line.getUnitName(), line.getStage(),
+                    MaterialLines.required(line.getUnitQty(), line.getWaste(), BigDecimal.ONE)));
+        }
+        return lines;
+    }
+
+    /**
+     * A sub item BOM's lines as they were last approved. One approved before the saved copy
+     * existed has none of its own, so its live lines are read instead; one never approved gives
+     * nothing, which is what "no approved BOM" on the screen means.
+     */
+    private static List<? extends ApprovedBomLine> approvedLinesOf(SubItemBom bom) {
+        List<? extends ApprovedBomLine> approved = bom.getApprovedLines();
+        if (approved.isEmpty() && bom.isStatus()) {
+            return SubItemBomSnapshot.of(bom);
+        }
+        return approved;
     }
 
     /**
@@ -247,6 +308,10 @@ public class PurchaseOrderService extends BaseService {
             item.setColour(requirement.colour());
             item.setUnitName(requirement.unit());
             item.setPstage(line.pstageUid() == null ? null : findPstage(line.pstageUid()));
+            item.setSubItemType(subItemTypeFor(type, line));
+            if (item.getSubItemType() == SubItemType.JOB_WORK) {
+                addJobWorkMaterials(item, line.materialUid(), line.qty());
+            }
             item.setQty(line.qty());
             item.setRate(line.rate());
             item.setGstPercent(line.gstPercent());
@@ -470,6 +535,57 @@ public class PurchaseOrderService extends BaseService {
         }
     }
 
+    /**
+     * Whether a sub item line is being job worked or bought, and nothing at all on the other two.
+     * <p>
+     * Sending it on a yarn or accessory line is refused rather than ignored: it would read on the
+     * order as though someone had decided something about it, and nobody had.
+     */
+    private static SubItemType subItemTypeFor(MaterialType type, PurchaseOrderItemRequest line) {
+        if (line.subItemType() == null) {
+            return null;
+        }
+        if (type != MaterialType.SUB_ITEM) {
+            throw new BadRequestException("subItemType is only for a sub item, not for "
+                    + type.name().toLowerCase(Locale.ROOT).replace('_', ' '));
+        }
+        return SubItemType.valueOf(line.subItemType().trim().toUpperCase(Locale.ROOT));
+    }
+
+    /**
+     * Writes down the raw material going out with a job work line: what the sub item is made of,
+     * times how many are being made, as the BOM stood when it was last approved.
+     * <p>
+     * Kept rather than worked out again later, so revising the BOM afterwards cannot change what
+     * was promised to a job worker.
+     */
+    private void addJobWorkMaterials(PurchaseOrderItem item, String subItemUid, BigDecimal qty) {
+        SubItemBom bom = subItemBomRepository.findBySubItemUid(subItemUid).orElse(null);
+        if (bom == null || approvedLinesOf(bom).isEmpty()) {
+            throw new BadRequestException("Cannot send " + item.materialName()
+                    + " out for job work: it has no approved BOM, so there is nothing to say what"
+                    + " material to send");
+        }
+
+        int order = 0;
+        for (ApprovedBomLine line : approvedLinesOf(bom)) {
+            PurchaseOrderItemMaterial material = new PurchaseOrderItemMaterial();
+            material.setMaterialType(MaterialType.valueOf(line.getMaterialType()));
+            if (material.getMaterialType() == MaterialType.YARN) {
+                material.setYarn(yarnMasterRepository.findByUid(line.getMaterialUid()).orElse(null));
+            } else {
+                material.setSubItem(subItemMasterRepository.findByUid(line.getMaterialUid()).orElse(null));
+            }
+            material.setMaterialName(line.getMaterialName());
+            material.setColour(line.getColour());
+            material.setUnitName(line.getUnitName());
+            material.setStage(line.getStage());
+            material.setQty(MaterialLines.required(line.getUnitQty(), line.getWaste(), qty));
+            material.setLineOrder(order++);
+            item.addMaterial(material);
+        }
+    }
+
     private static MaterialType parseMaterialType(String materialType) {
         if (materialType == null) {
             return MaterialType.YARN;
@@ -513,8 +629,10 @@ public class PurchaseOrderService extends BaseService {
                     line.getMaterialType().name(), line.getColour(), line.getUnitName(),
                     line.getPstage() == null ? null : line.getPstage().getPstageName(),
                     line.getPstage() == null ? null : line.getPstage().getUid(),
+                    line.getSubItemType() == null ? null : line.getSubItemType().name(),
                     qty(line.getQty()), line.getRate(), line.getGstPercent(),
-                    lineAmount, lineGst, lineAmount.add(lineGst)));
+                    lineAmount, lineGst, lineAmount.add(lineGst),
+                    materialsOf(line)));
         }
 
         SROrder sr = po.getSrOrder();
@@ -531,6 +649,18 @@ public class PurchaseOrderService extends BaseService {
                 po.getRemarks(), po.isApproved(), items,
                 amount, gstAmount, amount.add(gstAmount),
                 po.getCreatedDate().orElse(null), po.getLastModifiedDate().orElse(null));
+    }
+
+    private static List<PurchaseOrderItemMaterialResponse> materialsOf(PurchaseOrderItem line) {
+        return line.getMaterials().stream()
+                .map(material -> new PurchaseOrderItemMaterialResponse(
+                        material.getUid(), material.getMaterialName(),
+                        material.getYarn() != null ? material.getYarn().getUid()
+                                : material.getSubItem() == null ? null : material.getSubItem().getUid(),
+                        material.getMaterialType().name(), material.getColour(),
+                        material.getUnitName(), material.getStage(),
+                        line.materialName(), qty(material.getQty())))
+                .toList();
     }
 
     // "PO88 / Acme Yarns" - enough to know which order an audit entry belongs to

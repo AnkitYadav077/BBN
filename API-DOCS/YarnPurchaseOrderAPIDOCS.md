@@ -36,11 +36,57 @@ nothing off the yarn.
 
 What differs between them is only what the materials themselves have:
 
-| | `colour` | `size` | `usedIn` |
-|---|---|---|---|
-| `YARN` | the colour the BOM asks for | always `null` - yarn has no size | the SKUs that need it |
-| `SUB_ITEM` | its own colour | its own size | the SKUs that need it |
-| `ACCESSORIES` | **always `null`** - an accessory has no colour | its own size | the SKUs that need it |
+| | `colour` | `size` | `subItemType` | `bom` |
+|---|---|---|---|---|
+| `YARN` | the colour the BOM asks for | always `null` - yarn has no size | not allowed | never |
+| `SUB_ITEM` | its own colour | its own size | `JOB_WORK` or `PURCHASE` | with `withBom=true` |
+| `ACCESSORIES` | **always `null`** - an accessory has no colour | its own size | not allowed | never |
+
+`usedIn` is the SKUs that need it, for all three.
+
+### Sub items: bought, or sent out to be made
+
+A sub item is either bought ready made or sent out to be made from material we supply.
+`subItemType` on the order line says which - `JOB_WORK` or `PURCHASE`.
+
+It sits on the **order line, not on the sub item master**, because it is decided each time
+something is bought: the same panel can be job worked this month, when the shop is full, and
+bought the next. Two orders for the same sub item can say different things, and both come off
+the one balance. It is refused on a yarn or accessory line, where the question does not arise.
+
+**`JOB_WORK` carries the raw material.** Sending work out means sending material with it, so the
+order also records what went: the sub item's own BOM, times how many are being made. That list
+is written when the order is cut and **kept as it was** - revising the BOM afterwards does not
+change what a job worker was already promised.
+
+A sub item with **no approved BOM** cannot be job worked, because nothing says what to send:
+
+```
+Cannot send Piping out for job work: it has no approved BOM, so there is nothing to say what
+material to send
+```
+
+It can still be bought. `bomApproved` on each requirement row is how a screen knows to grey the
+option out, or label the row "No approved BOM".
+
+### Asking for the BOM with the requirements
+
+Call 1 takes `withBom`:
+
+```
+GET /api/v1/purchase-orders/requirements/{srOrderUid}?materialType=SUB_ITEM&withBom=true
+```
+
+Each sub item then carries `bom`, the materials it is made of **per one of it**, waste already
+included. Multiply by the quantity being ordered to get what goes out:
+
+```
+canvas: 1.0000 of the cone, 0.2000 of the cotton, per one
+ordering 34  ->  34.0000 and 6.8000 go out with it
+```
+
+`withBom` defaults to `false`, and is ignored for yarn and accessories, which have no BOM of
+their own.
 
 A column a screen has no use for can simply be left out of it - an accessories screen with no
 Colour and no Used in column is fine, the fields are just ignored. What must still go back
@@ -197,6 +243,8 @@ like `PO/2627/000001`.
 | `materialType` | String | `YARN`, `SUB_ITEM` or `ACCESSORIES` |
 | `usedIn` | Array | The item codes of every SKU on the order that needs it |
 | `colour` / `size` / `unit` | String / null | From the approved BOM. **Send `colour` and `unit` back unchanged when ordering** |
+| `bomApproved` | Boolean | Whether this material has an approved BOM of its own. Only a sub item ever does; a `false` here is the screen's "No approved BOM" |
+| `bom` | Array | What the sub item is made of, **per one of it**. Only when the call asked with `withBom=true` |
 | `required` | Number | Added up across the order |
 | `ordered` | Number | Already cut, on any vendor, approved or not |
 | `balance` | Number | What is left. Never below zero |
@@ -264,6 +312,7 @@ POST /api/v1/purchase-orders
 | `colour` | No | **From the requirement row, unchanged.** Leave out when that row's colour was `null` |
 | `unit` | No | **From the requirement row, unchanged.** Leave out when that row's unit was `null` |
 | `pstageUid` | No | The stage the material is wanted for |
+| `subItemType` | No | **Sub items only**: `JOB_WORK` or `PURCHASE`, in any case. Refused on a yarn or accessory line. `JOB_WORK` needs the sub item to have an approved BOM |
 | `qty` | Yes | More than 0, up to 4 decimals. **Cannot take the ordered quantity past the requirement** |
 | `rate` | No | 0 or more, up to 4 decimals |
 | `gstPercent` | No | 0 to 100 |
@@ -304,12 +353,14 @@ is refused rather than guessed at.
       "unit": "KG",
       "pstage": "Dyeing",
       "pstageUid": "01M6862WR5F0EWFR5P3K1D8T82",
+      "subItemType": null,
       "qty": 12.0000,
       "rate": 100.0000,
       "gstPercent": 18.00,
       "amount": 1200.00,
       "gstAmount": 216.00,
-      "totalAmount": 1416.00
+      "totalAmount": 1416.00,
+      "materials": []
     }
   ],
   "amount": 1200.00,

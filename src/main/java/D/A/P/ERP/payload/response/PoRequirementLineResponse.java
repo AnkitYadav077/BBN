@@ -23,6 +23,20 @@ public record PoRequirementLineResponse(
         String unit,
         BigDecimal required,
         BigDecimal ordered,
-        BigDecimal balance
+        BigDecimal balance,
+
+        /**
+         * Whether this material has a BOM of its own that has been approved. Only a sub item
+         * ever can; yarn and accessories read false. A sub item reading false cannot be job
+         * worked, because nothing says what it is made of.
+         */
+        boolean bomApproved,
+
+        /**
+         * What the sub item is made of, per one of it. Only filled when the call asked for it
+         * with {@code withBom=true}, and only for a sub item that has an approved BOM;
+         * otherwise empty.
+         */
+        List<PoRequirementBomLineResponse> bom
 ) {
 }

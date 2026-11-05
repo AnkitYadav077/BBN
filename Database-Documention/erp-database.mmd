@@ -35,6 +35,9 @@ erDiagram
     PURCHASE_ORDER ||--o{ PURCHASE_ORDER_ITEM : "purchase_order_id"
     SUB_ITEM_MASTER ||--o{ PURCHASE_ORDER_ITEM : "sub_item_id"
     YARN_MASTER ||--o{ PURCHASE_ORDER_ITEM : "yarn_id"
+    PURCHASE_ORDER_ITEM ||--o{ PURCHASE_ORDER_ITEM_MATERIAL : "purchase_order_item_id"
+    SUB_ITEM_MASTER ||--o{ PURCHASE_ORDER_ITEM_MATERIAL : "sub_item_id"
+    YARN_MASTER ||--o{ PURCHASE_ORDER_ITEM_MATERIAL : "yarn_id"
     UNIT_MASTER ||--o{ SIZE_MASTER : "unit_id"
     SKU_MASTER ||--o| SKU_IMAGE : "sku_id"
     BUYER_MASTER ||--o{ SKU_MASTER : "buyer_id"
@@ -344,6 +347,25 @@ erDiagram
         bigint accessories_id FK
         bigint pstage_id FK
         bigint purchase_order_id FK
+        bigint sub_item_id FK
+        bigint yarn_id FK
+        enum sub_item_type
+    }
+    PURCHASE_ORDER_ITEM_MATERIAL {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) colour
+        int line_order
+        varchar(150) material_name
+        enum material_type
+        decimal qty
+        varchar(100) stage
+        varchar(50) unit_name
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint purchase_order_item_id FK
         bigint sub_item_id FK
         bigint yarn_id FK
     }

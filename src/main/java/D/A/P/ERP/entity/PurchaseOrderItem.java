@@ -2,6 +2,8 @@ package D.A.P.ERP.entity;
 
 import D.A.P.ERP.entity.core.BaseEntity;
 import D.A.P.ERP.enums.MaterialType;
+import D.A.P.ERP.enums.SubItemType;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -9,12 +11,18 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import org.hibernate.annotations.BatchSize;
+
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * One material on a purchase order: how much of it is being bought, at what rate.
@@ -71,6 +79,29 @@ public class PurchaseOrderItem extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pstage_id")
     private PStageMaster pstage;
+
+    /**
+     * For a sub item, whether this order buys it ready made or sends the work out.
+     * <p>
+     * Null on a yarn or accessory line, where the question does not arise.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private SubItemType subItemType;
+
+    /**
+     * The raw material going out with a job work line, worked out when the order was cut and
+     * kept as it was. Empty on every other kind of line.
+     */
+    @OneToMany(mappedBy = "purchaseOrderItem", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("lineOrder, id")
+    @BatchSize(size = 50)
+    private List<PurchaseOrderItemMaterial> materials = new ArrayList<>();
+
+    public void addMaterial(PurchaseOrderItemMaterial material) {
+        material.setPurchaseOrderItem(this);
+        materials.add(material);
+    }
 
     /** How much is being bought on this order. Never more than the requirement has left. */
     @Column(nullable = false, precision = 18, scale = 4)

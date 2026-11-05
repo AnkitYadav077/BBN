@@ -1,6 +1,7 @@
 package D.A.P.ERP.payload.response;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * One line of a purchase order.
@@ -17,11 +18,13 @@ public record PurchaseOrderItemResponse(
         String unit,
         String pstage,
         String pstageUid,
+        String subItemType,
         BigDecimal qty,
         BigDecimal rate,
         BigDecimal gstPercent,
         BigDecimal amount,
         BigDecimal gstAmount,
-        BigDecimal totalAmount
+        BigDecimal totalAmount,
+        List<PurchaseOrderItemMaterialResponse> materials
 ) {
 }

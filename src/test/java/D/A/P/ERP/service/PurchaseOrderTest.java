@@ -275,7 +275,7 @@ class PurchaseOrderTest {
     void givesTheAmountWithAndWithoutTax() {
         PurchaseOrderResponse po = purchaseOrderService.create(new PurchaseOrderCreateRequest(
                 orderUid, vendorAUid, LocalDate.now(), null, null, null, null, "first lot",
-                List.of(new PurchaseOrderItemRequest(sharedYarnUid, colourName, null, null,
+                List.of(new PurchaseOrderItemRequest(sharedYarnUid, colourName, null, null, null,
                         new BigDecimal("12"), new BigDecimal("100"), new BigDecimal("18")))));
 
         assertThat(po.items()).singleElement().satisfies(line -> {
@@ -452,7 +452,7 @@ class PurchaseOrderTest {
     private PurchaseOrderItemRequest item(String materialUid, String qty) {
         // the colour comes from the yarn master, and no unit was set, so the requirement row has
         // that colour and no unit - both have to be sent back exactly as they came
-        return new PurchaseOrderItemRequest(materialUid, colourName, null, null,
+        return new PurchaseOrderItemRequest(materialUid, colourName, null, null, null,
                 new BigDecimal(qty), null, null);
     }
 

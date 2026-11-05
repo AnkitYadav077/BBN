@@ -244,7 +244,7 @@ class AccessoriesPurchaseOrderTest {
         // an accessory has no colour, so none is sent - exactly as the requirements call gave it
         return purchaseOrderService.create(new PurchaseOrderCreateRequest(
                 orderUid, vendorUid, null, null, null, null, null, null,
-                List.of(new PurchaseOrderItemRequest(cartonUid, null, unitName, null,
+                List.of(new PurchaseOrderItemRequest(cartonUid, null, unitName, null, null,
                         new BigDecimal(qty), null, null))));
     }
 

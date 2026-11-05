@@ -295,6 +295,26 @@ where table_schema = database() and table_name = 'buyer_master' and column_name 
 
 It should read `YES` and `UNI`.
 
+## 2026-11-05 (sub items bought or job worked) - nothing to run
+
+One new column and one new table, both made by `ddl-auto=update`:
+
+| What | Holds |
+|---|---|
+| `purchase_order_item.sub_item_type` | `JOB_WORK` or `PURCHASE`; null on a yarn or accessory line |
+| `purchase_order_item_material` | The raw material sent out with a job work line |
+
+The column is on the order line rather than on `sub_item_master` because the choice is made each
+time something is bought - the same sub item can be job worked on one order and bought on the
+next. On the master it could only ever have had one answer.
+
+The table is written when a job work order is cut, from the sub item's BOM as it was last
+approved, times how many are being made - and then left alone. What was promised to a job worker
+does not change because the BOM was revised afterwards, which is why it is stored rather than
+worked out again on every read.
+
+No existing table or column changed, so nothing has to be run by hand.
+
 ## Checking it worked
 
 ```sql

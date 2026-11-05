@@ -39,8 +39,10 @@ public class PurchaseOrderController {
     @GetMapping("/requirements/{srOrderUid}")
     public ResponseEntity<PoRequirementResponse> getRequirements(
             @PathVariable String srOrderUid,
-            @RequestParam(defaultValue = "YARN") String materialType) {
-        return ResponseEntity.ok(purchaseOrderService.getRequirements(srOrderUid, materialType));
+            @RequestParam(defaultValue = "YARN") String materialType,
+            @RequestParam(defaultValue = "false") boolean withBom) {
+        return ResponseEntity.ok(
+                purchaseOrderService.getRequirements(srOrderUid, materialType, withBom));
     }
 
     @PostMapping
