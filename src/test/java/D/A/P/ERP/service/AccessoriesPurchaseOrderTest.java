@@ -230,6 +230,25 @@ class AccessoriesPurchaseOrderTest {
         assertThat(requirements("YARN").items().getFirst().balance()).isEqualByComparingTo("150");
     }
 
+    // ---------------------------------------------------------------- job work or purchase
+
+    @Test
+    void leavesSubItemTypeEmptyOnAnAccessoryLine() {
+        assertThat(cut("30").items()).singleElement()
+                .satisfies(line -> assertThat(line.subItemType()).isNull());
+    }
+
+    @Test
+    void refusesSubItemTypeOnSomethingThatIsNotASubItem() {
+        // the question does not arise for an accessory, so saying something about it is a mistake
+        assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
+                orderUid, vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(cartonUid, null, unitName, null, "PURCHASE",
+                        new BigDecimal("30"), null, null)))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("subItemType is only for a sub item");
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private PoRequirementResponse requirements(String materialType) {
@@ -244,7 +263,7 @@ class AccessoriesPurchaseOrderTest {
         // an accessory has no colour, so none is sent - exactly as the requirements call gave it
         return purchaseOrderService.create(new PurchaseOrderCreateRequest(
                 orderUid, vendorUid, null, null, null, null, null, null,
-                List.of(new PurchaseOrderItemRequest(cartonUid, null, unitName, null,
+                List.of(new PurchaseOrderItemRequest(cartonUid, null, unitName, null, null,
                         new BigDecimal(qty), null, null))));
     }
 

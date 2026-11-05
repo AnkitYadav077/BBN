@@ -363,7 +363,7 @@ either.
 ### `materialStatus[]` - what has been bought against each material
 
 Below the totals, the same materials again - this time beside the purchase orders cut for them
-(see [PurchaseOrderAPIDOCS.md](YarnPurchaseOrderAPIDOCS.md)).
+(see [PurchaseOrderAPIDOCS.md](PurchaseOrderAPIDOCS.md)).
 
 **One row per purchase order, not per material.** 180 Kg bought from four vendors is four rows,
 each naming its own order and what was bought on it, with the material and the required quantity

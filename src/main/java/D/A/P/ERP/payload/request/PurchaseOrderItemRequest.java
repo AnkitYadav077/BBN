@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -33,6 +34,13 @@ public record PurchaseOrderItemRequest(
 
         @Size(min = 1, max = 64)
         String pstageUid,
+
+        /**
+         * For a sub item only: {@code JOB_WORK} or {@code PURCHASE}, in any case. Sending it on
+         * a yarn or accessory line is refused, because the question does not arise there.
+         */
+        @Pattern(regexp = "^(?i)(JOB_WORK|PURCHASE)$", message = "must be JOB_WORK or PURCHASE")
+        String subItemType,
 
         @NotNull @Positive(message = "must be more than 0")
         @Digits(integer = 14, fraction = 4)

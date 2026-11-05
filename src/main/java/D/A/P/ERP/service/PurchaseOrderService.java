@@ -9,6 +9,7 @@ import D.A.P.ERP.entity.SROrder;
 import D.A.P.ERP.entity.UserMaster;
 import D.A.P.ERP.entity.VendorMaster;
 import D.A.P.ERP.enums.MaterialType;
+import D.A.P.ERP.enums.SubItemType;
 import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.payload.request.PurchaseOrderCreateRequest;
@@ -247,6 +248,7 @@ public class PurchaseOrderService extends BaseService {
             item.setColour(requirement.colour());
             item.setUnitName(requirement.unit());
             item.setPstage(line.pstageUid() == null ? null : findPstage(line.pstageUid()));
+            item.setSubItemType(subItemTypeFor(type, line));
             item.setQty(line.qty());
             item.setRate(line.rate());
             item.setGstPercent(line.gstPercent());
@@ -470,6 +472,23 @@ public class PurchaseOrderService extends BaseService {
         }
     }
 
+    /**
+     * Whether a sub item line is being job worked or bought, and nothing at all on the other two.
+     * <p>
+     * Sending it on a yarn or accessory line is refused rather than ignored: it would read on the
+     * order as though someone had decided something about it, and nobody had.
+     */
+    private static SubItemType subItemTypeFor(MaterialType type, PurchaseOrderItemRequest line) {
+        if (line.subItemType() == null) {
+            return null;
+        }
+        if (type != MaterialType.SUB_ITEM) {
+            throw new BadRequestException("subItemType is only for a sub item, not for "
+                    + type.name().toLowerCase(Locale.ROOT).replace('_', ' '));
+        }
+        return SubItemType.valueOf(line.subItemType().trim().toUpperCase(Locale.ROOT));
+    }
+
     private static MaterialType parseMaterialType(String materialType) {
         if (materialType == null) {
             return MaterialType.YARN;
@@ -513,6 +532,7 @@ public class PurchaseOrderService extends BaseService {
                     line.getMaterialType().name(), line.getColour(), line.getUnitName(),
                     line.getPstage() == null ? null : line.getPstage().getPstageName(),
                     line.getPstage() == null ? null : line.getPstage().getUid(),
+                    line.getSubItemType() == null ? null : line.getSubItemType().name(),
                     qty(line.getQty()), line.getRate(), line.getGstPercent(),
                     lineAmount, lineGst, lineAmount.add(lineGst)));
         }

@@ -2,6 +2,7 @@ package D.A.P.ERP.entity;
 
 import D.A.P.ERP.entity.core.BaseEntity;
 import D.A.P.ERP.enums.MaterialType;
+import D.A.P.ERP.enums.SubItemType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -71,6 +72,19 @@ public class PurchaseOrderItem extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pstage_id")
     private PStageMaster pstage;
+
+    /**
+     * For a sub item, whether this order is buying it ready made or sending the work out.
+     * <p>
+     * It belongs to the order rather than to the sub item master because it is a decision taken
+     * each time something is bought: the same sub item can be job worked on one order and bought
+     * on the next, depending on who has capacity and what it costs that week.
+     * <p>
+     * Null on a yarn or accessory line, where the question does not arise.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private SubItemType subItemType;
 
     /** How much is being bought on this order. Never more than the requirement has left. */
     @Column(nullable = false, precision = 18, scale = 4)

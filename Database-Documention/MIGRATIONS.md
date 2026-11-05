@@ -295,6 +295,17 @@ where table_schema = database() and table_name = 'buyer_master' and column_name 
 
 It should read `YES` and `UNI`.
 
+## 2026-11-05 (job work or purchase) - nothing to run
+
+One new column, `purchase_order_item.sub_item_type`, created by `ddl-auto=update`. It holds
+`JOB_WORK` or `PURCHASE` and is null on a yarn or accessory line.
+
+It is on the order line rather than on `sub_item_master` on purpose: the choice is made each
+time something is bought, so the same sub item can be job worked on one order and bought on the
+next. Putting it on the master would have allowed only one answer for all time.
+
+No existing table or column changed, so nothing has to be run by hand.
+
 ## Checking it worked
 
 ```sql
