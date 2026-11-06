@@ -230,6 +230,23 @@ class AccessoriesPurchaseOrderTest {
         assertThat(requirements("YARN").items().getFirst().balance()).isEqualByComparingTo("150");
     }
 
+    // ------------------------------------------------- only sub items are made or bought
+
+    @Test
+    void refusesJobWorkOrPurchaseOnAnAccessoryLine() {
+        assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
+                orderUid, vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(cartonUid, null, unitName, null, "PURCHASE",
+                        new BigDecimal("10"), null, null)))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("subItemType is only for a sub item, not for accessories");
+    }
+
+    @Test
+    void leavesSubItemTypeEmptyOnAnAccessoryLine() {
+        assertThat(cut("30").items().getFirst().subItemType()).isNull();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private PoRequirementResponse requirements(String materialType) {

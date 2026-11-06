@@ -266,6 +266,31 @@ class SubItemJobWorkTest {
                 .hasMessageContaining("only 200 left to order");
     }
 
+    // ------------------------------------------------- only sub items are made or bought
+
+    @Test
+    void refusesJobWorkOrPurchaseOnAYarnLine() {
+        // the cone reaches the order through the canvas's BOM, so there is a yarn line to try
+        assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
+                orderUid, vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(coneUid, colourName, null, null, "JOB_WORK",
+                        new BigDecimal("10"), null, null)))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("subItemType is only for a sub item, not for yarn");
+    }
+
+    @Test
+    void leavesSubItemTypeEmptyOnAYarnLine() {
+        PurchaseOrderResponse po = purchaseOrderService.create(new PurchaseOrderCreateRequest(
+                orderUid, vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(coneUid, colourName, null, null, null,
+                        new BigDecimal("10"), null, null))));
+
+        assertThat(po.items().getFirst().subItemType()).isNull();
+        // and nothing goes out with it - yarn is bought, not made for us
+        assertThat(po.items().getFirst().materials()).isEmpty();
+    }
+
     // ---------------------------------------------------------------- on the material status
 
     @Test
