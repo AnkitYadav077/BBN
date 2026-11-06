@@ -20,6 +20,7 @@ import D.A.P.ERP.payload.request.PurchaseOrderCreateRequest;
 import D.A.P.ERP.payload.request.PurchaseOrderItemRequest;
 import D.A.P.ERP.payload.request.SROrderCreateRequest;
 import D.A.P.ERP.payload.request.SubItemBomCreateRequest;
+import D.A.P.ERP.payload.response.MaterialStatusResponse;
 import D.A.P.ERP.payload.response.PoRequirementBomLineResponse;
 import D.A.P.ERP.payload.response.PoRequirementLineResponse;
 import D.A.P.ERP.payload.response.PurchaseOrderItemMaterialResponse;
@@ -64,6 +65,7 @@ class SubItemJobWorkTest {
 
     @Autowired PurchaseOrderService purchaseOrderService;
     @Autowired BomService bomService;
+    @Autowired MaterialRequirementService materialRequirementService;
     @Autowired SubItemBomService subItemBomService;
     @Autowired SROrderService srOrderService;
     @Autowired SKUMasterRepository skuRepository;
@@ -264,7 +266,60 @@ class SubItemJobWorkTest {
                 .hasMessageContaining("only 200 left to order");
     }
 
+    // ---------------------------------------------------------------- on the material status
+
+    @Test
+    void saysOnTheMaterialStatusWhetherEachOrderWasJobWorkOrPurchase() {
+        cut(canvasUid, "120", "JOB_WORK");
+        flush();
+        cut(canvasUid, "80", "PURCHASE");
+        flush();
+
+        assertThat(statusFor(canvasUid)).hasSize(2);
+        assertThat(statusFor(canvasUid))
+                .extracting(MaterialStatusResponse::subItemType,
+                        MaterialStatusResponse::orderQty)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("JOB_WORK", new BigDecimal("120.0000")),
+                        org.assertj.core.groups.Tuple.tuple("PURCHASE", new BigDecimal("80.0000")));
+    }
+
+    @Test
+    void splitsOneOrderThatBoughtTheSameSubItemBothWays() {
+        // 120 sent out and 80 bought, on one purchase order
+        purchaseOrderService.create(new PurchaseOrderCreateRequest(
+                orderUid, vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(canvasUid, colourName, unitName, null,
+                                "JOB_WORK", new BigDecimal("120"), null, null),
+                        new PurchaseOrderItemRequest(canvasUid, colourName, unitName, null,
+                                "PURCHASE", new BigDecimal("80"), null, null))));
+        flush();
+
+        List<MaterialStatusResponse> status = statusFor(canvasUid);
+
+        assertThat(status).hasSize(2);
+        // both name the same order - there is only one - and differ by how it bought
+        assertThat(status).extracting(MaterialStatusResponse::poNo)
+                .containsOnly(status.getFirst().poNo());
+        assertThat(status).extracting(MaterialStatusResponse::subItemType)
+                .containsExactlyInAnyOrder("JOB_WORK", "PURCHASE");
+    }
+
+    @Test
+    void leavesSubItemTypeEmptyOnAMaterialThatIsNotASubItem() {
+        // the cone is yarn, so the question never arises for it
+        assertThat(materialRequirementService.getByOrderUid(orderUid).materialStatus())
+                .filteredOn(row -> row.materialUid().equals(coneUid))
+                .allSatisfy(row -> assertThat(row.subItemType()).isNull());
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private List<MaterialStatusResponse> statusFor(String materialUid) {
+        return materialRequirementService.getByOrderUid(orderUid).materialStatus().stream()
+                .filter(row -> row.materialUid().equals(materialUid))
+                .toList();
+    }
 
     private PoRequirementLineResponse line(String materialUid, boolean withBom) {
         return purchaseOrderService.getRequirements(orderUid, "SUB_ITEM", withBom).items().stream()
