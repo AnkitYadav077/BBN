@@ -10,7 +10,7 @@ vendor for some or all of it.
 | # | Method | Path | Purpose |
 |---|---|---|---|
 | 1 | GET | `/api/v1/purchase-orders/requirements/{srOrderUid}?materialType=YARN` | **Start here.** What is left to buy |
-| 2 | POST | `/api/v1/purchase-orders` | Cut an order |
+| 2 | POST | `/api/v1/purchase-orders` | **Cut an order - one SR order or several, the same call.** [Single](#single-one-sr-order-per-save) / [Multiple](#multiple-several-sr-orders-in-one-save) |
 | 3 | GET | `/api/v1/purchase-orders` | All of them |
 | 4 | GET | `/api/v1/purchase-orders/approved` | The approved ones |
 | 5 | GET | `/api/v1/purchase-orders/unapproved` | The ones still waiting |
@@ -263,6 +263,17 @@ type is needed.
 
 ## 2. Cut a purchase order
 
+**There is only this one call, and it does both.** What decides which is simply how many SR
+orders the lines name:
+
+| You want to | Do this | Worked example |
+|---|---|---|
+| Cut for **one** SR order | every line carries the same `srOrderUid` | [Single](#single-one-sr-order-per-save) |
+| Cut for **several** SR orders in one save | lines carry **different** `srOrderUid` values | [Multiple](#multiple-several-sr-orders-in-one-save) |
+
+Either way it is one save, so one PO number. Both are written out in full, request and response,
+in section 2a below.
+
 **Request**
 
 ```
@@ -396,12 +407,15 @@ All three are worked out from `qty`, `rate` and `gstPercent`, rounded to 2 decim
 
 ---
 
-## 2a. Two walkthroughs, end to end
+## 2a. Single and multiple, end to end
 
-The same call does both. What tells them apart is only how many SR orders the lines name, so
-these two are worth reading side by side.
+Both ways written out in full - request and response. The same call does both; what tells them
+apart is only how many SR orders the lines name.
 
-### One SR order at a time - the ordinary case
+### Single: one SR order per save
+
+**Use this when the screen is cutting for one SR order.** Every line carries the same
+`srOrderUid`.
 
 Buying 12 Kg of one yarn for SR-1, from one supplier.
 
@@ -488,10 +502,13 @@ POST /api/v1/purchase-orders
 `srNos` has one entry, because the save covered one SR order. Everything else reads as it always
 did.
 
-### Several SR orders in one save - the bulk case
+### Multiple: several SR orders in one save
 
-The buyer worked through SR-1, then SR-2, then SR-3 without saving, and pressed save once. The
-call is **the same call**: one request, with the lines naming different SR orders.
+**Use this when the screen has lines piled up across SR orders.** The lines carry **different**
+`srOrderUid` values - that is the only difference from the single case.
+
+Here the buyer worked through SR-1, then SR-2, then SR-3 without saving, and pressed save once.
+Three SR orders, three different `srOrderUid` values, one request, one PO number.
 
 **Request**
 
