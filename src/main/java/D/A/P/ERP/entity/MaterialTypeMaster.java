@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * What kind of material a SKU is - the classification a SKU is filed under.
+ * What kind of material a sub item is - the classification a sub item is filed under.
  * <p>
  * Not to be confused with {@code MaterialType}, the enum of YARN, SUB_ITEM and ACCESSORIES that
  * says which master a BOM line points at. That one is fixed in code because the three kinds are

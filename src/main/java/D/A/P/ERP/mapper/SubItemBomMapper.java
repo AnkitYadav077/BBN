@@ -23,7 +23,7 @@ public interface SubItemBomMapper {
     @Mapping(target = "subItemUid", source = "subItem.uid")
     @Mapping(target = "colour", source = "subItem.colour.colourName")
     @Mapping(target = "size", source = "subItem.size.sizeName")
-    @Mapping(target = "itemType", source = "subItem.itemType.itemTypeName")
+    @Mapping(target = "materialType", source = "subItem.materialType.materialTypeName")
     @Mapping(target = "unit", source = "subItem.unit.unitName")
     SubItemBomResponse toResponse(SubItemBom bom);
 

@@ -19,8 +19,8 @@ public interface SubItemMasterMapper {
     @Mapping(target = "colourUid", source = "colour.uid")
     @Mapping(target = "size", source = "size.sizeName")
     @Mapping(target = "sizeUid", source = "size.uid")
-    @Mapping(target = "itemType", source = "itemType.itemTypeName")
-    @Mapping(target = "itemTypeUid", source = "itemType.uid")
+    @Mapping(target = "materialType", source = "materialType.materialTypeName")
+    @Mapping(target = "materialTypeUid", source = "materialType.uid")
     @Mapping(target = "unit", source = "unit.unitName")
     @Mapping(target = "unitUid", source = "unit.uid")
     SubItemMasterResponse toResponse(SubItemMaster entity);

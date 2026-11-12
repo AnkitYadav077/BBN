@@ -21,7 +21,7 @@ public record SubItemMasterUpdateRequest(
     String sizeUid,
 
     @Size(min = 1, max = 64)
-    String itemTypeUid,
+    String materialTypeUid,
 
     @Size(min = 1, max = 64)
     String unitUid,

@@ -9,7 +9,7 @@ import D.A.P.ERP.mapper.MaterialTypeMasterMapper;
 import D.A.P.ERP.payload.request.MaterialTypeMasterRequest;
 import D.A.P.ERP.payload.response.MaterialTypeMasterResponse;
 import D.A.P.ERP.repo.MaterialTypeMasterRepository;
-import D.A.P.ERP.repo.SKUMasterRepository;
+import D.A.P.ERP.repo.SubItemMasterRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * What kind of material a SKU is. One field, kept as a master so the list can be added to
+ * What kind of material a sub item is. One field, kept as a master so the list can be added to
  * without a release.
  */
 @Slf4j
@@ -30,7 +30,7 @@ public class MaterialTypeMasterService extends BaseService {
     private static final String RESOURCE = "Material type";
 
     private final MaterialTypeMasterRepository materialTypeMasterRepository;
-    private final SKUMasterRepository skuMasterRepository;
+    private final SubItemMasterRepository subItemMasterRepository;
     private final MaterialTypeMasterMapper materialTypeMasterMapper;
     private final AuditService auditService;
 
@@ -91,9 +91,9 @@ public class MaterialTypeMasterService extends BaseService {
     public void deleteByUid(String uid) {
         MaterialTypeMaster entity = findByUid(uid);
 
-        if (skuMasterRepository.existsByMaterialType(entity)) {
+        if (subItemMasterRepository.existsByMaterialType(entity)) {
             throw new BadRequestException("Cannot delete material type "
-                    + entity.getMaterialTypeName() + " because SKUs use it");
+                    + entity.getMaterialTypeName() + " because sub items use it");
         }
 
         auditService.recordDelete(RESOURCE, uid, entity.getMaterialTypeName());

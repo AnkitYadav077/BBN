@@ -13,7 +13,7 @@ A SKU points at seven other masters. **All of them are chosen by `uid`, never by
 
 | Field | Comes from |
 |---|---|
-| `materialTypeUid` | [MaterialTypeMasterAPIDOCS.md](MaterialTypeMasterAPIDOCS.md) - `GET /api/v1/material-types` |
+| `itemTypeUid` | [ItemTypeMasterAPIDOCS.md](ItemTypeMasterAPIDOCS.md) - `GET /api/v1/item-types` |
 | `buyerUid` | [BuyerMasterAPIDOCS.md](BuyerMasterAPIDOCS.md) - `GET /api/v1/buyers` |
 | `sizeUid` | [SizeMasterAPIDOCS.md](SizeMasterAPIDOCS.md) - `GET /api/v1/sizes` |
 | `colourUid` | [ColourMasterAPIDOCS.md](ColourMasterAPIDOCS.md) - `GET /api/v1/colours` |
@@ -133,8 +133,8 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
   "uid": "01M5VJ1PRRG40XHDX59SHWDMDV",
   "styleName": "Nordic Weave",
   "itemCode": "SKU-1001",
-  "materialType": "Rug",
-  "materialTypeUid": "01M5VHYP7701ERYP49H2WR8GG4",
+  "itemType": "Rug",
+  "itemTypeUid": "01M5VHYP7701ERYP49H2WR8GG4",
   "buyerSkuName": "HM Nordic 120x180",
   "barcodeNo": "8901234567890",
   "buyer": "H and M",
@@ -184,7 +184,7 @@ Every create, update and delete is written to the audit log (see [AuditLogAPIDOC
 | `uid` | String | Unique public id, used in URLs |
 | `styleName` | String | Style name |
 | `itemCode` | String | Item code (unique, ignoring case) |
-| `materialType` / `materialTypeUid` | String / null | Name and uid of the material type |
+| `itemType` / `itemTypeUid` | String / null | Name and uid of the item type |
 | `buyerSkuName` | String / null | The buyer's own name for this SKU |
 | `barcodeNo` | String / null | Barcode number (unique, ignoring case) |
 | `buyer` / `buyerUid` | String / null | Name and uid of the buyer |
@@ -225,7 +225,7 @@ Content-Type: application/json
 {
   "styleName": "Nordic Weave",
   "itemCode": "SKU-1001",
-  "materialTypeUid": "01M5VHYP7701ERYP49H2WR8GG4",
+  "itemTypeUid": "01M5VHYP7701ERYP49H2WR8GG4",
   "buyerSkuName": "HM Nordic 120x180",
   "barcodeNo": "8901234567890",
   "buyerUid": "01M5VJ1PK6CZE6NGB0TJCWX3YS",
@@ -249,7 +249,7 @@ Content-Type: application/json
 |---|---|---|
 | `styleName` | Yes | Max 150 characters |
 | `itemCode` | Yes | Max 100 characters. Must not already exist, ignoring case |
-| `materialTypeUid` | No | `uid` of an existing material type; `404` if it does not exist |
+| `itemTypeUid` | No | `uid` of an existing item type; `404` if it does not exist |
 | `buyerSkuName` | No | Max 150 characters |
 | `barcodeNo` | No | Max 100 characters. **Unique, ignoring case** - no two SKUs may share a barcode. Leaving it out is fine, and any number of SKUs may have none |
 | `buyerUid` | No | `uid` of an existing buyer; `404` if it does not exist |

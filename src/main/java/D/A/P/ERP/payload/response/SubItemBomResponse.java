@@ -15,7 +15,7 @@ public record SubItemBomResponse(
         String subItemUid,
         String colour,
         String size,
-        String itemType,
+        String materialType,
         String unit,
         boolean status,
         String remarks,

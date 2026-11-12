@@ -9,7 +9,7 @@ import D.A.P.ERP.mapper.ItemTypeMasterMapper;
 import D.A.P.ERP.payload.request.ItemTypeMasterRequest;
 import D.A.P.ERP.payload.response.ItemTypeMasterResponse;
 import D.A.P.ERP.repo.ItemTypeMasterRepository;
-import D.A.P.ERP.repo.SubItemMasterRepository;
+import D.A.P.ERP.repo.SKUMasterRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,7 +26,7 @@ public class ItemTypeMasterService extends BaseService {
     private static final String RESOURCE = "Item type";
 
     private final ItemTypeMasterRepository itemTypeMasterRepository;
-    private final SubItemMasterRepository subItemMasterRepository;
+    private final SKUMasterRepository skuMasterRepository;
     private final ItemTypeMasterMapper itemTypeMasterMapper;
     private final AuditService auditService;
 
@@ -86,9 +86,9 @@ public class ItemTypeMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         ItemTypeMaster entity = findByUid(uid);
-        if (subItemMasterRepository.existsByItemType(entity)) {
+        if (skuMasterRepository.existsByItemType(entity)) {
             throw new BadRequestException("Cannot delete item type " + entity.getItemTypeName()
-                    + " because sub items use it");
+                    + " because SKUs use it");
         }
 
         auditService.recordDelete(RESOURCE, uid, entity.getItemTypeName());

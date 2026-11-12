@@ -18,7 +18,7 @@ public record SKUMasterUpdateRequest(
         String itemCode,
 
         @Size(min = 1, max = 64)
-        String materialTypeUid,
+        String itemTypeUid,
 
         @Size(max = 150)
         String buyerSkuName,

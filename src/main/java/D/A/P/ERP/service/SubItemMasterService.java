@@ -2,7 +2,7 @@ package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.ColourMaster;
-import D.A.P.ERP.entity.ItemTypeMaster;
+import D.A.P.ERP.entity.MaterialTypeMaster;
 import D.A.P.ERP.entity.SizeMaster;
 import D.A.P.ERP.entity.SubItemMaster;
 import D.A.P.ERP.entity.UnitMaster;
@@ -16,7 +16,7 @@ import D.A.P.ERP.payload.request.SubItemMasterUpdateRequest;
 import D.A.P.ERP.payload.response.SubItemMasterResponse;
 import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
-import D.A.P.ERP.repo.ItemTypeMasterRepository;
+import D.A.P.ERP.repo.MaterialTypeMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
 import D.A.P.ERP.repo.SubItemBomRepository;
 import D.A.P.ERP.repo.SubItemMasterRepository;
@@ -43,7 +43,7 @@ public class SubItemMasterService extends BaseService {
     private final SubItemMasterRepository subItemMasterRepository;
     private final ColourMasterRepository colourMasterRepository;
     private final SizeMasterRepository sizeMasterRepository;
-    private final ItemTypeMasterRepository itemTypeMasterRepository;
+    private final MaterialTypeMasterRepository materialTypeMasterRepository;
     private final UnitMasterRepository unitMasterRepository;
     private final SubItemMasterMapper subItemMasterMapper;
     private final BomRepository bomRepository;
@@ -56,27 +56,27 @@ public class SubItemMasterService extends BaseService {
 
         ColourMaster colour = findColour(request.colourUid());
         SizeMaster size = findSize(request.sizeUid());
-        ItemTypeMaster itemType = findItemType(request.itemTypeUid());
+        MaterialTypeMaster materialType = findMaterialType(request.materialTypeUid());
         UnitMaster unit = request.unitUid() == null ? null : findUnit(request.unitUid());
 
-        validateUnique(itemName, colour, size, itemType, unit, null);
+        validateUnique(itemName, colour, size, materialType, unit, null);
 
         SubItemMaster entity = new SubItemMaster();
         entity.setItemName(itemName);
         entity.setColour(colour);
         entity.setSize(size);
-        entity.setItemType(itemType);
+        entity.setMaterialType(materialType);
         entity.setUnit(unit);
         // a row is active unless it is explicitly created switched off
         entity.setStatus(!Boolean.FALSE.equals(request.status()));
 
         SubItemMaster saved = subItemMasterRepository.save(entity);
         auditService.recordCreate(RESOURCE, saved.getUid(), describe(saved));
-        log.info("Sub item created: uid={}, itemName={}, colour={}, size={}, itemType={}, unit={}, status={}", saved.getUid(),
+        log.info("Sub item created: uid={}, itemName={}, colour={}, size={}, materialType={}, unit={}, status={}", saved.getUid(),
                 saved.getItemName(),
                 saved.getColour().getColourName(),
                 saved.getSize().getSizeName(),
-                saved.getItemType().getItemTypeName(),
+                saved.getMaterialType().getMaterialTypeName(),
                 label(saved.getUnit(), UnitMaster::getUnitName),
                 saved.isStatus());
 
@@ -112,9 +112,9 @@ public class SubItemMasterService extends BaseService {
         SizeMaster size = request.sizeUid() == null
                 ? entity.getSize()
                 : findSize(request.sizeUid());
-        ItemTypeMaster itemType = request.itemTypeUid() == null
-                ? entity.getItemType()
-                : findItemType(request.itemTypeUid());
+        MaterialTypeMaster materialType = request.materialTypeUid() == null
+                ? entity.getMaterialType()
+                : findMaterialType(request.materialTypeUid());
         UnitMaster unit = request.unitUid() == null
                 ? entity.getUnit()
                 : findUnit(request.unitUid());
@@ -124,7 +124,7 @@ public class SubItemMasterService extends BaseService {
         track("itemName", entity.getItemName(), itemName, changes);
         trackLink("colour", entity.getColour(), colour, ColourMaster::getColourName, changes);
         trackLink("size", entity.getSize(), size, SizeMaster::getSizeName, changes);
-        trackLink("itemType", entity.getItemType(), itemType, ItemTypeMaster::getItemTypeName, changes);
+        trackLink("materialType", entity.getMaterialType(), materialType, MaterialTypeMaster::getMaterialTypeName, changes);
         trackLink("unit", entity.getUnit(), unit, UnitMaster::getUnitName, changes);
         if (request.status() != null && request.status() != entity.isStatus()) {
             changes.add(new AuditChange("status", entity.isStatus(), request.status()));
@@ -132,12 +132,12 @@ public class SubItemMasterService extends BaseService {
         if (changes.isEmpty()) {
             return subItemMasterMapper.toResponse(entity);
         }
-        validateUnique(itemName, colour, size, itemType, unit, uid);
+        validateUnique(itemName, colour, size, materialType, unit, uid);
 
         entity.setItemName(itemName);
         entity.setColour(colour);
         entity.setSize(size);
-        entity.setItemType(itemType);
+        entity.setMaterialType(materialType);
         entity.setUnit(unit);
         if (request.status() != null) {
             entity.setStatus(request.status());
@@ -186,9 +186,9 @@ public class SubItemMasterService extends BaseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Size", "uid", uid));
     }
 
-    private ItemTypeMaster findItemType(String uid) {
-        return itemTypeMasterRepository.findByUid(uid)
-                .orElseThrow(() -> new ResourceNotFoundException("Item type", "uid", uid));
+    private MaterialTypeMaster findMaterialType(String uid) {
+        return materialTypeMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Material type", "uid", uid));
     }
 
     private UnitMaster findUnit(String uid) {
@@ -204,14 +204,14 @@ public class SubItemMasterService extends BaseService {
     private void validateUnique(String itemName,
                                 ColourMaster colour,
                                 SizeMaster size,
-                                ItemTypeMaster itemType,
+                                MaterialTypeMaster materialType,
                                 UnitMaster unit,
                                 String excludeUid) {
-        if (subItemMasterRepository.existsDuplicate(itemName, colour, size, itemType, unit, excludeUid)) {
-            throw new DuplicateResourceException(RESOURCE, "itemName + colour + size + itemType + unit", itemName
+        if (subItemMasterRepository.existsDuplicate(itemName, colour, size, materialType, unit, excludeUid)) {
+            throw new DuplicateResourceException(RESOURCE, "itemName + colour + size + materialType + unit", itemName
                     + " / " + colour.getColourName()
                     + " / " + size.getSizeName()
-                    + " / " + itemType.getItemTypeName()
+                    + " / " + materialType.getMaterialTypeName()
                     + " / " + label(unit, UnitMaster::getUnitName));
         }
     }
@@ -245,7 +245,7 @@ public class SubItemMasterService extends BaseService {
         return entity.getItemName()
                 + " / " + entity.getColour().getColourName()
                 + " / " + entity.getSize().getSizeName()
-                + " / " + entity.getItemType().getItemTypeName()
+                + " / " + entity.getMaterialType().getMaterialTypeName()
                 + " / " + label(entity.getUnit(), UnitMaster::getUnitName);
     }
 

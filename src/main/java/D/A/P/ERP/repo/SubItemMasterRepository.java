@@ -1,7 +1,7 @@
 package D.A.P.ERP.repo;
 
 import D.A.P.ERP.entity.ColourMaster;
-import D.A.P.ERP.entity.ItemTypeMaster;
+import D.A.P.ERP.entity.MaterialTypeMaster;
 import D.A.P.ERP.entity.SizeMaster;
 import D.A.P.ERP.entity.SubItemMaster;
 import D.A.P.ERP.entity.UnitMaster;
@@ -15,10 +15,10 @@ import java.util.Optional;
 public interface SubItemMasterRepository extends JpaRepository<SubItemMaster, Long> {
 
     // every link is shown in the response, so fetch them in the same query
-    @EntityGraph(attributePaths = {"colour", "size", "size.unit", "itemType", "unit"})
+    @EntityGraph(attributePaths = {"colour", "size", "size.unit", "materialType", "unit"})
     Optional<SubItemMaster> findByUid(String uid);
 
-    @EntityGraph(attributePaths = {"colour", "size", "size.unit", "itemType", "unit"})
+    @EntityGraph(attributePaths = {"colour", "size", "size.unit", "materialType", "unit"})
     @Override
     List<SubItemMaster> findAll();
 
@@ -34,14 +34,14 @@ public interface SubItemMasterRepository extends JpaRepository<SubItemMaster, Lo
             where lower(e.itemName) = lower(:itemName)
               and e.colour = :colour
               and e.size = :size
-              and e.itemType = :itemType
+              and e.materialType = :materialType
               and ((:unit is null and e.unit is null) or e.unit = :unit)
               and (:excludeUid is null or e.uid <> :excludeUid)
             """)
     boolean existsDuplicate(String itemName,
                             ColourMaster colour,
                             SizeMaster size,
-                            ItemTypeMaster itemType,
+                            MaterialTypeMaster materialType,
                             UnitMaster unit,
                             String excludeUid);
 
@@ -51,7 +51,7 @@ public interface SubItemMasterRepository extends JpaRepository<SubItemMaster, Lo
 
     boolean existsBySize(SizeMaster size);
 
-    boolean existsByItemType(ItemTypeMaster itemType);
+    boolean existsByMaterialType(MaterialTypeMaster materialType);
 
     boolean existsByUnit(UnitMaster unit);
 }

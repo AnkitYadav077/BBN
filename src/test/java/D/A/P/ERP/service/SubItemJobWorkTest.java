@@ -3,7 +3,7 @@ package D.A.P.ERP.service;
 import D.A.P.ERP.entity.BuyerMaster;
 import D.A.P.ERP.entity.ColourMaster;
 import D.A.P.ERP.entity.CurrencyMaster;
-import D.A.P.ERP.entity.ItemTypeMaster;
+import D.A.P.ERP.entity.MaterialTypeMaster;
 import D.A.P.ERP.entity.PStageMaster;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.SizeMaster;
@@ -29,7 +29,7 @@ import D.A.P.ERP.payload.response.SROrderResponse;
 import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.CurrencyMasterRepository;
-import D.A.P.ERP.repo.ItemTypeMasterRepository;
+import D.A.P.ERP.repo.MaterialTypeMasterRepository;
 import D.A.P.ERP.repo.PStageMasterRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SizeMasterRepository;
@@ -74,7 +74,7 @@ class SubItemJobWorkTest {
     @Autowired SizeMasterRepository sizeRepository;
     @Autowired UnitMasterRepository unitRepository;
     @Autowired ColourMasterRepository colourRepository;
-    @Autowired ItemTypeMasterRepository itemTypeRepository;
+    @Autowired MaterialTypeMasterRepository materialTypeRepository;
     @Autowired PStageMasterRepository pstageRepository;
     @Autowired BuyerMasterRepository buyerRepository;
     @Autowired CurrencyMasterRepository currencyRepository;
@@ -107,9 +107,9 @@ class SubItemJobWorkTest {
         colour.setColourName("TestGreige-" + stamp);
         colourName = colourRepository.save(colour).getColourName();
 
-        ItemTypeMaster itemType = new ItemTypeMaster();
-        itemType.setItemTypeName("TestType-" + stamp);
-        itemTypeRepository.save(itemType);
+        MaterialTypeMaster materialType = new MaterialTypeMaster();
+        materialType.setMaterialTypeName("TestType-" + stamp);
+        materialTypeRepository.save(materialType);
 
         PStageMaster weaving = new PStageMaster();
         weaving.setPstageName("TestWeaving-" + stamp);
@@ -117,8 +117,8 @@ class SubItemJobWorkTest {
 
         coneUid = yarn("TestCone", colour, stamp);
         cottonUid = yarn("TestCotton", colour, stamp);
-        canvasUid = subItem("TestCanvas", colour, size, itemType, unit, stamp);
-        pipingUid = subItem("TestPiping", colour, size, itemType, unit, stamp);
+        canvasUid = subItem("TestCanvas", colour, size, materialType, unit, stamp);
+        pipingUid = subItem("TestPiping", colour, size, materialType, unit, stamp);
 
         SKUMaster sku = new SKUMaster();
         sku.setStyleName("Test Rug");
@@ -368,12 +368,12 @@ class SubItemJobWorkTest {
     }
 
     private String subItem(String base, ColourMaster colour, SizeMaster size,
-                           ItemTypeMaster itemType, UnitMaster unit, long stamp) {
+                           MaterialTypeMaster materialType, UnitMaster unit, long stamp) {
         SubItemMaster item = new SubItemMaster();
         item.setItemName(base + "-" + stamp);
         item.setColour(colour);
         item.setSize(size);
-        item.setItemType(itemType);
+        item.setMaterialType(materialType);
         item.setUnit(unit);
         return subItemRepository.save(item).getUid();
     }

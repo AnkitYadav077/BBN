@@ -169,7 +169,7 @@ These are the same fields as a yarn line on a SKU's BOM.
   "subItemUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
   "colour": "Ivory",
   "size": "58 Inch",
-  "itemType": "Fabric",
+  "materialType": "Fabric",
   "unit": "Kg",
   "status": false,
   "remarks": "Standard weave",
@@ -201,7 +201,7 @@ These are the same fields as a yarn line on a SKU's BOM.
 |---|---|---|
 | `uid` | String | Use this in every other URL on this page |
 | `subItem` / `subItemUid` | String | The sub item this BOM is for |
-| `colour` / `size` / `itemType` / `unit` | String / null | Copied from the sub item master, so a screen needs no second call |
+| `colour` / `size` / `materialType` / `unit` | String / null | Copied from the sub item master, so a screen needs no second call |
 | `status` | Boolean | `false` until an admin approves it |
 | `yarns` / `subItems` | Array | The lines, in the order they were added |
 

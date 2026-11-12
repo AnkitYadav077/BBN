@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * One sub item: what it is, in which colour and size, and which item type it belongs to.
+ * One sub item: what it is, in which colour and size, and which material type it belongs to.
  * <p>
  * The name and its links together are unique, not the name on its own, so the same name can be
  * used again as long as something else about the row differs. The status is left out of that:
@@ -22,7 +22,7 @@ import lombok.Setter;
 @Entity
 @Table(name = "sub_item_master",
         uniqueConstraints = @UniqueConstraint(name = "uk_sub_item_master",
-                columnNames = {"item_name", "colour_id", "size_id", "item_type_id", "unit_id"}))
+                columnNames = {"item_name", "colour_id", "size_id", "material_type_id", "unit_id"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -41,8 +41,8 @@ public class SubItemMaster extends BaseEntity {
     private SizeMaster size;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "item_type_id", nullable = false)
-    private ItemTypeMaster itemType;
+    @JoinColumn(name = "material_type_id", nullable = false)
+    private MaterialTypeMaster materialType;
 
     // optional: a row does not have to name one
     @ManyToOne(fetch = FetchType.LAZY)

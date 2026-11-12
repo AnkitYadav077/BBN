@@ -35,11 +35,11 @@ public class SKUMaster extends BaseEntity {
     @Column(nullable = false, unique = true, length = 100)
     private String itemCode;
 
-    // what kind of material this SKU is; see MaterialTypeMaster, which is a master rather than
-    // the fixed MaterialType enum the BOM lines use
+    // what kind of material this SKU is; see ItemTypeMaster, which is a master rather than
+    // the fixed ItemType enum the BOM lines use
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "material_type_id")
-    private MaterialTypeMaster materialType;
+    @JoinColumn(name = "item_type_id")
+    private ItemTypeMaster itemType;
 
     @Column(length = 150)
     private String buyerSkuName;

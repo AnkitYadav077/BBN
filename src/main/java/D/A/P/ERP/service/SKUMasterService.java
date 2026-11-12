@@ -3,7 +3,7 @@ package D.A.P.ERP.service;
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.BuyerMaster;
 import D.A.P.ERP.entity.ColourMaster;
-import D.A.P.ERP.entity.MaterialTypeMaster;
+import D.A.P.ERP.entity.ItemTypeMaster;
 import D.A.P.ERP.entity.LoomTypeMaster;
 import D.A.P.ERP.entity.PStageMaster;
 import D.A.P.ERP.entity.SKUMaster;
@@ -23,7 +23,7 @@ import D.A.P.ERP.payload.response.SKUMasterResponse;
 import D.A.P.ERP.payload.response.SkuPstageResponse;
 import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
-import D.A.P.ERP.repo.MaterialTypeMasterRepository;
+import D.A.P.ERP.repo.ItemTypeMasterRepository;
 import D.A.P.ERP.repo.LoomTypeMasterRepository;
 import D.A.P.ERP.repo.PStageMasterRepository;
 import D.A.P.ERP.repo.BomRepository;
@@ -52,7 +52,7 @@ public class SKUMasterService extends BaseService {
     private static final String RESOURCE = "SKU";
 
     private final SKUMasterRepository skuMasterRepository;
-    private final MaterialTypeMasterRepository materialTypeMasterRepository;
+    private final ItemTypeMasterRepository itemTypeMasterRepository;
     private final BuyerMasterRepository buyerMasterRepository;
     private final SizeMasterRepository sizeMasterRepository;
     private final ColourMasterRepository colourMasterRepository;
@@ -85,7 +85,7 @@ public class SKUMasterService extends BaseService {
         SKUMaster sku = skuMasterMapper.toEntity(request);
         // a SKU is active unless it is explicitly created switched off
         sku.setStatus(!Boolean.FALSE.equals(request.status()));
-        sku.setMaterialType(findOrNull(request.materialTypeUid(), this::findMaterialType));
+        sku.setItemType(findOrNull(request.itemTypeUid(), this::findItemType));
         sku.setBuyer(findOrNull(request.buyerUid(), this::findBuyer));
         sku.setSize(findOrNull(request.sizeUid(), this::findSize));
         sku.setColour(findOrNull(request.colourUid(), this::findColour));
@@ -137,9 +137,9 @@ public class SKUMasterService extends BaseService {
         }
 
         // the links are chosen by uid, so they are compared and swapped by hand
-        applyLink("materialType", request.materialTypeUid(), sku.getMaterialType(),
-                MaterialTypeMaster::getUid, MaterialTypeMaster::getMaterialTypeName,
-                this::findMaterialType, sku::setMaterialType, changes);
+        applyLink("itemType", request.itemTypeUid(), sku.getItemType(),
+                ItemTypeMaster::getUid, ItemTypeMaster::getItemTypeName,
+                this::findItemType, sku::setItemType, changes);
         applyLink("buyer", request.buyerUid(), sku.getBuyer(), BuyerMaster::getUid,
                 BuyerMaster::getBuyerName, this::findBuyer, sku::setBuyer, changes);
         applyLink("size", request.sizeUid(), sku.getSize(), SizeMaster::getUid,
@@ -332,9 +332,9 @@ public class SKUMasterService extends BaseService {
                 .orElseThrow(() -> new ResourceNotFoundException(RESOURCE, "uid", uid));
     }
 
-    private MaterialTypeMaster findMaterialType(String uid) {
-        return materialTypeMasterRepository.findByUid(uid)
-                .orElseThrow(() -> new ResourceNotFoundException("Material type", "uid", uid));
+    private ItemTypeMaster findItemType(String uid) {
+        return itemTypeMasterRepository.findByUid(uid)
+                .orElseThrow(() -> new ResourceNotFoundException("Item type", "uid", uid));
     }
 
     private BuyerMaster findBuyer(String uid) {

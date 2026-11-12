@@ -315,47 +315,62 @@ worked out again on every read.
 
 No existing table or column changed, so nothing has to be run by hand.
 
-## 2026-11-12 (SKUs are filed under a material type) - one column to drop
+## 2026-11-12 (sub items are filed under a material type) - two columns to swap
 
-SKUs used to be filed under an item type. They are now filed under a **material type**, a master
-of its own, and the link to the item type is gone from the SKU.
+**This entry replaces an earlier one that had the two the wrong way round.** It was written as
+though the SKU moved; it is the sub item that moves.
 
-The item type master itself stays: sub items are still filed under it, and nothing there changed.
+SKUs are filed under an **item type**, as they always were - nothing about them changed in the
+end. **Sub items** used to be filed under an item type too, and are now filed under a
+**material type**, a master of its own.
 
 | What | How |
 |---|---|
 | `material_type_master` | New table, created by `ddl-auto=update` |
-| `sku_master.material_type_id` | New column, added by `ddl-auto=update` |
-| `sku_master.item_type_id` | **Left behind** - `ddl-auto` never drops a column |
+| `sub_item_master.material_type_id` | New column, `not null`, added by `ddl-auto=update` |
+| `sub_item_master.item_type_id` | **Must be dropped by hand** - it is `not null` and nothing sets it any more, so every insert fails until it is gone |
 
-The old column is harmless where it sits - nothing reads or writes it any more - but it keeps a
-foreign key to `item_type_master`, which will stop that master being tidied up later and will
-confuse anyone reading the table. Drop it once per database:
+A database that briefly had `sku_master.material_type_id` from the first version of this change
+has to drop that too; one that never did can ignore it.
 
-```sql
-alter table sku_master drop foreign key FKk98cyvpiaon3hq5cj8tb0c1pt;
-alter table sku_master drop column item_type_id;
-```
-
-The constraint name is Hibernate's own and differs per database, so check it first rather than
-copying the one above:
+`ddl-auto` never drops a column, so both go by hand. Read each constraint's real name first -
+Hibernate's names differ per database:
 
 ```sql
-select constraint_name from information_schema.key_column_usage
-where table_schema = database() and table_name = 'sku_master' and column_name = 'item_type_id';
+select table_name, constraint_name, column_name
+from information_schema.key_column_usage
+where table_schema = database() and referenced_table_name is not null
+  and ((table_name = 'sub_item_master' and column_name = 'item_type_id')
+    or (table_name = 'sku_master'      and column_name = 'material_type_id'));
 ```
 
-A database that is being emptied and rebuilt needs none of this - the table comes back from the
-entities with only the new column.
+Then, with those names:
+
+```sql
+alter table sub_item_master drop foreign key <its name>;
+alter table sub_item_master drop column item_type_id;
+
+-- only where the first version of this change had been applied
+alter table sku_master drop foreign key <its name>;
+alter table sku_master drop column material_type_id;
+```
+
+The new column on the sub item is `not null`, so `ddl-auto` can only add it to an **empty**
+`sub_item_master`. On a table with rows the alter fails, and rightly: nothing can say which
+material type those sub items were meant to be.
+
+A database that is being emptied and rebuilt needs none of this.
 
 ### Checking it worked
 
 ```sql
-select column_name from information_schema.columns
-where table_schema = database() and table_name = 'sku_master' and column_name like '%type_id';
+select table_name, column_name from information_schema.columns
+where table_schema = database() and column_name like '%type_id'
+  and table_name in ('sku_master', 'sub_item_master');
 ```
 
-`material_type_id` and `loom_type_id` should be there, and `item_type_id` should not.
+`sku_master` should have `item_type_id` and `loom_type_id`; `sub_item_master` should have
+`material_type_id`. Neither should have the other's.
 
 ## Checking it worked
 
