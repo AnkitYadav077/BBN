@@ -42,8 +42,8 @@ erDiagram
     SKU_MASTER ||--o| SKU_IMAGE : "sku_id"
     BUYER_MASTER ||--o{ SKU_MASTER : "buyer_id"
     COLOUR_MASTER ||--o{ SKU_MASTER : "colour_id"
-    ITEM_TYPE_MASTER ||--o{ SKU_MASTER : "item_type_id"
     LOOM_TYPE_MASTER ||--o{ SKU_MASTER : "loom_type_id"
+    MATERIAL_TYPE_MASTER ||--o{ SKU_MASTER : "material_type_id"
     SHAPE_MASTER ||--o{ SKU_MASTER : "shape_id"
     SIZE_MASTER ||--o{ SKU_MASTER : "size_id"
     UNIT_MASTER ||--o{ SKU_MASTER : "unit_id"
@@ -262,6 +262,15 @@ erDiagram
         bigint created_by_id FK
         bigint last_modified_by_id FK
     }
+    MATERIAL_TYPE_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) material_type_name UK
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
     MISCELLANEOUS_MASTER {
         bigint id PK
         datetime(6) created_date
@@ -450,11 +459,11 @@ erDiagram
         bigint last_modified_by_id FK
         bigint buyer_id FK
         bigint colour_id FK
-        bigint item_type_id FK
         bigint loom_type_id FK
         bigint shape_id FK
         bigint size_id FK
         bigint unit_id FK
+        bigint material_type_id FK
     }
     SKU_PSTAGE {
         bigint id PK

@@ -211,7 +211,6 @@ DELETE /api/v1/item-types/01M5VHYP7701ERYP49H2WR8GG4
 
 | Status | When | `message` |
 |---|---|---|
-| 400 | SKUs use this row | `Cannot delete item type Rug because SKUs use it` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | Nothing with this uid | `Item type not found with uid: 01M5VHYP7701ERYP49H2WR8GG4` |
 

@@ -2,7 +2,7 @@ package D.A.P.ERP.repo;
 
 import D.A.P.ERP.entity.BuyerMaster;
 import D.A.P.ERP.entity.ColourMaster;
-import D.A.P.ERP.entity.ItemTypeMaster;
+import D.A.P.ERP.entity.MaterialTypeMaster;
 import D.A.P.ERP.entity.LoomTypeMaster;
 import D.A.P.ERP.entity.SKUMaster;
 import D.A.P.ERP.entity.ShapeMaster;
@@ -17,11 +17,11 @@ import java.util.Optional;
 public interface SKUMasterRepository extends JpaRepository<SKUMaster, Long> {
 
     // every link is shown in the response, and so is the image, so fetch them in the same query
-    @EntityGraph(attributePaths = {"itemType", "buyer", "size", "size.unit", "colour", "loomType", "shape", "unit",
+    @EntityGraph(attributePaths = {"materialType", "buyer", "size", "size.unit", "colour", "loomType", "shape", "unit",
             "image"})
     Optional<SKUMaster> findByUid(String uid);
 
-    @EntityGraph(attributePaths = {"itemType", "buyer", "size", "size.unit", "colour", "loomType", "shape", "unit",
+    @EntityGraph(attributePaths = {"materialType", "buyer", "size", "size.unit", "colour", "loomType", "shape", "unit",
             "image"})
     @Override
     List<SKUMaster> findAll();
@@ -30,7 +30,7 @@ public interface SKUMasterRepository extends JpaRepository<SKUMaster, Long> {
 
     boolean existsByBarcodeNoIgnoreCase(String barcodeNo);
 
-    boolean existsByItemType(ItemTypeMaster itemType);
+    boolean existsByMaterialType(MaterialTypeMaster materialType);
 
     boolean existsByBuyer(BuyerMaster buyer);
 

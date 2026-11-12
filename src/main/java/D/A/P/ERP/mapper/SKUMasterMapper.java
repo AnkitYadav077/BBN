@@ -26,7 +26,7 @@ public interface SKUMasterMapper {
 
     // every link is looked up by uid in the service, and so is status
     @IgnoreBaseEntityFields
-    @Mapping(target = "itemType", ignore = true)
+    @Mapping(target = "materialType", ignore = true)
     @Mapping(target = "buyer", ignore = true)
     @Mapping(target = "size", ignore = true)
     @Mapping(target = "colour", ignore = true)
@@ -39,7 +39,7 @@ public interface SKUMasterMapper {
     SKUMaster toEntity(SKUMasterCreateRequest request);
 
     @IgnoreBaseEntityFields
-    @Mapping(target = "itemType", ignore = true)
+    @Mapping(target = "materialType", ignore = true)
     @Mapping(target = "buyer", ignore = true)
     @Mapping(target = "size", ignore = true)
     @Mapping(target = "colour", ignore = true)
@@ -52,8 +52,8 @@ public interface SKUMasterMapper {
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntity(SKUMasterUpdateRequest request, @MappingTarget SKUMaster sku);
 
-    @Mapping(target = "itemType", source = "itemType.itemTypeName")
-    @Mapping(target = "itemTypeUid", source = "itemType.uid")
+    @Mapping(target = "materialType", source = "materialType.materialTypeName")
+    @Mapping(target = "materialTypeUid", source = "materialType.uid")
     @Mapping(target = "buyer", source = "buyer.buyerName")
     @Mapping(target = "buyerUid", source = "buyer.uid")
     @Mapping(target = "size", source = "size.sizeName")

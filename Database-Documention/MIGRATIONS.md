@@ -315,6 +315,48 @@ worked out again on every read.
 
 No existing table or column changed, so nothing has to be run by hand.
 
+## 2026-11-12 (SKUs are filed under a material type) - one column to drop
+
+SKUs used to be filed under an item type. They are now filed under a **material type**, a master
+of its own, and the link to the item type is gone from the SKU.
+
+The item type master itself stays: sub items are still filed under it, and nothing there changed.
+
+| What | How |
+|---|---|
+| `material_type_master` | New table, created by `ddl-auto=update` |
+| `sku_master.material_type_id` | New column, added by `ddl-auto=update` |
+| `sku_master.item_type_id` | **Left behind** - `ddl-auto` never drops a column |
+
+The old column is harmless where it sits - nothing reads or writes it any more - but it keeps a
+foreign key to `item_type_master`, which will stop that master being tidied up later and will
+confuse anyone reading the table. Drop it once per database:
+
+```sql
+alter table sku_master drop foreign key FKk98cyvpiaon3hq5cj8tb0c1pt;
+alter table sku_master drop column item_type_id;
+```
+
+The constraint name is Hibernate's own and differs per database, so check it first rather than
+copying the one above:
+
+```sql
+select constraint_name from information_schema.key_column_usage
+where table_schema = database() and table_name = 'sku_master' and column_name = 'item_type_id';
+```
+
+A database that is being emptied and rebuilt needs none of this - the table comes back from the
+entities with only the new column.
+
+### Checking it worked
+
+```sql
+select column_name from information_schema.columns
+where table_schema = database() and table_name = 'sku_master' and column_name like '%type_id';
+```
+
+`material_type_id` and `loom_type_id` should be there, and `item_type_id` should not.
+
 ## Checking it worked
 
 ```sql
