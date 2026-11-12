@@ -12,9 +12,8 @@ public record PurchaseOrderResponse(
         Long id,
         String uid,
         String poNo,
-        String srUid,
-        String srNo,
-        String buyerOrderNo,
+        /** Every SR order this one covers, in the order its lines first name them. */
+        List<String> srNos,
         String vendor,
         String vendorUid,
         String vendorCode,

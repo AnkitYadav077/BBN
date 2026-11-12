@@ -223,15 +223,24 @@ public class PurchaseOrderService extends BaseService {
 
     @Transactional
     public PurchaseOrderResponse create(PurchaseOrderCreateRequest request) {
-        // hold the SR order until this transaction ends, so two orders cut at the same moment
-        // cannot both read the same balance and both pass the check below
-        purchaseOrderRepository.lockSrOrder(request.srOrderUid())
-                .orElseThrow(() -> new ResourceNotFoundException("SR order", "uid", request.srOrderUid()));
-        SROrder srOrder = srOrderRepository.findByUid(request.srOrderUid())
-                .orElseThrow(() -> new ResourceNotFoundException("SR order", "uid", request.srOrderUid()));
+        // Every SR order this request buys for, held until the transaction ends so two orders
+        // cut at the same moment cannot both read the same balance and both pass the check.
+        // Sorted, because two saves that overlap on two SR orders would otherwise be able to
+        // take the same pair of locks in opposite orders and deadlock each other.
+        List<String> srOrderUids = request.items().stream()
+                .map(PurchaseOrderItemRequest::srOrderUid)
+                .distinct()
+                .sorted()
+                .toList();
+        Map<String, SROrder> srOrders = new LinkedHashMap<>();
+        for (String srOrderUid : srOrderUids) {
+            purchaseOrderRepository.lockSrOrder(srOrderUid)
+                    .orElseThrow(() -> new ResourceNotFoundException("SR order", "uid", srOrderUid));
+            srOrders.put(srOrderUid, srOrderRepository.findByUid(srOrderUid)
+                    .orElseThrow(() -> new ResourceNotFoundException("SR order", "uid", srOrderUid)));
+        }
 
         PurchaseOrder po = new PurchaseOrder();
-        po.setSrOrder(srOrder);
         po.setPoDate(request.poDate());
         po.setPoNo(nextPoNo(po.getPoDate()));
         po.setVendor(findVendor(request.vendorUid()));
@@ -244,12 +253,12 @@ public class PurchaseOrderService extends BaseService {
         po.setRemarks(request.remarks());
 
         validateDates(request.deliveryStartDate(), request.deliveryEndDate());
-        buildItems(po, request, srOrder);
+        buildItems(po, request, srOrders);
 
         PurchaseOrder saved = purchaseOrderRepository.save(po);
         auditService.recordCreate(RESOURCE, saved.getUid(), describe(saved));
-        log.info("Purchase order created: uid={}, poNo={}, srOrder={}, vendor={}, lines={}",
-                saved.getUid(), saved.getPoNo(), srOrder.getUid(), saved.getVendor().getUid(),
+        log.info("Purchase order created: uid={}, poNo={}, srOrders={}, vendor={}, lines={}",
+                saved.getUid(), saved.getPoNo(), srOrderUids, saved.getVendor().getUid(),
                 saved.getItems().size());
 
         return toResponse(saved);
@@ -262,37 +271,48 @@ public class PurchaseOrderService extends BaseService {
      * Two lines of the same request asking for the same material are added together before the
      * check, so they cannot slip past it one at a time.
      */
-    private void buildItems(PurchaseOrder po, PurchaseOrderCreateRequest request, SROrder srOrder) {
-        Map<String, PoRequirementLineResponse> requirements = new LinkedHashMap<>();
-        for (MaterialType type : MaterialType.values()) {
-            requirements.putAll(requirementLines(srOrder.getUid(), type));
-        }
-        if (requirements.isEmpty()) {
-            throw new BadRequestException("SR order " + SROrder.ION_PREFIX + srOrder.getIon()
-                    + " has nothing to buy: it has no approved BOM to work from");
+    private void buildItems(PurchaseOrder po, PurchaseOrderCreateRequest request,
+                            Map<String, SROrder> srOrders) {
+        // what each SR order still needs, kept apart: the same yarn on two SR orders is two
+        // requirements with two balances, and a line comes off its own
+        Map<String, Map<String, PoRequirementLineResponse>> bySrOrder = new LinkedHashMap<>();
+        for (SROrder srOrder : srOrders.values()) {
+            Map<String, PoRequirementLineResponse> requirements = new LinkedHashMap<>();
+            for (MaterialType type : MaterialType.values()) {
+                requirements.putAll(requirementLines(srOrder.getUid(), type));
+            }
+            if (requirements.isEmpty()) {
+                throw new BadRequestException("SR order " + SROrder.ION_PREFIX + srOrder.getIon()
+                        + " has nothing to buy: it has no approved BOM to work from");
+            }
+            bySrOrder.put(srOrder.getUid(), requirements);
         }
 
-        // everything this request asks for, per requirement row
-        Map<String, BigDecimal> asked = new LinkedHashMap<>();
+        // everything this request asks for, per SR order and requirement row
+        Map<Asked, BigDecimal> asked = new LinkedHashMap<>();
         for (PurchaseOrderItemRequest line : request.items()) {
-            PoRequirementLineResponse requirement = match(requirements, line);
-            asked.merge(keyOf(requirement), line.qty(), BigDecimal::add);
+            PoRequirementLineResponse requirement = match(requirementsFor(bySrOrder, line), line);
+            asked.merge(new Asked(line.srOrderUid(), keyOf(requirement)), line.qty(), BigDecimal::add);
         }
 
-        for (Map.Entry<String, BigDecimal> entry : asked.entrySet()) {
-            PoRequirementLineResponse requirement = requirements.get(entry.getKey());
+        for (Map.Entry<Asked, BigDecimal> entry : asked.entrySet()) {
+            Asked key = entry.getKey();
+            PoRequirementLineResponse requirement = bySrOrder.get(key.srOrderUid()).get(key.requirement());
             if (entry.getValue().compareTo(requirement.balance()) > 0) {
-                throw new BadRequestException(("Cannot order %s of %s: only %s left to order"
-                        + " (required %s, already ordered %s)").formatted(
+                SROrder srOrder = srOrders.get(key.srOrderUid());
+                throw new BadRequestException(("Cannot order %s of %s on %s%s: only %s left to"
+                        + " order (required %s, already ordered %s)").formatted(
                         plain(entry.getValue()), describeRequirement(requirement),
+                        SROrder.ION_PREFIX, srOrder.getIon(),
                         plain(requirement.balance()), plain(requirement.required()),
                         plain(requirement.ordered())));
             }
         }
 
         for (PurchaseOrderItemRequest line : request.items()) {
-            PoRequirementLineResponse requirement = match(requirements, line);
+            PoRequirementLineResponse requirement = match(requirementsFor(bySrOrder, line), line);
             PurchaseOrderItem item = new PurchaseOrderItem();
+            item.setSrOrder(srOrders.get(line.srOrderUid()));
             MaterialType type = MaterialType.valueOf(requirement.materialType());
             item.setMaterialType(type);
             switch (type) {
@@ -317,6 +337,24 @@ public class PurchaseOrderService extends BaseService {
             item.setGstPercent(line.gstPercent());
             po.addItem(item);
         }
+    }
+
+    /** One requirement row of one SR order: what the over-ordering check adds up against. */
+    private record Asked(String srOrderUid, String requirement) {
+    }
+
+    /**
+     * The requirements of the SR order a line names. A line naming one the request never locked
+     * is a mistake worth catching here rather than reading as an empty requirement list.
+     */
+    private static Map<String, PoRequirementLineResponse> requirementsFor(
+            Map<String, Map<String, PoRequirementLineResponse>> bySrOrder,
+            PurchaseOrderItemRequest line) {
+        Map<String, PoRequirementLineResponse> requirements = bySrOrder.get(line.srOrderUid());
+        if (requirements == null) {
+            throw new ResourceNotFoundException("SR order", "uid", line.srOrderUid());
+        }
+        return requirements;
     }
 
     /**
@@ -624,8 +662,10 @@ public class PurchaseOrderService extends BaseService {
             amount = amount.add(lineAmount);
             gstAmount = gstAmount.add(lineGst);
 
+            SROrder lineSr = line.getSrOrder();
             items.add(new PurchaseOrderItemResponse(
-                    line.getUid(), line.materialName(), line.materialUid(),
+                    line.getUid(), lineSr.getUid(), SROrder.ION_PREFIX + lineSr.getIon(),
+                    lineSr.getBuyerOrderNo(), line.materialName(), line.materialUid(),
                     line.getMaterialType().name(), line.getColour(), line.getUnitName(),
                     line.getPstage() == null ? null : line.getPstage().getPstageName(),
                     line.getPstage() == null ? null : line.getPstage().getUid(),
@@ -635,11 +675,10 @@ public class PurchaseOrderService extends BaseService {
                     materialsOf(line)));
         }
 
-        SROrder sr = po.getSrOrder();
+        List<String> srNos = items.stream().map(PurchaseOrderItemResponse::srNo).distinct().toList();
         VendorMaster vendor = po.getVendor();
         return new PurchaseOrderResponse(
-                po.getId(), po.getUid(), po.getPoNo(),
-                sr.getUid(), SROrder.ION_PREFIX + sr.getIon(), sr.getBuyerOrderNo(),
+                po.getId(), po.getUid(), po.getPoNo(), srNos,
                 vendor.getSupplierName(), vendor.getUid(), vendor.getCode(),
                 po.getPoDate(), po.getDeliveryStartDate(), po.getDeliveryEndDate(),
                 po.getPurchaseConcern() == null ? null : po.getPurchaseConcern().getUsername(),

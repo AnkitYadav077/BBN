@@ -28,11 +28,11 @@ erDiagram
     SR_ORDER ||--o{ ORDERED_ITEM : "sr_order_id"
     PLANT_UNIT_MASTER ||--o{ PURCHASE_ORDER : "deliver_to_id"
     USER_MASTER ||--o{ PURCHASE_ORDER : "purchase_concern_id"
-    SR_ORDER ||--o{ PURCHASE_ORDER : "sr_order_id"
     VENDOR_MASTER ||--o{ PURCHASE_ORDER : "vendor_id"
     ACCESSORIES_MASTER ||--o{ PURCHASE_ORDER_ITEM : "accessories_id"
     PSTAGE_MASTER ||--o{ PURCHASE_ORDER_ITEM : "pstage_id"
     PURCHASE_ORDER ||--o{ PURCHASE_ORDER_ITEM : "purchase_order_id"
+    SR_ORDER ||--o{ PURCHASE_ORDER_ITEM : "sr_order_id"
     SUB_ITEM_MASTER ||--o{ PURCHASE_ORDER_ITEM : "sub_item_id"
     YARN_MASTER ||--o{ PURCHASE_ORDER_ITEM : "yarn_id"
     PURCHASE_ORDER_ITEM ||--o{ PURCHASE_ORDER_ITEM_MATERIAL : "purchase_order_item_id"
@@ -337,7 +337,6 @@ erDiagram
         bigint last_modified_by_id FK
         bigint deliver_to_id FK
         bigint purchase_concern_id FK
-        bigint sr_order_id FK
         bigint vendor_id FK
     }
     PURCHASE_ORDER_ITEM {
@@ -350,15 +349,16 @@ erDiagram
         enum material_type
         decimal qty
         decimal rate
+        enum sub_item_type
         varchar(50) unit_name
         bigint created_by_id FK
         bigint last_modified_by_id FK
         bigint accessories_id FK
         bigint pstage_id FK
         bigint purchase_order_id FK
+        bigint sr_order_id FK
         bigint sub_item_id FK
         bigint yarn_id FK
-        enum sub_item_type
     }
     PURCHASE_ORDER_ITEM_MATERIAL {
         bigint id PK

@@ -364,7 +364,7 @@ either.
 ### `materialStatus[]` - what has been bought against each material
 
 Below the totals, the same materials again - this time beside the purchase orders cut for them
-(see [PurchaseOrderAPIDOCS.md](YarnPurchaseOrderAPIDOCS.md)).
+(see [PurchaseOrderAPIDOCS.md](PurchaseOrderAPIDOCS.md)).
 
 **One row per purchase order, not per material.** 180 Kg bought from four vendors is four rows,
 each naming its own order and what was bought on it, with the material and the required quantity
@@ -373,7 +373,7 @@ repeated on all four.
 For a **sub item** the split goes one finer: a row per order *and per way it was bought*. One
 order that job worked 120 and bought 80 of the same sub item gives two rows, both naming that
 one order, because they are two different things being bought rather than one of 200. See
-[YarnPurchaseOrderAPIDOCS.md](YarnPurchaseOrderAPIDOCS.md#sub-items-bought-or-sent-out-to-be-made).
+[PurchaseOrderAPIDOCS.md](PurchaseOrderAPIDOCS.md#sub-items-bought-or-sent-out-to-be-made).
 
 ```json
 "materialStatus": [

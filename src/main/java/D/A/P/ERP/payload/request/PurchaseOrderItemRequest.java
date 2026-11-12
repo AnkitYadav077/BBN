@@ -21,6 +21,10 @@ import java.math.BigDecimal;
  */
 public record PurchaseOrderItemRequest(
 
+        /** Which SR order this line buys for. Lines of one order may name different ones. */
+        @NotBlank @Size(min = 1, max = 64)
+        String srOrderUid,
+
         @NotBlank @Size(min = 1, max = 64)
         String materialUid,
 

@@ -272,8 +272,8 @@ class SubItemJobWorkTest {
     void refusesJobWorkOrPurchaseOnAYarnLine() {
         // the cone reaches the order through the canvas's BOM, so there is a yarn line to try
         assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorUid, null, null, null, null, null, null,
-                List.of(new PurchaseOrderItemRequest(coneUid, colourName, null, null, "JOB_WORK",
+                vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(orderUid, coneUid, colourName, null, null, "JOB_WORK",
                         new BigDecimal("10"), null, null)))))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("subItemType is only for a sub item, not for yarn");
@@ -282,8 +282,8 @@ class SubItemJobWorkTest {
     @Test
     void leavesSubItemTypeEmptyOnAYarnLine() {
         PurchaseOrderResponse po = purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorUid, null, null, null, null, null, null,
-                List.of(new PurchaseOrderItemRequest(coneUid, colourName, null, null, null,
+                vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(orderUid, coneUid, colourName, null, null, null,
                         new BigDecimal("10"), null, null))));
 
         assertThat(po.items().getFirst().subItemType()).isNull();
@@ -313,10 +313,10 @@ class SubItemJobWorkTest {
     void splitsOneOrderThatBoughtTheSameSubItemBothWays() {
         // 120 sent out and 80 bought, on one purchase order
         purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorUid, null, null, null, null, null, null,
-                List.of(new PurchaseOrderItemRequest(canvasUid, colourName, unitName, null,
+                vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(orderUid, canvasUid, colourName, unitName, null,
                                 "JOB_WORK", new BigDecimal("120"), null, null),
-                        new PurchaseOrderItemRequest(canvasUid, colourName, unitName, null,
+                        new PurchaseOrderItemRequest(orderUid, canvasUid, colourName, unitName, null,
                                 "PURCHASE", new BigDecimal("80"), null, null))));
         flush();
 
@@ -355,8 +355,8 @@ class SubItemJobWorkTest {
 
     private PurchaseOrderResponse cut(String materialUid, String qty, String subItemType) {
         return purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorUid, null, null, null, null, null, null,
-                List.of(new PurchaseOrderItemRequest(materialUid, colourName, unitName, null,
+                vendorUid, null, null, null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(orderUid, materialUid, colourName, unitName, null,
                         subItemType, new BigDecimal(qty), null, null))));
     }
 

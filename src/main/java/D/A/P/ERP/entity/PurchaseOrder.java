@@ -53,10 +53,6 @@ public class PurchaseOrder extends BaseEntity {
     private String poNo;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "sr_order_id", nullable = false)
-    private SROrder srOrder;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "vendor_id", nullable = false)
     private VendorMaster vendor;
 

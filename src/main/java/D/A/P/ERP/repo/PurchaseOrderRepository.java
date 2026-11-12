@@ -16,25 +16,34 @@ import java.util.Optional;
 public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Long> {
 
     // one list only: items is the bag, so the rest are plain links fetched alongside it
-    @EntityGraph(attributePaths = {"srOrder", "srOrder.buyer", "vendor", "purchaseConcern",
-            "deliverTo", "items", "items.yarn", "items.subItem", "items.accessories",
-            "items.pstage"})
+    @EntityGraph(attributePaths = {"vendor", "purchaseConcern", "deliverTo", "items",
+            "items.srOrder", "items.srOrder.buyer", "items.yarn", "items.subItem",
+            "items.accessories", "items.pstage"})
     Optional<PurchaseOrder> findByUid(String uid);
 
-    @EntityGraph(attributePaths = {"srOrder", "srOrder.buyer", "vendor", "purchaseConcern",
-            "deliverTo", "items", "items.yarn", "items.subItem", "items.accessories",
-            "items.pstage"})
+    @EntityGraph(attributePaths = {"vendor", "purchaseConcern", "deliverTo", "items",
+            "items.srOrder", "items.srOrder.buyer", "items.yarn", "items.subItem",
+            "items.accessories", "items.pstage"})
     @Override
     List<PurchaseOrder> findAll();
 
-    @EntityGraph(attributePaths = {"srOrder", "srOrder.buyer", "vendor", "purchaseConcern",
-            "deliverTo", "items", "items.yarn", "items.subItem", "items.accessories",
-            "items.pstage"})
+    /**
+     * Every purchase order with at least one line buying for this SR order. One order can cover
+     * several SR orders, so it is the lines that are asked rather than the order.
+     */
+    @EntityGraph(attributePaths = {"vendor", "purchaseConcern", "deliverTo", "items",
+            "items.srOrder", "items.srOrder.buyer", "items.yarn", "items.subItem",
+            "items.accessories", "items.pstage"})
+    @Query("""
+            select distinct p from PurchaseOrder p
+            join p.items i
+            where i.srOrder.uid = :srOrderUid
+            """)
     List<PurchaseOrder> findBySrOrderUid(String srOrderUid);
 
-    @EntityGraph(attributePaths = {"srOrder", "srOrder.buyer", "vendor", "purchaseConcern",
-            "deliverTo", "items", "items.yarn", "items.subItem", "items.accessories",
-            "items.pstage"})
+    @EntityGraph(attributePaths = {"vendor", "purchaseConcern", "deliverTo", "items",
+            "items.srOrder", "items.srOrder.buyer", "items.yarn", "items.subItem",
+            "items.accessories", "items.pstage"})
     List<PurchaseOrder> findByApproved(boolean approved);
 
     /**
@@ -75,7 +84,7 @@ public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, Lo
             left join fetch i.yarn
             left join fetch i.subItem
             left join fetch i.accessories
-            where po.srOrder.uid = :srOrderUid
+            where i.srOrder.uid = :srOrderUid
             """)
     List<PurchaseOrderItem> findLinesBySrOrder(String srOrderUid);
 

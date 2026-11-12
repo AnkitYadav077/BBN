@@ -281,6 +281,7 @@ POST /api/v1/purchase-orders
   "remarks": "Shade card with first lot",
   "items": [
     {
+      "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
       "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
       "colour": "Black",
       "unit": "KG",

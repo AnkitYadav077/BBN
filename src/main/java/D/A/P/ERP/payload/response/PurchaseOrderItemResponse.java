@@ -11,6 +11,9 @@ import java.util.List;
  */
 public record PurchaseOrderItemResponse(
         String uid,
+        String srUid,
+        String srNo,
+        String buyerOrderNo,
         String material,
         String materialUid,
         String materialType,

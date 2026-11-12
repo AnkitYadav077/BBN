@@ -215,7 +215,7 @@ class PurchaseOrderTest {
     void addsUpTwoLinesOfOneRequestBeforeCheckingThem() {
         // 100 and 100 are each under the 180, but together they are not
         assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorAUid, null, null, null, null, null, null,
+                vendorAUid, null, null, null, null, null, null,
                 List.of(item(sharedYarnUid, "100"), item(sharedYarnUid, "100")))))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("only 180 left to order");
@@ -248,7 +248,7 @@ class PurchaseOrderTest {
     @Test
     void refusesAnEndDateBeforeItsStart() {
         assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorAUid, null, LocalDate.now().plusDays(10),
+                vendorAUid, null, LocalDate.now().plusDays(10),
                 LocalDate.now().plusDays(5), null, null, null,
                 List.of(item(sharedYarnUid, "10")))))
                 .isInstanceOf(BadRequestException.class)
@@ -274,8 +274,8 @@ class PurchaseOrderTest {
     @Test
     void givesTheAmountWithAndWithoutTax() {
         PurchaseOrderResponse po = purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorAUid, LocalDate.now(), null, null, null, null, "first lot",
-                List.of(new PurchaseOrderItemRequest(sharedYarnUid, colourName, null, null, null,
+                vendorAUid, LocalDate.now(), null, null, null, null, "first lot",
+                List.of(new PurchaseOrderItemRequest(orderUid, sharedYarnUid, colourName, null, null, null,
                         new BigDecimal("12"), new BigDecimal("100"), new BigDecimal("18")))));
 
         assertThat(po.items()).singleElement().satisfies(line -> {
@@ -320,7 +320,6 @@ class PurchaseOrderTest {
     void growsPastSixDigitsRatherThanRunningOut() {
         // park an order on the last six digit number, the way the millionth would leave things
         PurchaseOrder last = new PurchaseOrder();
-        last.setSrOrder(srOrderRepository.findByUid(orderUid).orElseThrow());
         last.setVendor(vendorRepository.findByUid(vendorAUid).orElseThrow());
         last.setPoNo("PO/" + expectedFinancialYear() + "/999999");
         purchaseOrderRepository.saveAndFlush(last);
@@ -335,8 +334,8 @@ class PurchaseOrderTest {
     void doesNotTakeTheNumberFromTheOrdersBuyerPo() {
         PurchaseOrderResponse po = cut(vendorAUid, sharedYarnUid, "10");
 
-        // the buyer's PO is carried through, but it is not the purchase order's own number
-        assertThat(po.buyerOrderNo()).isEqualTo("PO-TEST");
+        // the buyer's PO is carried through on each line, but is not the order's own number
+        assertThat(po.items().getFirst().buyerOrderNo()).isEqualTo("PO-TEST");
         assertThat(po.poNo()).isNotEqualTo("PO-TEST");
     }
 
@@ -379,7 +378,7 @@ class PurchaseOrderTest {
     @Test
     void saysWhenEachOrderWasCut() {
         purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorAUid, LocalDate.now().minusDays(3), null, null, null, null, null,
+                vendorAUid, LocalDate.now().minusDays(3), null, null, null, null, null,
                 List.of(item(sharedYarnUid, "80"))));
         flush();
 
@@ -445,14 +444,14 @@ class PurchaseOrderTest {
 
     private PurchaseOrderResponse cut(String vendorUid, String materialUid, String qty) {
         return purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                orderUid, vendorUid, null, null, null, null, null, null,
+                vendorUid, null, null, null, null, null, null,
                 List.of(item(materialUid, qty))));
     }
 
     private PurchaseOrderItemRequest item(String materialUid, String qty) {
         // the colour comes from the yarn master, and no unit was set, so the requirement row has
         // that colour and no unit - both have to be sent back exactly as they came
-        return new PurchaseOrderItemRequest(materialUid, colourName, null, null, null,
+        return new PurchaseOrderItemRequest(orderUid, materialUid, colourName, null, null, null,
                 new BigDecimal(qty), null, null);
     }
 

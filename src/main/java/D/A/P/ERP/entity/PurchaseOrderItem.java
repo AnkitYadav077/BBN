@@ -51,6 +51,18 @@ public class PurchaseOrderItem extends BaseEntity {
     @JoinColumn(name = "purchase_order_id", nullable = false)
     private PurchaseOrder purchaseOrder;
 
+    /**
+     * Which SR order this line is buying for.
+     * <p>
+     * It is on the line rather than on the order because one save is one purchase order number,
+     * and a save can cover several SR orders at once - the screen lets a buyer work through
+     * SR-1, SR-2 and SR-3 and then save the lot. Every line still names exactly one SR order, so
+     * the balance it comes off is never in doubt.
+     */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "sr_order_id", nullable = false)
+    private SROrder srOrder;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private MaterialType materialType;
