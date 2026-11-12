@@ -388,11 +388,286 @@ All three are worked out from `qty`, `rate` and `gstPercent`, rounded to 2 decim
 
 | Status | When | `message` |
 |---|---|---|
-| 400 | More than the requirement has left | `Cannot order 181 of 2/6 jute (Black) KG: only 180 left to order (required 180, already ordered 0)` |
+| 400 | More than the requirement has left. The SR order is named, because one save can cover several | `Cannot order 181 of 2/6 jute (Black) KG on SR-1: only 180 left to order (required 180, already ordered 0)` |
 | 400 | A material the order does not need | `This SR order does not need material 01M... in colour Black and unit KG. Send the materialUid, colour and unit exactly as the requirements call gave them.` |
 | 400 | The SR order has no approved BOM | `SR order SR-1 has nothing to buy: it has no approved BOM to work from` |
 | 400 | The end date is before the start | `deliveryEndDate cannot be before deliveryStartDate` |
 | 404 | No SR order, vendor, user, plant unit or stage with that uid | `Vendor not found with uid: NOPE123` |
+
+---
+
+## 2a. Two walkthroughs, end to end
+
+The same call does both. What tells them apart is only how many SR orders the lines name, so
+these two are worth reading side by side.
+
+### One SR order at a time - the ordinary case
+
+Buying 12 Kg of one yarn for SR-1, from one supplier.
+
+**Request**
+
+```
+POST /api/v1/purchase-orders
+```
+
+```json
+{
+  "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+  "poDate": "2026-11-12",
+  "deliveryStartDate": "2026-11-18",
+  "deliveryEndDate": "2026-11-25",
+  "purchaseConcernUid": "01M6862WR5F0EWFR5P3K1D8T80",
+  "deliverToUid": "01M6862WR5F0EWFR5P3K1D8T81",
+  "remarks": "Shade card with first lot",
+  "items": [
+    {
+      "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
+      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+      "colour": "Black",
+      "unit": "KG",
+      "qty": 12,
+      "rate": 100,
+      "gstPercent": 18
+    }
+  ]
+}
+```
+
+**Response: `201 Created`**
+
+```json
+{
+  "id": 1,
+  "uid": "01M6863E0HQ2WYQ1VHM4N2PX8D",
+  "poNo": "PO/2627/000001",
+  "srNos": ["SR-1"],
+  "vendor": "Acme Yarns",
+  "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+  "vendorCode": "V-001",
+  "poDate": "2026-11-12",
+  "deliveryStartDate": "2026-11-18",
+  "deliveryEndDate": "2026-11-25",
+  "purchaseConcern": "Kashyap",
+  "purchaseConcernUid": "01M6862WR5F0EWFR5P3K1D8T80",
+  "deliverTo": "The Shivalika Rugs - Head Office",
+  "deliverToUid": "01M6862WR5F0EWFR5P3K1D8T81",
+  "remarks": "Shade card with first lot",
+  "isApprove": false,
+  "items": [
+    {
+      "uid": "01M6863E0HQ2WYQ1VHM4N2PX8E",
+      "srUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
+      "srNo": "SR-1",
+      "buyerOrderNo": "201151",
+      "material": "2/6 jute",
+      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+      "materialType": "YARN",
+      "colour": "Black",
+      "unit": "KG",
+      "pstage": null,
+      "pstageUid": null,
+      "subItemType": null,
+      "qty": 12.0000,
+      "rate": 100.0000,
+      "gstPercent": 18.00,
+      "amount": 1200.00,
+      "gstAmount": 216.00,
+      "totalAmount": 1416.00,
+      "materials": []
+    }
+  ],
+  "amount": 1200.00,
+  "gstAmount": 216.00,
+  "totalAmount": 1416.00,
+  "createdDate": "2026-11-12T18:33:58",
+  "lastModifiedDate": null
+}
+```
+
+`srNos` has one entry, because the save covered one SR order. Everything else reads as it always
+did.
+
+### Several SR orders in one save - the bulk case
+
+The buyer worked through SR-1, then SR-2, then SR-3 without saving, and pressed save once. The
+call is **the same call**: one request, with the lines naming different SR orders.
+
+**Request**
+
+```
+POST /api/v1/purchase-orders
+```
+
+```json
+{
+  "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+  "poDate": "2026-11-12",
+  "deliveryStartDate": "2026-11-18",
+  "deliveryEndDate": "2026-11-25",
+  "remarks": "Three orders, one lot",
+  "items": [
+    {
+      "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
+      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+      "colour": "Black",
+      "unit": "KG",
+      "qty": 80,
+      "rate": 100,
+      "gstPercent": 18
+    },
+    {
+      "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX9",
+      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+      "colour": "Black",
+      "unit": "KG",
+      "qty": 100,
+      "rate": 100,
+      "gstPercent": 18
+    },
+    {
+      "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPY0",
+      "materialUid": "01M6862X3QBT7VZVB1S0782G1R",
+      "colour": "Natural",
+      "unit": "KG",
+      "qty": 30,
+      "rate": 90,
+      "gstPercent": 18
+    }
+  ]
+}
+```
+
+Note what is **not** repeated: the vendor, the dates, the remarks. Those are the order's, filled
+in once. Only `srOrderUid` varies line by line.
+
+**Response: `201 Created`**
+
+```json
+{
+  "id": 2,
+  "uid": "01M6863E0HQ2WYQ1VHM4N2PX9A",
+  "poNo": "PO/2627/000002",
+  "srNos": ["SR-1", "SR-2", "SR-3"],
+  "vendor": "Acme Yarns",
+  "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+  "vendorCode": "V-001",
+  "poDate": "2026-11-12",
+  "deliveryStartDate": "2026-11-18",
+  "deliveryEndDate": "2026-11-25",
+  "purchaseConcern": null,
+  "purchaseConcernUid": null,
+  "deliverTo": null,
+  "deliverToUid": null,
+  "remarks": "Three orders, one lot",
+  "isApprove": false,
+  "items": [
+    {
+      "uid": "01M6863E0HQ2WYQ1VHM4N2PX9B",
+      "srUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
+      "srNo": "SR-1",
+      "buyerOrderNo": "201151",
+      "material": "2/6 jute",
+      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+      "materialType": "YARN",
+      "colour": "Black",
+      "unit": "KG",
+      "pstage": null,
+      "pstageUid": null,
+      "subItemType": null,
+      "qty": 80.0000,
+      "rate": 100.0000,
+      "gstPercent": 18.00,
+      "amount": 8000.00,
+      "gstAmount": 1440.00,
+      "totalAmount": 9440.00,
+      "materials": []
+    },
+    {
+      "uid": "01M6863E0HQ2WYQ1VHM4N2PX9C",
+      "srUid": "01M6863DZ2PPWRP53DJ3S9YPX9",
+      "srNo": "SR-2",
+      "buyerOrderNo": "201152",
+      "material": "2/6 jute",
+      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+      "materialType": "YARN",
+      "colour": "Black",
+      "unit": "KG",
+      "pstage": null,
+      "pstageUid": null,
+      "subItemType": null,
+      "qty": 100.0000,
+      "rate": 100.0000,
+      "gstPercent": 18.00,
+      "amount": 10000.00,
+      "gstAmount": 1800.00,
+      "totalAmount": 11800.00,
+      "materials": []
+    },
+    {
+      "uid": "01M6863E0HQ2WYQ1VHM4N2PX9D",
+      "srUid": "01M6863DZ2PPWRP53DJ3S9YPY0",
+      "srNo": "SR-3",
+      "buyerOrderNo": "201153",
+      "material": "2/6 cotton",
+      "materialUid": "01M6862X3QBT7VZVB1S0782G1R",
+      "materialType": "YARN",
+      "colour": "Natural",
+      "unit": "KG",
+      "pstage": null,
+      "pstageUid": null,
+      "subItemType": null,
+      "qty": 30.0000,
+      "rate": 90.0000,
+      "gstPercent": 18.00,
+      "amount": 2700.00,
+      "gstAmount": 486.00,
+      "totalAmount": 3186.00,
+      "materials": []
+    }
+  ],
+  "amount": 20700.00,
+  "gstAmount": 3726.00,
+  "totalAmount": 24426.00,
+  "createdDate": "2026-11-12T18:40:12",
+  "lastModifiedDate": null
+}
+```
+
+**One number, `PO/2627/000002`, for all three.** `srNos` lists them in the order the lines first
+name them, and every line carries its own `srUid`, `srNo` and `buyerOrderNo`. The three totals at
+the bottom are the whole order's, across every SR order on it.
+
+### The difference in one table
+
+| | One SR order | Several |
+|---|---|---|
+| Endpoint | `POST /api/v1/purchase-orders` | the same |
+| Header | vendor, dates, remarks - once | the same, still once |
+| `srOrderUid` | the same on every line | different per line |
+| `poNo` | one | **still one** |
+| `srNos` | one entry | one per SR order covered |
+| Balance | comes off that SR order | each line off its own |
+| A refusal | nothing saved | **nothing saved, not even the good lines** |
+
+Cutting three one at a time is three saves, so three numbers. Cutting them together is one save,
+so one number. Nothing else changes.
+
+### What a bulk refusal looks like
+
+The check runs per SR order. One line too many and the whole save is refused, with the SR order
+named so the screen can point at the row:
+
+```json
+{
+  "status": 400,
+  "message": "Cannot order 301 of 2/6 jute (Black) KG on SR-2: only 300 left to order (required 300, already ordered 0)",
+  "timestamp": "2026-11-12T18:41:02"
+}
+```
+
+SR-1's and SR-3's lines were fine, and they were not saved either. Fix the one the message names
+and send the whole list again.
 
 ---
 
