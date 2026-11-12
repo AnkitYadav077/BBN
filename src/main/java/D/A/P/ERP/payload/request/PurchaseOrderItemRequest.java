@@ -10,6 +10,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * One material being bought on a purchase order.
@@ -21,9 +22,31 @@ import java.math.BigDecimal;
  */
 public record PurchaseOrderItemRequest(
 
-        /** Which SR order this line buys for. Lines of one order may name different ones. */
+        /** Which SR order this line buys for. Lines of one save may name different ones. */
         @NotBlank @Size(min = 1, max = 64)
         String srOrderUid,
+
+        /**
+         * Which supplier this line is being bought from.
+         * <p>
+         * A purchase order carries one supplier, so a save whose lines name three suppliers is
+         * written as three orders with three numbers - one each. It is on the line so the lot
+         * can go in one request.
+         */
+        @NotBlank @Size(min = 1, max = 64)
+        String vendorUid,
+
+        /**
+         * When this supplier is to deliver. It sits here beside the supplier because the two go
+         * together: a save split across three suppliers is three orders, and each may have been
+         * promised a different week.
+         * <p>
+         * Every line naming the same supplier has to carry the same pair, since they become the
+         * one order's dates. Both are optional; leave them off and the order has none.
+         */
+        LocalDate deliveryStartDate,
+
+        LocalDate deliveryEndDate,
 
         @NotBlank @Size(min = 1, max = 64)
         String materialUid,

@@ -235,8 +235,8 @@ class AccessoriesPurchaseOrderTest {
     @Test
     void refusesJobWorkOrPurchaseOnAnAccessoryLine() {
         assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                vendorUid, null, null, null, null, null, null,
-                List.of(new PurchaseOrderItemRequest(orderUid, cartonUid, null, unitName, null, "PURCHASE",
+                null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(orderUid, vendorUid, null, null, cartonUid, null, unitName, null, "PURCHASE",
                         new BigDecimal("10"), null, null)))))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("subItemType is only for a sub item, not for accessories");
@@ -260,9 +260,9 @@ class AccessoriesPurchaseOrderTest {
     private PurchaseOrderResponse cut(String qty) {
         // an accessory has no colour, so none is sent - exactly as the requirements call gave it
         return purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                vendorUid, null, null, null, null, null, null,
-                List.of(new PurchaseOrderItemRequest(orderUid, cartonUid, null, unitName, null, null,
-                        new BigDecimal(qty), null, null))));
+                null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(orderUid, vendorUid, null, null, cartonUid, null, unitName, null, null,
+                        new BigDecimal(qty), null, null)))).getFirst();
     }
 
     private void flush() {

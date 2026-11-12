@@ -222,7 +222,7 @@ public class PurchaseOrderService extends BaseService {
     // ------------------------------------------------------------------ cutting one
 
     @Transactional
-    public PurchaseOrderResponse create(PurchaseOrderCreateRequest request) {
+    public List<PurchaseOrderResponse> create(PurchaseOrderCreateRequest request) {
         // Every SR order this request buys for, held until the transaction ends so two orders
         // cut at the same moment cannot both read the same balance and both pass the check.
         // Sorted, because two saves that overlap on two SR orders would otherwise be able to
@@ -240,28 +240,52 @@ public class PurchaseOrderService extends BaseService {
                     .orElseThrow(() -> new ResourceNotFoundException("SR order", "uid", srOrderUid)));
         }
 
-        PurchaseOrder po = new PurchaseOrder();
-        po.setPoDate(request.poDate());
-        po.setPoNo(nextPoNo(po.getPoDate()));
-        po.setVendor(findVendor(request.vendorUid()));
-        po.setDeliveryStartDate(request.deliveryStartDate());
-        po.setDeliveryEndDate(request.deliveryEndDate());
-        po.setPurchaseConcern(request.purchaseConcernUid() == null ? null
-                : findUser(request.purchaseConcernUid()));
-        po.setDeliverTo(request.deliverToUid() == null ? null
-                : findPlantUnit(request.deliverToUid()));
-        po.setRemarks(request.remarks());
+        Map<String, Map<String, PoRequirementLineResponse>> bySrOrder = requirementsOf(srOrders);
+        // Checked across the whole request before anything is written, not per supplier: two
+        // suppliers buying the same material for the same SR order still come off the one
+        // balance, so splitting the save between them cannot be a way past the limit.
+        validateNotOverOrdered(request.items(), bySrOrder, srOrders);
 
-        validateDates(request.deliveryStartDate(), request.deliveryEndDate());
-        buildItems(po, request, srOrders);
+        // one order per supplier, in the order the lines first name them
+        Map<String, List<PurchaseOrderItemRequest>> byVendor = new LinkedHashMap<>();
+        for (PurchaseOrderItemRequest line : request.items()) {
+            byVendor.computeIfAbsent(line.vendorUid(), k -> new ArrayList<>()).add(line);
+        }
 
-        PurchaseOrder saved = purchaseOrderRepository.save(po);
-        auditService.recordCreate(RESOURCE, saved.getUid(), describe(saved));
-        log.info("Purchase order created: uid={}, poNo={}, srOrders={}, vendor={}, lines={}",
-                saved.getUid(), saved.getPoNo(), srOrderUids, saved.getVendor().getUid(),
-                saved.getItems().size());
+        // The count is read once and then counted on in memory. Asking the database again for
+        // each order would give the same answer every time, because nothing is flushed until
+        // the transaction ends, and every order of the save would share a number.
+        long count = purchaseOrderRepository.highestPoCount().orElse(0L);
 
-        return toResponse(saved);
+        List<PurchaseOrderResponse> created = new ArrayList<>(byVendor.size());
+        for (Map.Entry<String, List<PurchaseOrderItemRequest>> entry : byVendor.entrySet()) {
+            VendorMaster vendor = findVendor(entry.getKey());
+            DeliveryWindow window = deliveryWindowOf(entry.getValue(), vendor);
+
+            PurchaseOrder po = new PurchaseOrder();
+            po.setPoDate(request.poDate());
+            po.setPoNo(poNo(++count, request.poDate()));
+            po.setVendor(vendor);
+            po.setDeliveryStartDate(window.start());
+            po.setDeliveryEndDate(window.end());
+            po.setPurchaseConcern(request.purchaseConcernUid() == null ? null
+                    : findUser(request.purchaseConcernUid()));
+            po.setDeliverTo(request.deliverToUid() == null ? null
+                    : findPlantUnit(request.deliverToUid()));
+            po.setRemarks(request.remarks());
+            addItems(po, entry.getValue(), bySrOrder, srOrders);
+
+            PurchaseOrder saved = purchaseOrderRepository.save(po);
+            auditService.recordCreate(RESOURCE, saved.getUid(), describe(saved));
+            log.info("Purchase order created: uid={}, poNo={}, srOrders={}, vendor={}, lines={}",
+                    saved.getUid(), saved.getPoNo(), srOrderUids, saved.getVendor().getUid(),
+                    saved.getItems().size());
+            created.add(toResponse(saved));
+        }
+        log.info("Purchase order save finished: orders={}, srOrders={}", created.size(),
+                srOrderUids.size());
+
+        return created;
     }
 
     /**
@@ -271,10 +295,12 @@ public class PurchaseOrderService extends BaseService {
      * Two lines of the same request asking for the same material are added together before the
      * check, so they cannot slip past it one at a time.
      */
-    private void buildItems(PurchaseOrder po, PurchaseOrderCreateRequest request,
-                            Map<String, SROrder> srOrders) {
-        // what each SR order still needs, kept apart: the same yarn on two SR orders is two
-        // requirements with two balances, and a line comes off its own
+    /**
+     * What each SR order of the save still needs, kept apart: the same yarn on two SR orders is
+     * two requirements with two balances, and a line comes off its own.
+     */
+    private Map<String, Map<String, PoRequirementLineResponse>> requirementsOf(
+            Map<String, SROrder> srOrders) {
         Map<String, Map<String, PoRequirementLineResponse>> bySrOrder = new LinkedHashMap<>();
         for (SROrder srOrder : srOrders.values()) {
             Map<String, PoRequirementLineResponse> requirements = new LinkedHashMap<>();
@@ -287,10 +313,21 @@ public class PurchaseOrderService extends BaseService {
             }
             bySrOrder.put(srOrder.getUid(), requirements);
         }
+        return bySrOrder;
+    }
 
-        // everything this request asks for, per SR order and requirement row
+    /**
+     * Refuses a save that would take any SR order past what it needs.
+     * <p>
+     * Every line of the request counts, whichever supplier it names - the balance belongs to the
+     * SR order, not to the supplier, so two suppliers cannot between them buy more of something
+     * than is wanted.
+     */
+    private static void validateNotOverOrdered(List<PurchaseOrderItemRequest> lines,
+                                               Map<String, Map<String, PoRequirementLineResponse>> bySrOrder,
+                                               Map<String, SROrder> srOrders) {
         Map<Asked, BigDecimal> asked = new LinkedHashMap<>();
-        for (PurchaseOrderItemRequest line : request.items()) {
+        for (PurchaseOrderItemRequest line : lines) {
             PoRequirementLineResponse requirement = match(requirementsFor(bySrOrder, line), line);
             asked.merge(new Asked(line.srOrderUid(), keyOf(requirement)), line.qty(), BigDecimal::add);
         }
@@ -308,8 +345,13 @@ public class PurchaseOrderService extends BaseService {
                         plain(requirement.ordered())));
             }
         }
+    }
 
-        for (PurchaseOrderItemRequest line : request.items()) {
+    /** Turns one supplier's share of the request into the lines of its order. */
+    private void addItems(PurchaseOrder po, List<PurchaseOrderItemRequest> lines,
+                          Map<String, Map<String, PoRequirementLineResponse>> bySrOrder,
+                          Map<String, SROrder> srOrders) {
+        for (PurchaseOrderItemRequest line : lines) {
             PoRequirementLineResponse requirement = match(requirementsFor(bySrOrder, line), line);
             PurchaseOrderItem item = new PurchaseOrderItem();
             item.setSrOrder(srOrders.get(line.srOrderUid()));
@@ -551,11 +593,10 @@ public class PurchaseOrderService extends BaseService {
      * Two orders created in the same instant would work out the same count. The unique index on
      * the column is what stops the second being saved, so a number is never repeated even then.
      */
-    private String nextPoNo(java.time.LocalDate poDate) {
-        long next = purchaseOrderRepository.highestPoCount().orElse(0L) + 1;
+    private static String poNo(long count, java.time.LocalDate poDate) {
         return PO_NO_PREFIX
                 + financialYear(poDate == null ? java.time.LocalDate.now() : poDate)
-                + "/" + "%06d".formatted(next);
+                + "/" + "%06d".formatted(count);
     }
 
     /**
@@ -565,6 +606,37 @@ public class PurchaseOrderService extends BaseService {
     private static String financialYear(java.time.LocalDate date) {
         int startYear = date.getMonthValue() >= 4 ? date.getYear() : date.getYear() - 1;
         return "%02d%02d".formatted(startYear % 100, (startYear + 1) % 100);
+    }
+
+    /** One supplier's delivery window, taken from the lines that name it. */
+    private record DeliveryWindow(java.time.LocalDate start, java.time.LocalDate end) {
+    }
+
+    /**
+     * The delivery window one supplier's lines agree on.
+     * <p>
+     * They have to agree, because they are about to become one order with one window. Two lines
+     * for the same supplier asking for different weeks is a mistake on the screen, and picking
+     * one of them would hide it.
+     */
+    private static DeliveryWindow deliveryWindowOf(List<PurchaseOrderItemRequest> lines,
+                                                   VendorMaster vendor) {
+        DeliveryWindow window = new DeliveryWindow(lines.getFirst().deliveryStartDate(),
+                lines.getFirst().deliveryEndDate());
+        for (PurchaseOrderItemRequest line : lines) {
+            if (!Objects.equals(line.deliveryStartDate(), window.start())
+                    || !Objects.equals(line.deliveryEndDate(), window.end())) {
+                throw new BadRequestException("Every line for " + describeVendor(vendor)
+                        + " has to carry the same deliveryStartDate and deliveryEndDate, because"
+                        + " they become the one order's dates");
+            }
+        }
+        validateDates(window.start(), window.end());
+        return window;
+    }
+
+    private static String describeVendor(VendorMaster vendor) {
+        return vendor.getSupplierName() != null ? vendor.getSupplierName() : vendor.getUid();
     }
 
     private static void validateDates(java.time.LocalDate start, java.time.LocalDate end) {

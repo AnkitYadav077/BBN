@@ -18,14 +18,7 @@ import java.util.List;
  */
 public record PurchaseOrderCreateRequest(
 
-        @NotBlank @Size(min = 1, max = 64)
-        String vendorUid,
-
         LocalDate poDate,
-
-        LocalDate deliveryStartDate,
-
-        LocalDate deliveryEndDate,
 
         @Size(min = 1, max = 64)
         String purchaseConcernUid,

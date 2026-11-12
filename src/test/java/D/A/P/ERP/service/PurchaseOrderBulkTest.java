@@ -65,6 +65,7 @@ class PurchaseOrderBulkTest {
     private String srOneUid;
     private String srTwoUid;
     private String vendorUid;
+    private String otherVendorUid;
 
     @BeforeEach
     void fixtures() {
@@ -96,6 +97,10 @@ class PurchaseOrderBulkTest {
         VendorMaster vendor = new VendorMaster();
         vendor.setSupplierName("TestSupplier-" + stamp);
         vendorUid = vendorRepository.save(vendor).getUid();
+
+        VendorMaster other = new VendorMaster();
+        other.setSupplierName("TestOtherSupplier-" + stamp);
+        otherVendorUid = vendorRepository.save(other).getUid();
 
         var bom = bomService.create(new BomCreateRequest(skuUid, "A", null,
                 List.of(new BomYarnRequest(yarnUid, new BigDecimal("1.5"), null, null, null,
@@ -155,6 +160,76 @@ class PurchaseOrderBulkTest {
         assertThat(balance(srOneUid)).isEqualByComparingTo("40");
     }
 
+    // ---------------------------------------------------------------- several suppliers
+
+    @Test
+    void writesOneOrderPerSupplierInASingleSave() {
+        List<PurchaseOrderResponse> orders = cutAll(
+                line(srOneUid, vendorUid, "80"),
+                line(srTwoUid, vendorUid, "100"),
+                line(srOneUid, otherVendorUid, "70"));
+
+        // two suppliers named, so two orders with two numbers
+        assertThat(orders).hasSize(2);
+        assertThat(orders).extracting(PurchaseOrderResponse::poNo).doesNotHaveDuplicates();
+        assertThat(orders).extracting(PurchaseOrderResponse::vendorUid)
+                .containsExactly(vendorUid, otherVendorUid);
+        // the first supplier's order carries both of its SR orders, the second's carries one
+        assertThat(orders.get(0).srNos()).containsExactly("SR-1", "SR-2");
+        assertThat(orders.get(1).srNos()).containsExactly("SR-1");
+    }
+
+    @Test
+    void writesOneOrderWhenEveryLineNamesTheSameSupplier() {
+        assertThat(cutAll(line(srOneUid, vendorUid, "80"), line(srTwoUid, vendorUid, "100")))
+                .hasSize(1);
+    }
+
+    @Test
+    void addsUpBothSuppliersAgainstTheOneBalance() {
+        // 150 is all SR-1 needs, and 80 + 71 is more - split between suppliers or not
+        assertThatThrownBy(() -> cutAll(
+                line(srOneUid, vendorUid, "80"),
+                line(srOneUid, otherVendorUid, "71")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("only 150 left to order");
+    }
+
+    @Test
+    void writesNeitherOrderWhenOneSupplierIsOverOrdered() {
+        assertThatThrownBy(() -> cutAll(
+                line(srOneUid, vendorUid, "80"),
+                line(srTwoUid, otherVendorUid, "301")))
+                .isInstanceOf(BadRequestException.class);
+        flush();
+
+        // the first supplier's lines were fine and still went nowhere
+        assertThat(balance(srOneUid)).isEqualByComparingTo("150");
+        assertThat(balance(srTwoUid)).isEqualByComparingTo("300");
+    }
+
+    @Test
+    void givesEachSupplierItsOwnDeliveryWindow() {
+        List<PurchaseOrderResponse> orders = cutAll(
+                dated(srOneUid, vendorUid, "80", LocalDate.now().plusDays(10), LocalDate.now().plusDays(15)),
+                dated(srOneUid, otherVendorUid, "70", LocalDate.now().plusDays(30), LocalDate.now().plusDays(40)));
+
+        assertThat(orders.get(0).deliveryStartDate()).isEqualTo(LocalDate.now().plusDays(10));
+        assertThat(orders.get(0).deliveryEndDate()).isEqualTo(LocalDate.now().plusDays(15));
+        assertThat(orders.get(1).deliveryStartDate()).isEqualTo(LocalDate.now().plusDays(30));
+        assertThat(orders.get(1).deliveryEndDate()).isEqualTo(LocalDate.now().plusDays(40));
+    }
+
+    @Test
+    void refusesTwoDeliveryWindowsForTheOneSupplier() {
+        // both lines go to the same supplier, so there is no way to honour two windows
+        assertThatThrownBy(() -> cutAll(
+                dated(srOneUid, vendorUid, "80", LocalDate.now().plusDays(10), LocalDate.now().plusDays(15)),
+                dated(srTwoUid, vendorUid, "100", LocalDate.now().plusDays(30), LocalDate.now().plusDays(40))))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("same deliveryStartDate and deliveryEndDate");
+    }
+
     // ---------------------------------------------------------------- what is refused
 
     @Test
@@ -211,14 +286,31 @@ class PurchaseOrderBulkTest {
 
     // ---------------------------------------------------------------- helpers
 
+    /** One supplier, so one order - the tests above all use a single supplier. */
     private PurchaseOrderResponse cut(PurchaseOrderItemRequest... lines) {
+        return cutAll(lines).getFirst();
+    }
+
+    /** Every order the save wrote, which is one per supplier its lines named. */
+    private List<PurchaseOrderResponse> cutAll(PurchaseOrderItemRequest... lines) {
         return purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                vendorUid, null, null, null, null, null, null, List.of(lines)));
+                null, null, null, null, List.of(lines)));
+    }
+
+    private PurchaseOrderItemRequest line(String srOrderUid, String vendor, String qty) {
+        return new PurchaseOrderItemRequest(srOrderUid, vendor, null, null, yarnUid, colourName,
+                null, null, null, new BigDecimal(qty), null, null);
+    }
+
+    private PurchaseOrderItemRequest dated(String srOrderUid, String vendor, String qty,
+                                           LocalDate start, LocalDate end) {
+        return new PurchaseOrderItemRequest(srOrderUid, vendor, start, end, yarnUid, colourName,
+                null, null, null, new BigDecimal(qty), null, null);
     }
 
     private PurchaseOrderItemRequest line(String srOrderUid, String qty) {
         // the yarn carries its own colour and no unit, so that is what the requirement row says
-        return new PurchaseOrderItemRequest(srOrderUid, yarnUid, colourName, null, null, null,
+        return new PurchaseOrderItemRequest(srOrderUid, vendorUid, null, null, yarnUid, colourName, null, null, null,
                 new BigDecimal(qty), null, null);
     }
 

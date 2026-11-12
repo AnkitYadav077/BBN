@@ -372,6 +372,17 @@ where table_schema = database() and column_name like '%type_id'
 `sku_master` should have `item_type_id` and `loom_type_id`; `sub_item_master` should have
 `material_type_id`. Neither should have the other's.
 
+## 2026-11-12 (one save, one order per supplier) - nothing new to run
+
+A save already covered several SR orders. It can now also cover several suppliers, and writes
+**one purchase order per supplier** - as many numbers as there are different suppliers in it.
+
+Nothing moved in the database for this. The supplier and the delivery window moved from the
+request's header onto its lines, which is an API change, not a schema one: the order still
+carries one supplier and one window, exactly as the columns always said.
+
+A database that has not yet had the previous entry applied still needs it.
+
 ## Checking it worked
 
 ```sql

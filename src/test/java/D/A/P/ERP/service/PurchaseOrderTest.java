@@ -215,7 +215,7 @@ class PurchaseOrderTest {
     void addsUpTwoLinesOfOneRequestBeforeCheckingThem() {
         // 100 and 100 are each under the 180, but together they are not
         assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                vendorAUid, null, null, null, null, null, null,
+                null, null, null, null,
                 List.of(item(sharedYarnUid, "100"), item(sharedYarnUid, "100")))))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("only 180 left to order");
@@ -248,9 +248,11 @@ class PurchaseOrderTest {
     @Test
     void refusesAnEndDateBeforeItsStart() {
         assertThatThrownBy(() -> purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                vendorAUid, null, LocalDate.now().plusDays(10),
-                LocalDate.now().plusDays(5), null, null, null,
-                List.of(item(sharedYarnUid, "10")))))
+                null, null, null, null,
+                List.of(new PurchaseOrderItemRequest(orderUid, vendorAUid,
+                        LocalDate.now().plusDays(10), LocalDate.now().plusDays(5),
+                        sharedYarnUid, colourName, null, null, null,
+                        new BigDecimal("10"), null, null)))))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("deliveryEndDate");
     }
@@ -274,9 +276,9 @@ class PurchaseOrderTest {
     @Test
     void givesTheAmountWithAndWithoutTax() {
         PurchaseOrderResponse po = purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                vendorAUid, LocalDate.now(), null, null, null, null, "first lot",
-                List.of(new PurchaseOrderItemRequest(orderUid, sharedYarnUid, colourName, null, null, null,
-                        new BigDecimal("12"), new BigDecimal("100"), new BigDecimal("18")))));
+                LocalDate.now(), null, null, "first lot",
+                List.of(new PurchaseOrderItemRequest(orderUid, vendorAUid, null, null, sharedYarnUid, colourName, null, null, null,
+                        new BigDecimal("12"), new BigDecimal("100"), new BigDecimal("18"))))).getFirst();
 
         assertThat(po.items()).singleElement().satisfies(line -> {
             assertThat(line.amount()).isEqualByComparingTo("1200.00");
@@ -378,7 +380,7 @@ class PurchaseOrderTest {
     @Test
     void saysWhenEachOrderWasCut() {
         purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                vendorAUid, LocalDate.now().minusDays(3), null, null, null, null, null,
+                LocalDate.now().minusDays(3), null, null, null,
                 List.of(item(sharedYarnUid, "80"))));
         flush();
 
@@ -444,14 +446,18 @@ class PurchaseOrderTest {
 
     private PurchaseOrderResponse cut(String vendorUid, String materialUid, String qty) {
         return purchaseOrderService.create(new PurchaseOrderCreateRequest(
-                vendorUid, null, null, null, null, null, null,
-                List.of(item(materialUid, qty))));
+                null, null, null, null,
+                List.of(item(vendorUid, materialUid, qty)))).getFirst();
     }
 
     private PurchaseOrderItemRequest item(String materialUid, String qty) {
+        return item(vendorAUid, materialUid, qty);
+    }
+
+    private PurchaseOrderItemRequest item(String vendorUid, String materialUid, String qty) {
         // the colour comes from the yarn master, and no unit was set, so the requirement row has
         // that colour and no unit - both have to be sent back exactly as they came
-        return new PurchaseOrderItemRequest(orderUid, materialUid, colourName, null, null, null,
+        return new PurchaseOrderItemRequest(orderUid, vendorUid, null, null, materialUid, colourName, null, null, null,
                 new BigDecimal(qty), null, null);
     }
 

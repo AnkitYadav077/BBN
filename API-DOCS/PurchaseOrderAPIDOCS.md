@@ -10,7 +10,7 @@ vendor for some or all of it.
 | # | Method | Path | Purpose |
 |---|---|---|---|
 | 1 | GET | `/api/v1/purchase-orders/requirements/{srOrderUid}?materialType=YARN` | **Start here.** What is left to buy |
-| 2 | POST | `/api/v1/purchase-orders` | **Cut an order - one SR order or several, the same call.** [Single](#single-one-sr-order-per-save) / [Multiple](#multiple-several-sr-orders-in-one-save) / [Several suppliers](#several-suppliers-one-save-each) |
+| 2 | POST | `/api/v1/purchase-orders` | **Cut an order - one SR order or several, the same call.** [Single](#single-one-sr-order-per-save) / [Multiple](#multiple-several-sr-orders-in-one-save) / [Several suppliers](#several-suppliers-one-save-one-order-each) |
 | 3 | GET | `/api/v1/purchase-orders` | All of them |
 | 4 | GET | `/api/v1/purchase-orders/approved` | The approved ones |
 | 5 | GET | `/api/v1/purchase-orders/unapproved` | The ones still waiting |
@@ -270,7 +270,7 @@ orders the lines name:
 |---|---|---|
 | Cut for **one** SR order | every line carries the same `srOrderUid` | [Single](#single-one-sr-order-per-save) |
 | Cut for **several** SR orders in one save | lines carry **different** `srOrderUid` values | [Multiple](#multiple-several-sr-orders-in-one-save) |
-| Buy from **several suppliers** | one call each - an order carries one supplier | [Several suppliers](#several-suppliers-one-save-each) |
+| Buy from **several suppliers** | one call each - an order carries one supplier | [Several suppliers](#several-suppliers-one-save-one-order-each) |
 
 Either way it is one save, so one PO number. Both are written out in full, request and response,
 in section 2a below.
@@ -283,17 +283,16 @@ POST /api/v1/purchase-orders
 
 ```json
 {
-  "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
-  "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
   "poDate": "2026-11-03",
-  "deliveryStartDate": "2026-11-10",
-  "deliveryEndDate": "2026-11-18",
   "purchaseConcernUid": "01M6862WR5F0EWFR5P3K1D8T80",
   "deliverToUid": "01M6862WR5F0EWFR5P3K1D8T81",
   "remarks": "Shade card with first lot",
   "items": [
     {
       "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
+      "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+      "deliveryStartDate": "2026-11-10",
+      "deliveryEndDate": "2026-11-18",
       "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
       "colour": "Black",
       "unit": "KG",
@@ -308,10 +307,7 @@ POST /api/v1/purchase-orders
 
 | Field | Required | Rules |
 |---|---|---|
-| `srOrderUid` | Yes | The SR order being bought for |
-| `vendorUid` | Yes | One vendor per order (see [VendorMasterAPIDOCS.md](VendorMasterAPIDOCS.md)) |
 | `poDate` | No | `yyyy-MM-dd` |
-| `deliveryStartDate` / `deliveryEndDate` | No | `yyyy-MM-dd`. The end cannot be before the start |
 | `purchaseConcernUid` | No | `uid` of a user - who in the office is placing it |
 | `deliverToUid` | No | `uid` of a plant unit - where the goods go |
 | `remarks` | No | Up to 500 characters |
@@ -321,6 +317,9 @@ POST /api/v1/purchase-orders
 
 | Field | Required | Rules |
 |---|---|---|
+| `srOrderUid` | Yes | The SR order **this line** buys for. Lines of one save may name different ones |
+| `vendorUid` | Yes | The supplier **this line** buys from. Lines of one save may name different ones, and **one order comes back per supplier** (see [VendorMasterAPIDOCS.md](VendorMasterAPIDOCS.md)) |
+| `deliveryStartDate` / `deliveryEndDate` | No | `yyyy-MM-dd`. Every line naming the same supplier must carry the **same pair**, since they become that order's dates. The end cannot be before the start |
 | `materialUid` | Yes | From the requirement row |
 | `colour` | No | **From the requirement row, unchanged.** Leave out when that row's colour was `null` |
 | `unit` | No | **From the requirement row, unchanged.** Leave out when that row's unit was `null` |
@@ -656,115 +655,73 @@ in once. Only `srOrderUid` varies line by line.
 name them, and every line carries its own `srUid`, `srNo` and `buyerOrderNo`. The three totals at
 the bottom are the whole order's, across every SR order on it.
 
-### Several suppliers: one save each
+### Several suppliers: one save, one order each
 
-**A purchase order carries one supplier.** It is a document that gets sent to that supplier, so
+**A purchase order carries one supplier** - it is a document that gets sent to that supplier, so
 one number addressed to three of them would mean each receiving a paper with the other two's
-lines on it. `vendorUid` is therefore on the order, once, and there is no way to vary it line by
-line.
+lines on it.
 
-Buying the same material from three suppliers is **three saves**, so three PO numbers. Each one
-may still cover several SR orders - the two things are independent:
+That does not mean several calls. `vendorUid` is **on the line**, so one save can name as many
+suppliers as it likes, and the server writes **one order per supplier**:
 
-| | One supplier | Several suppliers |
-|---|---|---|
-| Calls | 1 | **one per supplier** |
-| PO numbers | 1 | **one per supplier** |
-| SR orders each may cover | as many as you like | as many as you like |
+```
+one save  ->  lines naming 2 suppliers  ->  2 orders, 2 numbers
+              lines naming 1 supplier   ->  1 order,  1 number
+```
 
-#### The sequence
+So the rule is: **as many PO numbers as there are different suppliers in the save.** SR orders
+and suppliers are independent - one order may cover five SR orders, and a save may split across
+three suppliers.
 
-Splitting 180 Kg of one yarn across two suppliers, where SR-1 and SR-2 both need it.
+`deliveryStartDate` and `deliveryEndDate` are on the line too, beside the supplier, because each
+supplier may have been promised a different week. **Every line naming the same supplier has to
+carry the same pair**, since they become that one order's dates:
 
-**First save - Acme Yarns**
+```
+Every line for Acme Yarns has to carry the same deliveryStartDate and deliveryEndDate,
+because they become the one order's dates
+```
+
+#### The request
+
+Three SR orders, two suppliers, two delivery windows.
 
 ```json
 {
-  "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
   "poDate": "2026-11-12",
+  "purchaseConcernUid": "01M6862WR5F0EWFR5P3K1D8T80",
+  "deliverToUid": "01M6862WR5F0EWFR5P3K1D8T81",
+  "remarks": "Split between two mills",
   "items": [
     {
       "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
+      "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+      "deliveryStartDate": "2026-11-18",
+      "deliveryEndDate": "2026-11-25",
       "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
       "colour": "Black",
       "unit": "KG",
       "qty": 80,
       "rate": 100,
       "gstPercent": 18
-    }
-  ]
-}
-```
-
-Comes back as its own order - the response is the same single object as always, never a list:
-
-```json
-{
-  "id": 3,
-  "uid": "01M6863E0HQ2WYQ1VHM4N2PXA1",
-  "poNo": "PO/2627/000003",
-  "srNos": ["SR-1"],
-  "vendor": "Acme Yarns",
-  "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
-  "vendorCode": "V-001",
-  "poDate": "2026-11-12",
-  "deliveryStartDate": null,
-  "deliveryEndDate": null,
-  "purchaseConcern": null,
-  "purchaseConcernUid": null,
-  "deliverTo": null,
-  "deliverToUid": null,
-  "remarks": null,
-  "isApprove": false,
-  "items": [
-    {
-      "uid": "01M6863E0HQ2WYQ1VHM4N2PXA2",
-      "srUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
-      "srNo": "SR-1",
-      "buyerOrderNo": "201151",
-      "material": "2/6 jute",
-      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
-      "materialType": "YARN",
-      "colour": "Black",
-      "unit": "KG",
-      "pstage": null,
-      "pstageUid": null,
-      "subItemType": null,
-      "qty": 80.0000,
-      "rate": 100.0000,
-      "gstPercent": 18.00,
-      "amount": 8000.00,
-      "gstAmount": 1440.00,
-      "totalAmount": 9440.00,
-      "materials": []
-    }
-  ],
-  "amount": 8000.00,
-  "gstAmount": 1440.00,
-  "totalAmount": 9440.00,
-  "createdDate": "2026-11-12T18:50:04",
-  "lastModifiedDate": null
-}
-```
-
-**Second save - Bharat Fibres**, and this one covers two SR orders at once:
-
-```json
-{
-  "vendorUid": "01M6862WR5F0EWFR5P3K1D8T90",
-  "poDate": "2026-11-12",
-  "items": [
-    {
-      "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
-      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
-      "colour": "Black",
-      "unit": "KG",
-      "qty": 70,
-      "rate": 98,
-      "gstPercent": 18
     },
     {
       "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPX9",
+      "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+      "deliveryStartDate": "2026-11-18",
+      "deliveryEndDate": "2026-11-25",
+      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+      "colour": "Black",
+      "unit": "KG",
+      "qty": 100,
+      "rate": 100,
+      "gstPercent": 18
+    },
+    {
+      "srOrderUid": "01M6863DZ2PPWRP53DJ3S9YPY0",
+      "vendorUid": "01M6862WR5F0EWFR5P3K1D8T90",
+      "deliveryStartDate": "2026-12-05",
+      "deliveryEndDate": "2026-12-15",
       "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
       "colour": "Black",
       "unit": "KG",
@@ -776,104 +733,156 @@ Comes back as its own order - the response is the same single object as always, 
 }
 ```
 
+The first two lines name Acme and share a window; the third names Bharat with a later one. Note
+`poDate`, `purchaseConcernUid`, `deliverToUid` and `remarks` are still written once, at the top -
+they are the same on every order the save writes.
+
+#### The response
+
+**`201 Created` with two orders**, in the order the lines first named their suppliers:
+
+```json
+[
+  {
+    "id": 5,
+    "uid": "01M6863E0HQ2WYQ1VHM4N2PXC1",
+    "poNo": "PO/2627/000005",
+    "srNos": ["SR-1", "SR-2"],
+    "vendor": "Acme Yarns",
+    "vendorUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+    "vendorCode": "V-001",
+    "poDate": "2026-11-12",
+    "deliveryStartDate": "2026-11-18",
+    "deliveryEndDate": "2026-11-25",
+    "purchaseConcern": "Kashyap",
+    "purchaseConcernUid": "01M6862WR5F0EWFR5P3K1D8T80",
+    "deliverTo": "The Shivalika Rugs - Head Office",
+    "deliverToUid": "01M6862WR5F0EWFR5P3K1D8T81",
+    "remarks": "Split between two mills",
+    "isApprove": false,
+    "items": [
+      {
+        "uid": "01M6863E0HQ2WYQ1VHM4N2PXC2",
+        "srUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
+        "srNo": "SR-1",
+        "buyerOrderNo": "201151",
+        "material": "2/6 jute",
+        "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+        "materialType": "YARN",
+        "colour": "Black",
+        "unit": "KG",
+        "pstage": null,
+        "pstageUid": null,
+        "subItemType": null,
+        "qty": 80.0000,
+        "rate": 100.0000,
+        "gstPercent": 18.00,
+        "amount": 8000.00,
+        "gstAmount": 1440.00,
+        "totalAmount": 9440.00,
+        "materials": []
+      },
+      {
+        "uid": "01M6863E0HQ2WYQ1VHM4N2PXC3",
+        "srUid": "01M6863DZ2PPWRP53DJ3S9YPX9",
+        "srNo": "SR-2",
+        "buyerOrderNo": "201152",
+        "material": "2/6 jute",
+        "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+        "materialType": "YARN",
+        "colour": "Black",
+        "unit": "KG",
+        "pstage": null,
+        "pstageUid": null,
+        "subItemType": null,
+        "qty": 100.0000,
+        "rate": 100.0000,
+        "gstPercent": 18.00,
+        "amount": 10000.00,
+        "gstAmount": 1800.00,
+        "totalAmount": 11800.00,
+        "materials": []
+      }
+    ],
+    "amount": 18000.00,
+    "gstAmount": 3240.00,
+    "totalAmount": 21240.00,
+    "createdDate": "2026-11-12T18:50:04",
+    "lastModifiedDate": null
+  },
+  {
+    "id": 6,
+    "uid": "01M6863E0HQ2WYQ1VHM4N2PXD1",
+    "poNo": "PO/2627/000006",
+    "srNos": ["SR-3"],
+    "vendor": "Bharat Fibres",
+    "vendorUid": "01M6862WR5F0EWFR5P3K1D8T90",
+    "vendorCode": "V-002",
+    "poDate": "2026-11-12",
+    "deliveryStartDate": "2026-12-05",
+    "deliveryEndDate": "2026-12-15",
+    "purchaseConcern": "Kashyap",
+    "purchaseConcernUid": "01M6862WR5F0EWFR5P3K1D8T80",
+    "deliverTo": "The Shivalika Rugs - Head Office",
+    "deliverToUid": "01M6862WR5F0EWFR5P3K1D8T81",
+    "remarks": "Split between two mills",
+    "isApprove": false,
+    "items": [
+      {
+        "uid": "01M6863E0HQ2WYQ1VHM4N2PXD2",
+        "srUid": "01M6863DZ2PPWRP53DJ3S9YPY0",
+        "srNo": "SR-3",
+        "buyerOrderNo": "201153",
+        "material": "2/6 jute",
+        "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
+        "materialType": "YARN",
+        "colour": "Black",
+        "unit": "KG",
+        "pstage": null,
+        "pstageUid": null,
+        "subItemType": null,
+        "qty": 30.0000,
+        "rate": 98.0000,
+        "gstPercent": 18.00,
+        "amount": 2940.00,
+        "gstAmount": 529.20,
+        "totalAmount": 3469.20,
+        "materials": []
+      }
+    ],
+    "amount": 2940.00,
+    "gstAmount": 529.20,
+    "totalAmount": 3469.20,
+    "createdDate": "2026-11-12T18:50:04",
+    "lastModifiedDate": null
+  }
+]
+```
+
+Two numbers, `PO/2627/000005` and `PO/2627/000006`, one per supplier. Each has its own delivery
+window and its own totals; the save has no total of its own, because it is two documents.
+
+#### Still all or nothing
+
+The whole save is one transaction. One line over its SR order's balance and **neither order is
+written**, however many suppliers were involved:
+
 ```json
 {
-  "id": 4,
-  "uid": "01M6863E0HQ2WYQ1VHM4N2PXB1",
-  "poNo": "PO/2627/000004",
-  "srNos": ["SR-1", "SR-2"],
-  "vendor": "Bharat Fibres",
-  "vendorUid": "01M6862WR5F0EWFR5P3K1D8T90",
-  "vendorCode": "V-002",
-  "poDate": "2026-11-12",
-  "deliveryStartDate": null,
-  "deliveryEndDate": null,
-  "purchaseConcern": null,
-  "purchaseConcernUid": null,
-  "deliverTo": null,
-  "deliverToUid": null,
-  "remarks": null,
-  "isApprove": false,
-  "items": [
-    {
-      "uid": "01M6863E0HQ2WYQ1VHM4N2PXB2",
-      "srUid": "01M6863DZ2PPWRP53DJ3S9YPX8",
-      "srNo": "SR-1",
-      "buyerOrderNo": "201151",
-      "material": "2/6 jute",
-      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
-      "materialType": "YARN",
-      "colour": "Black",
-      "unit": "KG",
-      "pstage": null,
-      "pstageUid": null,
-      "subItemType": null,
-      "qty": 70.0000,
-      "rate": 98.0000,
-      "gstPercent": 18.00,
-      "amount": 6860.00,
-      "gstAmount": 1234.80,
-      "totalAmount": 8094.80,
-      "materials": []
-    },
-    {
-      "uid": "01M6863E0HQ2WYQ1VHM4N2PXB3",
-      "srUid": "01M6863DZ2PPWRP53DJ3S9YPX9",
-      "srNo": "SR-2",
-      "buyerOrderNo": "201152",
-      "material": "2/6 jute",
-      "materialUid": "01M6862X3QBT7VZVB1S0782G0Q",
-      "materialType": "YARN",
-      "colour": "Black",
-      "unit": "KG",
-      "pstage": null,
-      "pstageUid": null,
-      "subItemType": null,
-      "qty": 30.0000,
-      "rate": 98.0000,
-      "gstPercent": 18.00,
-      "amount": 2940.00,
-      "gstAmount": 529.20,
-      "totalAmount": 3469.20,
-      "materials": []
-    }
-  ],
-  "amount": 9800.00,
-  "gstAmount": 1764.00,
-  "totalAmount": 11564.00,
-  "createdDate": "2026-11-12T18:51:17",
-  "lastModifiedDate": null
+  "status": 400,
+  "message": "Cannot order 301 of 2/6 jute (Black) KG on SR-2: only 300 left to order (required 300, already ordered 0)",
+  "timestamp": "2026-11-12T18:41:02"
 }
 ```
 
-#### What this leaves
-
-SR-1 needed 180 and has had 80 from Acme and 70 from Bharat, so 30 is still to order; SR-2 has
-had 30 of its own. Asking call 1 again shows it, and the two orders both turn up under SR-1:
-
-```
-GET /api/v1/purchase-orders/by-sr-order/01M6863DZ2PPWRP53DJ3S9YPX8
-  ->  PO/2627/000003   Acme Yarns      SR-1  80
-      PO/2627/000004   Bharat Fibres   SR-1  70, SR-2  30
-```
-
-The second one comes back **with all of its lines**, SR-2's included, because the order is one
-document. Filter on `srUid` to show only what belongs to the SR order being looked at.
-
-#### If a screen collects several suppliers before saving
-
-Send one request per supplier and collect the responses yourself. There is no call that takes
-several suppliers and returns a list of orders - one save is one number, and one number is one
-supplier.
-
-Note each save is **its own all-or-nothing**: the first can succeed and the second be refused.
-If both must stand or fall together, check every line against call 1 before sending the first.
+The balance belongs to the **SR order, not to the supplier**, so splitting a save between two
+suppliers is no way past the limit - both their lines are added up against the one balance.
 
 ### The difference in one table
 
 | | One SR order | Several |
 |---|---|---|
-| Supplier | one | **still one** - several suppliers is several saves |
+| Suppliers | one, so one order back | as many as the lines name, **one order back each** |
 | Endpoint | `POST /api/v1/purchase-orders` | the same |
 | Header | vendor, dates, remarks - once | the same, still once |
 | `srOrderUid` | the same on every line | different per line |

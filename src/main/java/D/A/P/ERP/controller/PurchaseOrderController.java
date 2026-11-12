@@ -45,8 +45,15 @@ public class PurchaseOrderController {
                 purchaseOrderService.getRequirements(srOrderUid, materialType, withBom));
     }
 
+    /**
+     * Cuts the orders one save asks for.
+     * <p>
+     * Always a list, even of one. A purchase order carries one supplier, so a save whose lines
+     * name three suppliers comes back as three orders with three numbers, and one that names a
+     * single supplier comes back as a list holding it.
+     */
     @PostMapping
-    public ResponseEntity<PurchaseOrderResponse> create(
+    public ResponseEntity<List<PurchaseOrderResponse>> create(
             @Valid @RequestBody PurchaseOrderCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(purchaseOrderService.create(request));
     }
