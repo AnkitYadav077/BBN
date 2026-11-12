@@ -359,7 +359,9 @@ The new column on the sub item is `not null`, so `ddl-auto` can only add it to a
 `sub_item_master`. On a table with rows the alter fails, and rightly: nothing can say which
 material type those sub items were meant to be.
 
-A database that is being emptied and rebuilt needs none of this.
+A database emptied and rebuilt **in one go** needs none of this. One that was emptied and then
+deployed to more than once does, because each deploy builds from whatever code it is running and
+the next can only add. That is what happened to production; these were run there on 12 November.
 
 ### Checking it worked
 
@@ -381,16 +383,34 @@ Nothing moved in the database for this. The supplier and the delivery window mov
 request's header onto its lines, which is an API change, not a schema one: the order still
 carries one supplier and one window, exactly as the columns always said.
 
-A database that has not yet had the previous entry applied still needs it.
+A database that has not yet had the previous entries applied still needs them. Production had
+not, and the purchase order screen was down with a `409 Request conflicts with existing data`
+until `purchase_order.sr_order_id` was dropped on 12 November - see the warning below.
 
-## Checking it worked
+## Dropping a column is not optional, and "it was wiped" is not an answer
+
+Twice a change here has been written up as "production needs nothing, its tables were dropped and
+come back in the new shape". Twice that was wrong, and the second time it took the purchase order
+screen down with a `409 Request conflicts with existing data` - which is what a `not null` column
+nothing sets any more looks like once the error handler has been through it. Nothing was
+duplicated; the message simply says that for every integrity violation.
+
+Emptying a database only helps if **nothing is deployed to it in between**. A deploy builds the
+tables from whatever code that deploy is running, and the next deploy can only add columns, never
+drop them. A database emptied on Monday and deployed to on Tuesday and again on Thursday ends up
+holding Tuesday's columns beside Thursday's.
+
+So do not reason about whether a database needs the statements. Compare it with one that is known
+good - every column, both ways:
 
 ```sql
-select table_name, index_name, column_name
-from information_schema.statistics
-where table_schema = database() and non_unique = 0 and index_name <> 'PRIMARY'
-  and table_name in ('size_master', 'buyer_master', 'sku_master', 'currency_master', 'user_master')
-order by table_name, index_name, seq_in_index;
+select concat(table_name, '.', column_name, ' ', is_nullable)
+from information_schema.columns where table_schema = database()
+order by table_name, column_name;
 ```
 
-Every one of the five constraint names above should appear.
+Run it on both, diff the two lists, and drop whatever the stale one has that the clean one does
+not. Production was brought back into line this way on 12 November, and now matches the
+development database column for column.
+
+## Checking it worked
