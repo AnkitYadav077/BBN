@@ -11,9 +11,29 @@ import java.util.*;
  *
  * <pre>
  * java -cp ~/.m2/repository/com/mysql/mysql-connector-j/9.7.0/mysql-connector-j-9.7.0.jar  *      Schema.java &gt; erp-database.mmd
- * mmdc -i erp-database.mmd -o erp-database.svg -b white
- * mmdc -i erp-database.mmd -o erp-database.png -b white
+ * mmdc -p puppeteer.json -i erp-database.mmd -o erp-database.svg -b white
+ * mmdc -p puppeteer.json -i erp-database.mmd -o erp-database.png -b white --size 3920
  * </pre>
+ *
+ * Two flags worth explaining, because leaving either off produces a picture that looks fine
+ * until you try to read it.
+ * <p>
+ * {@code --size 3920} is the width. Without it mermaid renders into its default 800x600
+ * viewport and squeezes forty-six tables into it, so the column names come out as grey smudges.
+ * The number is just the width the diagram has always been drawn at.
+ * <p>
+ * {@code -p puppeteer.json} points the renderer at a browser that is already installed:
+ *
+ * <pre>
+ * {
+ *   "executablePath": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+ *   "args": ["--no-sandbox", "--disable-dev-shm-usage"]
+ * }
+ * </pre>
+ *
+ * Forward slashes, not backslashes - a Windows path with backslashes is not valid JSON, and the
+ * error it gives says nothing about which file it was reading. Pointing at the installed Chrome
+ * also saves mermaid downloading its own copy, which is some three hundred megabytes.
  *
  * It takes the same DB_URL, DB_USERNAME and DB_PASSWORD the app does, with the same dev defaults.
  */
