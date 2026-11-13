@@ -22,5 +22,15 @@ public interface BuyerMasterRepository extends JpaRepository<BuyerMaster, Long> 
 
     boolean existsByBuyerNameIgnoreCase(String buyerName);
 
+    /**
+     * The buyer whose name is exactly this, ignoring case.
+     * <p>
+     * Used when an order mail names its buyer in words and we have to find the master it means.
+     * Exact on purpose: a near match is how "ABC Textile" quietly becomes an order for "ABC
+     * Textiles Pvt Ltd", which is a different company with a different address and a different
+     * set of prices. No match leaves the mail for an admin to point at the right buyer.
+     */
+    Optional<BuyerMaster> findByBuyerNameIgnoreCase(String buyerName);
+
     boolean existsByCurrency(CurrencyMaster currency);
 }

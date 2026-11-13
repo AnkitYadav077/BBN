@@ -12,4 +12,9 @@ public interface CurrencyMasterRepository extends JpaRepository<CurrencyMaster, 
     boolean existsByCurrencyCode(String currencyCode);
 
     boolean existsByCurrencyNameIgnoreCase(String currencyName);
+
+    // an order writes its currency either way - "USD" or "US Dollar" - so both are tried
+    Optional<CurrencyMaster> findByCurrencyCodeIgnoreCase(String currencyCode);
+
+    Optional<CurrencyMaster> findByCurrencyNameIgnoreCase(String currencyName);
 }

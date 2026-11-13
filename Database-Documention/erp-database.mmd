@@ -21,6 +21,15 @@ erDiagram
     CURRENCY_MASTER ||--o{ BUYER_MASTER : "currency_id"
     USER_MASTER ||--o{ DEPARTMENT_MASTER : "head_id"
     PLANT_UNIT_MASTER ||--o{ DEPARTMENT_MASTER : "plant_unit_id"
+    BUYER_MASTER ||--o{ MAIL_ORDER : "buyer_id"
+    CURRENCY_MASTER ||--o{ MAIL_ORDER : "currency_id"
+    USER_MASTER ||--o{ MAIL_ORDER : "marketing_head_id"
+    USER_MASTER ||--o{ MAIL_ORDER : "merchandiser_id"
+    USER_MASTER ||--o{ MAIL_ORDER : "product_head_id"
+    SR_ORDER ||--o{ MAIL_ORDER : "sr_order_id"
+    MAIL_ORDER ||--o{ MAIL_ORDER_ATTACHMENT : "mail_order_id"
+    MAIL_ORDER ||--o{ MAIL_ORDER_ITEM : "mail_order_id"
+    SKU_MASTER ||--o{ MAIL_ORDER_ITEM : "sku_id"
     COLOUR_MASTER ||--o{ MISCELLANEOUS_MASTER : "colour_id"
     SIZE_MASTER ||--o{ MISCELLANEOUS_MASTER : "size_id"
     USER_MASTER ||--o{ ORDERED_ITEM : "prod_head_id"
@@ -244,6 +253,19 @@ erDiagram
         bigint head_id FK
         bigint plant_unit_id FK
     }
+    GMAIL_WATCH_STATE {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(320) email_address UK
+        bigint last_history_id
+        datetime(6) last_notified_at
+        datetime(6) last_watched_at
+        datetime(6) watch_expiry
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
     ITEM_TYPE_MASTER {
         bigint id PK
         datetime(6) created_date
@@ -261,6 +283,78 @@ erDiagram
         varchar(100) loom_type_name UK
         bigint created_by_id FK
         bigint last_modified_by_id FK
+    }
+    MAIL_ORDER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        bigint ai_input_tokens
+        varchar(100) ai_model
+        bigint ai_output_tokens
+        longtext body_text
+        varchar(300) buyer_name_text
+        varchar(100) buyer_order_no
+        varchar(100) currency_text
+        date delivery_by
+        date ex_factory
+        longtext extracted_json
+        varchar(320) from_address
+        varchar(128) gmail_message_id UK
+        varchar(128) gmail_thread_id
+        date order_date
+        datetime(6) processed_at
+        datetime(6) received_date
+        enum source_type
+        enum status
+        varchar(1000) status_reason
+        varchar(1000) subject
+        varchar(320) to_address
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint buyer_id FK
+        bigint currency_id FK
+        bigint marketing_head_id FK
+        bigint merchandiser_id FK
+        bigint product_head_id FK
+        bigint sr_order_id FK
+    }
+    MAIL_ORDER_ATTACHMENT {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(150) content_type
+        longtext extracted_text
+        varchar(255) file_name
+        bit(1) order_source
+        bigint size_bytes
+        varchar(500) skipped_reason
+        varchar(500) storage_path
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint mail_order_id FK
+    }
+    MAIL_ORDER_ITEM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(200) colour_text
+        varchar(1000) evidence
+        varchar(200) item_code_text
+        varchar(500) item_name_text
+        int line_order
+        decimal qty
+        decimal rate
+        varchar(500) remarks
+        varchar(200) size_text
+        bit(1) sku_auto_created
+        varchar(100) unit_text
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint mail_order_id FK
+        bigint sku_id FK
     }
     MATERIAL_TYPE_MASTER {
         bigint id PK

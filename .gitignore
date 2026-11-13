@@ -1,5 +1,7 @@
 HELP.md
 target/
+# the IDE's compiled output; the build uses target/
+bin/
 logs/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/

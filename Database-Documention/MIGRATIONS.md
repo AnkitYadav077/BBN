@@ -387,6 +387,108 @@ A database that has not yet had the previous entries applied still needs them. P
 not, and the purchase order screen was down with a `409 Request conflicts with existing data`
 until `purchase_order.sr_order_id` was dropped on 12 November - see the warning below.
 
+## 2026-11-13 (orders that arrive by mail) - nothing to run, but four settings to add
+
+Four new tables - `mail_order`, `mail_order_item`, `mail_order_attachment` and
+`gmail_watch_state` - and not one new column on a table that already exists. `ddl-auto=update`
+creates new tables by itself and only ever refuses to **change** a column that is already there,
+so there is no SQL to run here.
+
+Listed all the same, because "nothing to run" is a thing worth being able to look up. Check it
+rather than take it on trust:
+
+```sql
+select table_name from information_schema.tables
+where table_schema = 'erp'
+  and table_name in ('mail_order', 'mail_order_item', 'mail_order_attachment', 'gmail_watch_state');
+```
+
+Four rows after the first start-up. None before it, and none if `erp.mail-order.enabled` is left
+false - the tables are made by Hibernate from the entities, which exist either way, so they
+appear regardless.
+
+### What does have to be done
+
+The pipeline stays switched off until a server says otherwise, and it refuses to start if it is
+switched on with anything missing - naming the setting, at start-up, rather than failing on the
+first mail. Set these on the server:
+
+| Variable | What it is |
+|---|---|
+| `ERP_MAIL_ORDER_ENABLED` | `true` to read the mailbox at all |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` | an OAuth client in the Google Cloud project |
+| `GMAIL_REFRESH_TOKEN` | obtained once by consenting as the mailbox owner, scope `gmail.readonly` |
+| `GMAIL_PUBSUB_TOPIC` | `projects/<project>/topics/<topic>` |
+| `GMAIL_PUSH_TOKEN` | a secret of our own; the push subscription sends it back in the query string |
+| `OPENAI_API_KEY` | the key that reads the orders |
+
+And in Google Cloud, once:
+
+1. Enable the **Gmail API** and the **Pub/Sub API**.
+2. Create the topic.
+3. Give `gmail-api-push@system.gserviceaccount.com` the **Pub/Sub Publisher** role **on that
+   topic**. This is the step everyone misses, and without it the watch call fails with a
+   permission error that does not say which permission.
+4. Create a **push** subscription to
+   `https://<app>/public/gmail/push?token=<GMAIL_PUSH_TOKEN>`.
+
+The app starts the watch itself when it comes up and renews it daily, so there is nothing to call
+by hand.
+
+### Getting the refresh token, once
+
+The one step with no button for it. Do it on a laptop, as the account that owns the order
+mailbox.
+
+1. In the Google Cloud project, create an **OAuth client ID** of type **Desktop app**. Note the
+   client id and secret.
+2. Open this in a browser, with your client id in it, and consent as the mailbox owner:
+
+   ```
+   https://accounts.google.com/o/oauth2/v2/auth
+     ?client_id=<CLIENT_ID>
+     &redirect_uri=http://localhost
+     &response_type=code
+     &scope=https://www.googleapis.com/auth/gmail.readonly
+     &access_type=offline
+     &prompt=consent
+   ```
+
+   `access_type=offline` is what makes Google hand back a refresh token at all, and
+   `prompt=consent` is what makes it do so again for an account that has consented before -
+   without it you get an access token that dies in an hour and no refresh token, which is the
+   usual reason this goes wrong.
+
+3. The browser lands on a `http://localhost/?code=...` page that will not load. That does not
+   matter: copy the `code` out of the address bar. It is good for one use and a few minutes.
+4. Swap it for the refresh token:
+
+   ```bash
+   curl -s https://oauth2.googleapis.com/token      -d client_id=<CLIENT_ID>      -d client_secret=<CLIENT_SECRET>      -d code=<CODE>      -d grant_type=authorization_code      -d redirect_uri=http://localhost
+   ```
+
+   The reply carries `refresh_token`. That is `GMAIL_REFRESH_TOKEN`, and it does not expire -
+   unless the password changes, the consent is withdrawn, or it goes unused for six months.
+
+Ask for `gmail.readonly` and nothing wider. A token's scopes are fixed when it is granted, not
+when it is used, so this is the moment that decides whether a bug in this app could ever delete
+somebody's mail. Nothing in the pipeline sends, deletes or labels anything.
+
+### Nothing polls
+
+Worth saying plainly, because it is the question everyone asks of a mail integration. Gmail
+publishes to the topic the moment a mail arrives and Pub/Sub pushes that to the webhook; the only
+job on a timer is the daily renewal of the watch, which Google expires after seven days. It reads
+no mail.
+
+### Order documents go in the SKU image bucket
+
+Under their own prefix, `erp.mail-order.attachment-dir`, which defaults to `Mail Order`. The
+store underneath never cared what it was holding, so this needs no new bucket, no second set of
+credentials and no change to `ERP_STORAGE_TYPE` - but it does mean the warning about `local`
+storage applies to order documents too: on Railway with `ERP_STORAGE_TYPE=local`, every deploy
+wipes them.
+
 ## Dropping a column is not optional, and "it was wiped" is not an answer
 
 Twice a change here has been written up as "production needs nothing, its tables were dropped and

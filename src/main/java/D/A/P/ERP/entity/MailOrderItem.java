@@ -1,0 +1,91 @@
+package D.A.P.ERP.entity;
+
+import D.A.P.ERP.entity.core.BaseEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+
+/**
+ * One line of an order mail: what the buyer asked for, as they wrote it, and which SKU we think
+ * they meant.
+ * <p>
+ * The text columns are the buyer's words and are never overwritten. {@link #sku} is our answer,
+ * and an admin can change it before approving. Keeping both is what lets someone see that
+ * "COTTON RUG 4X6" was matched to the wrong SKU - with only the link there would be nothing to
+ * compare against.
+ */
+@Entity
+@Table(name = "mail_order_item")
+@Getter
+@Setter
+@NoArgsConstructor
+public class MailOrderItem extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "mail_order_id", nullable = false)
+    private MailOrder mailOrder;
+
+    /**
+     * 1, 2, 3 ... the order the lines were written in. Kept because the order of lines in the
+     * buyer's document is itself information: someone checking the extraction against the PDF
+     * reads them side by side.
+     */
+    @Column(nullable = false)
+    private Integer lineOrder;
+
+    // ----------------------------------------------------------------- as the mail wrote it
+
+    @Column(length = 200)
+    private String itemCodeText;
+
+    @Column(length = 500)
+    private String itemNameText;
+
+    @Column(length = 200)
+    private String sizeText;
+
+    @Column(length = 200)
+    private String colourText;
+
+    @Column(length = 100)
+    private String unitText;
+
+    // ----------------------------------------------------------------- what we matched it to
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sku_id")
+    private SKUMaster sku;
+
+    /**
+     * True when approving this mail is what created the SKU, rather than finding one. It marks
+     * a SKU that holds only what the mail said and has none of the details - size, colour, GSM,
+     * stages - that someone still has to fill in before it can be made.
+     */
+    @Column(nullable = false)
+    private boolean skuAutoCreated;
+
+    @Column(precision = 18, scale = 3)
+    private BigDecimal qty;
+
+    @Column(precision = 18, scale = 4)
+    private BigDecimal rate;
+
+    @Column(length = 500)
+    private String remarks;
+
+    /**
+     * The piece of the document this line was read from, quoted. It is what an admin checks the
+     * numbers against without opening the PDF, and what shows whether a wrong quantity came from
+     * a misreading or from the buyer writing it that way.
+     */
+    @Column(length = 1000)
+    private String evidence;
+}
