@@ -42,6 +42,53 @@ status READY  or  NEEDS_REVIEW   ◀── this is where your screens start
 
 **Nothing polls.** Gmail tells the app the moment a mail arrives. There is no "check now" that a user has to remember to press - though `POST /sync` exists if you want one.
 
+### Is the mailbox alright?
+
+Gmail only promises to notify us for seven days at a time. The app renews that with three days to
+spare, checks hourly, and retries every hour if a renewal fails - so the expiry itself is not
+something to worry about, and an expired watch does not lose mail either: catching up reads
+whatever arrived in the gap.
+
+What is worth a corner of a screen is the case where renewing keeps failing - a withdrawn
+consent, a permission removed from the Pub/Sub topic. The mailbox goes quiet, and **a quiet
+mailbox looks exactly like a mailbox with no new orders in it.**
+
+```
+GET /api/v1/mail-orders/mailbox
+```
+
+```json
+{
+  "enabled": true,
+  "emailAddress": "orders@shivalika.co",
+  "healthy": true,
+  "summary": "Mail is being watched. Gmail keeps notifying us for another 158 hours, and the watch renews itself well before that runs out.",
+  "watchExpiry": "2026-11-20T04:05:11",
+  "hoursUntilExpiry": 158,
+  "lastWatchedAt": "2026-11-13T04:05:11",
+  "lastNotifiedAt": "2026-11-13T10:42:12",
+  "lastHistoryId": 884213,
+  "lastWatchError": null
+}
+```
+
+Show `summary` as it stands, and a red dot when `healthy` is false. Trouble reads like this:
+
+```json
+{
+  "enabled": true,
+  "emailAddress": "orders@shivalika.co",
+  "healthy": false,
+  "summary": "The watch runs until 2026-11-20T04:05:11, but renewing it is failing, so it will lapse unless this is fixed: Could not start the Gmail watch. Check that gmail-api-push@system.gserviceaccount.com has Publisher on projects/erp/topics/gmail-orders",
+  "watchExpiry": "2026-11-20T04:05:11",
+  "hoursUntilExpiry": 131,
+  "lastWatchError": "Could not start the Gmail watch. Check that gmail-api-push@system.gserviceaccount.com has Publisher on projects/erp/topics/gmail-orders"
+}
+```
+
+`lastNotifiedAt` is the plainest sign the whole chain works, end to end - Gmail, the topic, the
+subscription and our webhook. Nothing else proves that last hop.
+
 ## Two things to understand before building the screens
 
 ### 1. Every field appears twice

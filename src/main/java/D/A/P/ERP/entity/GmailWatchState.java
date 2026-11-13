@@ -18,9 +18,13 @@ import java.time.LocalDateTime;
  * Gmail for everything between the last history id we dealt with and that one, which is why the
  * last one has to be written down and survive a restart.
  * <p>
- * The watch itself expires after seven days - Google's rule, not ours - so it is renewed daily.
- * That renewal is the only scheduled job here, and it does not read mail: it tells Gmail to keep
- * notifying us.
+ * The watch itself expires after seven days - Google's rule, not ours - so it is checked hourly
+ * and renewed once fewer than three days are left. That check is the only scheduled job here, and
+ * it does not read mail: it tells Gmail to keep notifying us.
+ * <p>
+ * {@link #lastWatchError} is why that matters. A renewal failing over and over is the one thing
+ * here that nothing else would show, because a mailbox nobody is being notified about looks
+ * exactly like a mailbox with no new orders in it.
  */
 @Entity
 @Table(name = "gmail_watch_state")
@@ -48,6 +52,16 @@ public class GmailWatchState extends BaseEntity {
 
     /** When we last renewed it, for the log and for answering "is this thing on?". */
     private LocalDateTime lastWatchedAt;
+
+    /**
+     * Why the last renewal failed, or null when it worked.
+     * <p>
+     * Written down rather than only logged, because this is the one failure in the whole
+     * pipeline that is invisible: a mailbox nobody is being told about looks exactly like a
+     * mailbox with no new orders in it. Kept here, it can be put on a screen and asked about.
+     */
+    @Column(length = 1000)
+    private String lastWatchError;
 
     /** When a notification last arrived, which is the plainest sign the wiring works. */
     private LocalDateTime lastNotifiedAt;

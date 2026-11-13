@@ -48,7 +48,31 @@ public class GmailWatchStateService {
                 });
         state.setWatchExpiry(expiry);
         state.setLastWatchedAt(LocalDateTime.now());
+        state.setLastWatchError(null);
         return gmailWatchStateRepository.save(state);
+    }
+
+    /**
+     * Writes down that a renewal failed, so the next hourly attempt knows to try again and a
+     * screen can say the mailbox is in trouble before it goes quiet.
+     */
+    @Transactional
+    public void recordWatchFailure(String emailAddress, String reason) {
+        gmailWatchStateRepository.findByEmailAddress(emailAddress).ifPresent(state -> {
+            state.setLastWatchError(reason == null ? "Renewal failed" : reason);
+            gmailWatchStateRepository.save(state);
+        });
+    }
+
+    /**
+     * The one row, whoever it is for.
+     * <p>
+     * Read this way rather than by address because answering "is the mailbox alright?" must not
+     * need a call to Google - the one thing that question is asked about is Google being
+     * unreachable.
+     */
+    public Optional<GmailWatchState> current() {
+        return gmailWatchStateRepository.findAll().stream().findFirst();
     }
 
     @Transactional

@@ -394,6 +394,11 @@ Four new tables - `mail_order`, `mail_order_item`, `mail_order_attachment` and
 creates new tables by itself and only ever refuses to **change** a column that is already there,
 so there is no SQL to run here.
 
+(`gmail_watch_state.last_watch_error` was added a few hours after the rest. It is a new, nullable
+column, which `ddl-auto=update` also adds by itself - the rule it will not break is changing a
+column that already exists, not adding one. A database that got the table before that column
+simply gains it on the next start-up.)
+
 Listed all the same, because "nothing to run" is a thing worth being able to look up. Check it
 rather than take it on trust:
 
@@ -432,8 +437,40 @@ And in Google Cloud, once:
 4. Create a **push** subscription to
    `https://<app>/public/gmail/push?token=<GMAIL_PUSH_TOKEN>`.
 
-The app starts the watch itself when it comes up and renews it daily, so there is nothing to call
-by hand.
+The app starts the watch itself when it comes up and keeps it alive on its own, so there is
+nothing to call by hand.
+
+### The seven-day expiry, and why it will not bite
+
+Gmail only promises to notify us for seven days at a time. That is Google's rule and there is no
+setting for it, so the watch has to be renewed on a timer. What matters is the margin:
+
+| | |
+|---|---|
+| Checked | every hour |
+| Renewed | once fewer than three days of the seven are left |
+| On failure | tried again the next hour, not the next day |
+| Attempts before mail would stop | roughly seventy |
+
+Renewing early costs one API call and resets the seven days, so the margin is free.
+
+**An expired watch does not lose mail.** When it is renewed the app catches up from the history
+id it last dealt with, so anything that arrived in the gap is read then. The expiry delays
+orders; it does not drop them. If the app was down longer than the week or so of history Gmail
+keeps, it falls back to reading the most recent few hundred messages instead - reading one twice
+costs nothing, because the Gmail id is unique and the second insert is refused.
+
+So the failure actually worth worrying about is not the expiry. It is **renewal failing over and
+over without anyone noticing** - a withdrawn consent, or someone removing Gmail's Publisher role
+from the topic. For that, the reason is written onto `gmail_watch_state.last_watch_error` and
+reported by:
+
+```
+GET /api/v1/mail-orders/mailbox
+```
+
+which answers without calling Google, and carries a `summary` meant to be shown on a screen as it
+stands. Put it somewhere a person sees. A log nobody reads is not a warning.
 
 ### Getting the refresh token, once
 
@@ -477,9 +514,9 @@ somebody's mail. Nothing in the pipeline sends, deletes or labels anything.
 ### Nothing polls
 
 Worth saying plainly, because it is the question everyone asks of a mail integration. Gmail
-publishes to the topic the moment a mail arrives and Pub/Sub pushes that to the webhook; the only
-job on a timer is the daily renewal of the watch, which Google expires after seven days. It reads
-no mail.
+publishes to the topic the moment a mail arrives and Pub/Sub pushes that to the webhook. The only
+job on a timer looks at the watch, not at the mailbox: it renews the subscription and reads no
+mail.
 
 ### Order documents go in the SKU image bucket
 

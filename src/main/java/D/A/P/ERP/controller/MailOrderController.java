@@ -7,6 +7,7 @@ import D.A.P.ERP.payload.request.MailOrderUpdateRequest;
 import D.A.P.ERP.payload.response.MailOrderAttachmentResponse;
 import D.A.P.ERP.payload.response.MailOrderItemResponse;
 import D.A.P.ERP.payload.response.MailOrderResponse;
+import D.A.P.ERP.payload.response.MailboxStatusResponse;
 import D.A.P.ERP.payload.response.MessageResponse;
 import D.A.P.ERP.service.MailOrderService;
 import D.A.P.ERP.service.mail.GmailNotificationService;
@@ -95,6 +96,19 @@ public class MailOrderController {
         return ResponseEntity.ok(MessageResponse.of(HttpStatus.OK.value(),
                 "Checked the mailbox: " + result.newMessages() + " new mail(s), "
                         + result.read() + " read, " + result.failed() + " failed"));
+    }
+
+    /**
+     * Whether mail is actually going to arrive.
+     * <p>
+     * Worth a corner of a screen. Gmail only promises to notify us for seven days at a time, and
+     * the watch is renewed long before that - but if renewing keeps failing, the mailbox goes
+     * quiet, and a quiet mailbox looks exactly like a mailbox with no new orders in it. This is
+     * the only thing that tells the difference. {@code summary} is written to be shown as it is.
+     */
+    @GetMapping("/mailbox")
+    public ResponseEntity<MailboxStatusResponse> mailboxStatus() {
+        return ResponseEntity.ok(gmailNotificationService.mailboxStatus());
     }
 
     @GetMapping("/{uid}")

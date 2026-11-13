@@ -1,6 +1,7 @@
 package D.A.P.ERP.service.mail;
 
 import D.A.P.ERP.entity.GmailWatchState;
+import D.A.P.ERP.payload.response.MailboxStatusResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -9,6 +10,8 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -30,6 +33,9 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class GmailNotificationService {
+
+    /** How much of the seven days to leave in hand. Renewing early costs one API call. */
+    private static final Duration RENEW_WITH_THIS_MUCH_LEFT = Duration.ofDays(3);
 
     private final GmailClient gmailClient;
     private final GmailWatchStateService watchStateService;
@@ -56,7 +62,7 @@ public class GmailNotificationService {
             return;
         }
         try {
-            renewWatch();
+            tryRenew(watchStateService.current().orElse(null));
             SyncResult result = sync();
             log.info("Caught up at startup: newMessages={}, read={}, failed={}",
                     result.newMessages(), result.read(), result.failed());
@@ -66,38 +72,126 @@ public class GmailNotificationService {
     }
 
     /**
-     * Renews the watch daily.
+     * Renews the watch with three days to spare, and keeps trying every hour until it works.
      * <p>
-     * A watch lasts seven days, so daily is six spare days of retries. That margin is the whole
-     * point: a renewal that fails silently means a mailbox that stops notifying us, and a
-     * mailbox that has gone quiet looks exactly like a mailbox with no new orders.
+     * Google expires a watch seven days after it is set, so renewing on a timer is not optional
+     * and the only question is how much room to leave. Checking hourly and renewing once there
+     * are fewer than three days left gives roughly seventy attempts between the first one that
+     * could have worked and the hour mail would actually stop arriving.
+     * <p>
+     * That margin is the whole point. A renewal that fails and is not noticed leaves a mailbox
+     * nobody is being told about, and <strong>a quiet mailbox looks exactly like a mailbox with
+     * no new orders in it</strong>. Which is why a failure is written onto the row as well as
+     * logged: a log nobody reads is not a warning.
+     * <p>
+     * Renewing early costs nothing. The call just resets the seven days.
      */
-    @Scheduled(cron = "${erp.mail-order.watch-renewal-cron:0 15 3 * * *}")
-    public void renewWatchDaily() {
+    @Scheduled(cron = "${erp.mail-order.watch-check-cron:0 5 * * * *}")
+    public void keepTheWatchAlive() {
         if (!gmailClient.isEnabled()) {
             return;
         }
-        try {
-            renewWatch();
-        } catch (RuntimeException e) {
-            log.error("Could not renew the Gmail watch; it expires at {}. Mail will stop arriving "
-                    + "when it does. {}", expiry().orElse(null), e.getMessage(), e);
+        GmailWatchState state = watchStateService.current().orElse(null);
+        if (needsRenewing(state)) {
+            tryRenew(state);
         }
     }
 
-    private void renewWatch() {
-        String mailbox = gmailClient.mailboxAddress();
-        GmailClient.WatchResult result = gmailClient.watch();
-        watchStateService.recordWatch(mailbox, result.historyId(), result.expiry());
+    /**
+     * Whether to renew now.
+     * <p>
+     * All three cases err towards renewing, because renewing when it was not needed costs one
+     * API call, and not renewing when it was needed costs every order that arrives afterwards.
+     */
+    // package-private so the margin it encodes can be tested without a mailbox
+    static boolean needsRenewing(GmailWatchState state) {
+        if (state == null || state.getWatchExpiry() == null) {
+            return true;
+        }
+        if (state.getLastWatchError() != null) {
+            // the last attempt failed, so try again within the hour rather than tomorrow
+            return true;
+        }
+        return state.getWatchExpiry().isBefore(LocalDateTime.now().plus(RENEW_WITH_THIS_MUCH_LEFT));
     }
 
-    private Optional<java.time.LocalDateTime> expiry() {
+    /**
+     * Renews, and if it cannot, says so in a way that matches how much trouble we are in: a
+     * failure with days in hand is a warning, one with the expiry in sight is an error naming
+     * the hour mail stops arriving.
+     */
+    private void tryRenew(GmailWatchState state) {
         try {
-            return watchStateService.find(gmailClient.mailboxAddress())
-                    .map(GmailWatchState::getWatchExpiry);
+            String mailbox = gmailClient.mailboxAddress();
+            GmailClient.WatchResult result = gmailClient.watch();
+            watchStateService.recordWatch(mailbox, result.historyId(), result.expiry());
         } catch (RuntimeException e) {
-            return Optional.empty();
+            LocalDateTime expiry = state == null ? null : state.getWatchExpiry();
+            if (state != null && state.getEmailAddress() != null) {
+                watchStateService.recordWatchFailure(state.getEmailAddress(), e.getMessage());
+            }
+            if (expiry == null || expiry.isBefore(LocalDateTime.now().plusDays(1))) {
+                log.error("Could not renew the Gmail watch, and it expires at {}. Mail stops "
+                        + "arriving then. {}", expiry, e.getMessage(), e);
+            } else {
+                log.warn("Could not renew the Gmail watch; it still runs until {}, and this will "
+                        + "be tried again within the hour. {}", expiry, e.getMessage());
+            }
         }
+    }
+
+    // ----------------------------------------------------------------- is it alright?
+
+    /**
+     * Whether mail is actually going to arrive.
+     * <p>
+     * Answered from the row and never by calling Google, because the thing this question gets
+     * asked about is Google not being reachable.
+     */
+    public MailboxStatusResponse mailboxStatus() {
+        GmailWatchState state = watchStateService.current().orElse(null);
+
+        if (!gmailClient.isEnabled()) {
+            return new MailboxStatusResponse(false, state == null ? null : state.getEmailAddress(),
+                    false, "The order mailbox is switched off, so no mail is being read. Set "
+                    + "erp.mail-order.enabled=true and the Gmail settings to turn it on.",
+                    null, null, null, null, null, null);
+        }
+        if (state == null) {
+            return new MailboxStatusResponse(true, null, false,
+                    "The mailbox is switched on but has never been watched. The reason will be "
+                            + "in the log from the last start-up.",
+                    null, null, null, null, null, null);
+        }
+
+        LocalDateTime expiry = state.getWatchExpiry();
+        Long hoursLeft = expiry == null ? null
+                : Duration.between(LocalDateTime.now(), expiry).toHours();
+        boolean healthy = state.getLastWatchError() == null && expiry != null
+                && expiry.isAfter(LocalDateTime.now());
+
+        return new MailboxStatusResponse(true, state.getEmailAddress(), healthy,
+                summarise(state, expiry, hoursLeft, healthy), expiry, hoursLeft,
+                state.getLastWatchedAt(), state.getLastNotifiedAt(), state.getLastHistoryId(),
+                state.getLastWatchError());
+    }
+
+    /** One sentence someone can read off a screen without knowing any of this. */
+    // package-private: these sentences are the warning, so they are worth testing
+    static String summarise(GmailWatchState state, LocalDateTime expiry, Long hoursLeft,
+                                    boolean healthy) {
+        if (healthy) {
+            return "Mail is being watched. Gmail keeps notifying us for another " + hoursLeft
+                    + " hours, and the watch renews itself well before that runs out.";
+        }
+        if (expiry != null && expiry.isBefore(LocalDateTime.now())) {
+            return "The watch expired at " + expiry + ", so no mail is arriving. "
+                    + (state.getLastWatchError() == null
+                    ? "Restart the app, or press sync, to start it again."
+                    : "Renewing it is failing with: " + state.getLastWatchError());
+        }
+        return "The watch runs until " + expiry + ", but renewing it is failing, so it will lapse "
+                + "unless this is fixed: " + state.getLastWatchError();
     }
 
     // ----------------------------------------------------------------- a notification arrives

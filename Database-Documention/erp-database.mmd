@@ -265,6 +265,7 @@ erDiagram
         datetime(6) watch_expiry
         bigint created_by_id FK
         bigint last_modified_by_id FK
+        varchar(1000) last_watch_error
     }
     ITEM_TYPE_MASTER {
         bigint id PK

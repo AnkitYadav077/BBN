@@ -44,8 +44,16 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class GmailClient {
 
-    /** Seven days is Gmail's own ceiling on a watch, whatever we ask for. */
     private static final String INBOX = "INBOX";
+
+    /**
+     * How far back to read when Gmail's history has aged out from under us - which happens when
+     * the app has been down longer than the week or so of history Gmail keeps.
+     * <p>
+     * Reading a mail twice costs nothing, because its Gmail id is unique and the second insert
+     * is refused. Missing one loses an order. So this errs well towards reading too much.
+     */
+    private static final int MAX_CATCH_UP_MESSAGES = 500;
 
     private final ObjectProvider<Gmail> gmail;
     private final MailOrderProperties properties;
@@ -89,9 +97,10 @@ public class GmailClient {
      * Asks Gmail to publish a notification to our Pub/Sub topic whenever the inbox changes, and
      * says how far through the history that leaves us.
      * <p>
-     * Renewed daily rather than weekly even though a watch lasts seven days: a renewal that
-     * fails has six more days of chances to succeed before the mailbox goes quiet, and a quiet
-     * mailbox is the one failure nobody notices.
+     * Called with days to spare rather than at the last moment, and again every hour while it
+     * is failing: a watch lasts seven days, and the renewal that matters is the one that still
+     * has sixty-odd attempts left after the first one fails. A quiet mailbox is the one failure
+     * nobody notices.
      */
     public WatchResult watch() {
         WatchRequest request = new WatchRequest()
@@ -197,15 +206,25 @@ public class GmailClient {
      */
     public Set<String> recentMessageIds() {
         Set<String> ids = new LinkedHashSet<>();
+        String pageToken = null;
         try {
-            ListMessagesResponse response = client().users().messages()
-                    .list(userId())
-                    .setLabelIds(List.of(INBOX))
-                    .setMaxResults(50L)
-                    .execute();
-            for (Message message : orEmpty(response.getMessages())) {
-                ids.add(message.getId());
-            }
+            do {
+                ListMessagesResponse response = client().users().messages()
+                        .list(userId())
+                        .setLabelIds(List.of(INBOX))
+                        .setMaxResults(100L)
+                        .setPageToken(pageToken)
+                        .execute();
+                for (Message message : orEmpty(response.getMessages())) {
+                    ids.add(message.getId());
+                }
+                pageToken = response.getNextPageToken();
+                // deep enough to cover an outage of a week or so at this mailbox's volume, and
+                // bounded so a mailbox with ten years of mail in it does not get walked end to end
+            } while (pageToken != null && ids.size() < MAX_CATCH_UP_MESSAGES);
+
+            log.info("Catching up from the most recent mail instead of history: messages={}",
+                    ids.size());
             return ids;
         } catch (IOException e) {
             throw new UncheckedIOException("Could not list recent Gmail messages", e);
