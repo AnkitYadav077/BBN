@@ -507,6 +507,38 @@ mailbox.
    The reply carries `refresh_token`. That is `GMAIL_REFRESH_TOKEN`, and it does not expire -
    unless the password changes, the consent is withdrawn, or it goes unused for six months.
 
+#### The seven-day trap, before you do any of this
+
+There are **two** seven-day limits in this integration and they are completely unrelated. The
+watch expiring after seven days is handled by the app. This one is not, and nothing in the code
+can handle it.
+
+On the OAuth consent screen, **User type** and **Publishing status** decide whether the refresh
+token above lives forever or dies in a week:
+
+| Consent screen | Refresh token |
+|---|---|
+| User type **Internal** (a Google Workspace account on your own domain) | does not expire |
+| User type **External**, publishing status **In production** | does not expire |
+| User type **External**, publishing status **Testing** | **expires after 7 days** |
+
+"Testing" is the default. An integration set up this way works beautifully for a week and then
+stops, with `invalid_grant: Token has been expired or revoked` in the log and a mailbox that has
+gone quiet - which, as section above says, looks exactly like a mailbox with no new orders in it.
+
+**Use a Workspace account on the company domain and set User type to Internal.** It is the only
+option with nothing to remember: no test-user list, no verification, no expiry, no warning screen.
+
+If the mailbox has to be an ordinary `@gmail.com`, then after creating the OAuth client go back
+to the consent screen and press **Publish app**, moving it from Testing to In production, and
+only then get the refresh token. Publishing needs a homepage URL, a privacy policy URL and an
+authorised domain filled in. The app stays unverified, so consenting shows a
+"Google hasn't verified this app" screen - click **Advanced → Go to (unsafe)**. Unverified is
+fine here: it caps the app at 100 users, and this app has one.
+
+A token obtained *before* publishing stays on the seven-day clock. Publish first, then get the
+token.
+
 Ask for `gmail.readonly` and nothing wider. A token's scopes are fixed when it is granted, not
 when it is used, so this is the moment that decides whether a bug in this app could ever delete
 somebody's mail. Nothing in the pipeline sends, deletes or labels anything.
