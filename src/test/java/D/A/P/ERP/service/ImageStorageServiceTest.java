@@ -39,7 +39,7 @@ class ImageStorageServiceTest {
     private ImageStorageService service(DataSize maxSize) {
         StorageProperties properties = new StorageProperties(StorageProperties.Type.LOCAL,
                 folder.toString(), maxSize, 0.8f, NO_S3);
-        ImageStorageService service = new ImageStorageService(properties, new LocalImageStore(properties));
+        ImageStorageService service = new ImageStorageService(properties, new LocalImageStore(properties.skuImageDir()));
         service.checkEncoder();
         return service;
     }

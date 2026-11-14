@@ -27,10 +27,7 @@ class S3ImageStoreTest {
     private final S3Client client = mock(S3Client.class);
 
     private S3ImageStore store(String prefix) {
-        return new S3ImageStore(client, new StorageProperties(StorageProperties.Type.S3, prefix,
-                DataSize.ofMegabytes(10), 0.8f,
-                new StorageProperties.S3("https://t3.storageapi.dev", "auto", "my-bucket",
-                        "key", "secret", true)));
+        return new S3ImageStore(client, "my-bucket", prefix);
     }
 
     @Test

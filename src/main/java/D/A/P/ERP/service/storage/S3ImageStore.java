@@ -1,6 +1,5 @@
 package D.A.P.ERP.service.storage;
 
-import D.A.P.ERP.config.StorageProperties;
 import D.A.P.ERP.exception.BadRequestException;
 import lombok.extern.slf4j.Slf4j;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -13,11 +12,16 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 /**
- * Keeps images in an S3 bucket - Railway's object storage, or any other service that speaks S3.
+ * Keeps files in an S3 bucket - Railway's object storage, or any other service that speaks S3.
  * <p>
- * Keys are {@code <prefix>/<the stored path>}, with the prefix coming from
- * {@code erp.storage.sku-image-dir}, so what the database holds is the same string either
- * backend writes and neither one's rows are tied to the other.
+ * Keys are {@code <prefix>/<the stored path>}, so what the database holds is the same string
+ * either backend writes and neither one's rows are tied to the other.
+ * <p>
+ * The prefix is given to it rather than read from the settings, because there is more than one
+ * of these: SKU images sit under theirs and order documents under theirs, side by side at the
+ * top of the bucket. A store that knew its own prefix could only ever be one of them - and
+ * putting order documents through the images' store is what once filed them underneath the
+ * images rather than next to them.
  */
 @Slf4j
 public class S3ImageStore implements ImageStore {
@@ -26,10 +30,10 @@ public class S3ImageStore implements ImageStore {
     private final String bucket;
     private final String prefix;
 
-    public S3ImageStore(S3Client client, StorageProperties properties) {
+    public S3ImageStore(S3Client client, String bucket, String prefix) {
         this.client = client;
-        this.bucket = properties.s3().bucket();
-        this.prefix = trimSlashes(properties.skuImageDir());
+        this.bucket = bucket;
+        this.prefix = trimSlashes(prefix);
     }
 
     @Override

@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.util.StringUtils;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -18,25 +19,51 @@ import software.amazon.awssdk.services.s3.S3Configuration;
 import java.net.URI;
 
 /**
- * Builds the one {@link ImageStore} the app runs with, picked by {@code erp.storage.type}:
- * a folder on disk for local work, an S3 bucket in production.
+ * Builds the stores the app keeps files in, picked by {@code erp.storage.type}: folders on disk
+ * for local work, an S3 bucket in production.
+ * <p>
+ * There are two, side by side rather than one inside the other: SKU images under their folder,
+ * order documents under theirs. One bucket, one set of credentials, one backup - but the two
+ * kinds of file are unrelated and neither belongs underneath the other.
  */
 @Slf4j
 @Configuration
 @RequiredArgsConstructor
 public class StorageConfig {
 
-    private final StorageProperties storageProperties;
+    public static final String MAIL_ATTACHMENT_STORE = "mailAttachmentStore";
 
+    private final StorageProperties storageProperties;
+    private final MailOrderProperties mailOrderProperties;
+
+    /**
+     * Where SKU images go. Primary because it is the one almost everything means by "the store".
+     */
     @Bean
+    @Primary
     public ImageStore imageStore() {
-        ImageStore store = storageProperties.type() == StorageProperties.Type.S3
-                ? new S3ImageStore(s3Client(), storageProperties)
-                : new LocalImageStore(storageProperties);
+        ImageStore store = storeAt(storageProperties.skuImageDir());
         log.info("SKU images will be stored in {} as WebP at quality {}", store.describe(),
                 storageProperties.webpQuality());
 
         return store;
+    }
+
+    /**
+     * Where the PDFs, spreadsheets and Word files that arrive with order mails go.
+     */
+    @Bean(MAIL_ATTACHMENT_STORE)
+    public ImageStore mailAttachmentStore() {
+        ImageStore store = storeAt(mailOrderProperties.attachmentDir());
+        log.info("Order documents will be stored in {}", store.describe());
+
+        return store;
+    }
+
+    private ImageStore storeAt(String folderOrPrefix) {
+        return storageProperties.type() == StorageProperties.Type.S3
+                ? new S3ImageStore(s3Client(), storageProperties.s3().bucket(), folderOrPrefix)
+                : new LocalImageStore(folderOrPrefix);
     }
 
     /**

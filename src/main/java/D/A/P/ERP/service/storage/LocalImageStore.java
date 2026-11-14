@@ -1,6 +1,5 @@
 package D.A.P.ERP.service.storage;
 
-import D.A.P.ERP.config.StorageProperties;
 import D.A.P.ERP.exception.BadRequestException;
 import lombok.extern.slf4j.Slf4j;
 
@@ -11,20 +10,24 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 /**
- * Keeps images in a folder next to the app. This is the local development backend; production
+ * Keeps files in a folder next to the app. This is the local development backend; production
  * runs on {@link S3ImageStore} instead.
+ * <p>
+ * The folder is given to it rather than read from the settings, because there is more than one
+ * of these: SKU images have theirs and order documents have theirs, side by side. A store that
+ * knew its own folder could only ever be one of them.
  */
 @Slf4j
 public class LocalImageStore implements ImageStore {
 
     private final Path root;
 
-    public LocalImageStore(StorageProperties properties) {
-        this.root = Path.of(properties.skuImageDir()).toAbsolutePath().normalize();
+    public LocalImageStore(String folder) {
+        this.root = Path.of(folder).toAbsolutePath().normalize();
         try {
             Files.createDirectories(root);
         } catch (IOException e) {
-            throw new IllegalStateException("Cannot create the SKU image folder at " + root, e);
+            throw new IllegalStateException("Cannot create the storage folder at " + root, e);
         }
     }
 
@@ -85,8 +88,8 @@ public class LocalImageStore implements ImageStore {
     }
 
     /**
-     * A SKU's folder goes once its image does, so the storage folder does not fill up with empty
-     * directories.
+     * A subfolder goes once the last file in it does, so the storage folder does not fill up
+     * with empty directories.
      */
     private void deleteFolderIfEmpty(Path folder) throws IOException {
         if (folder == null || folder.equals(root) || !Files.isDirectory(folder)) {

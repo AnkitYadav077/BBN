@@ -1,31 +1,45 @@
 package D.A.P.ERP.service.mail;
 
 import D.A.P.ERP.config.MailOrderProperties;
+import D.A.P.ERP.config.StorageConfig;
 import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.service.storage.ImageStore;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 /**
  * Keeps the files that came with an order mail.
  * <p>
- * They go in the same bucket the SKU images go in, under their own prefix. That is on purpose:
- * one bucket means one set of credentials, one backup and one bill, and the store underneath is
- * a plain byte store that never cared what it was holding. Locally that prefix is a folder
- * beside the SKU images; in production it is a key prefix in the same bucket.
+ * They go in the same bucket the SKU images go in, but <strong>beside</strong> them and not
+ * underneath: one bucket means one set of credentials, one backup and one bill, while two
+ * prefixes keep two unrelated kinds of file apart. Locally that is a folder beside the SKU
+ * image folder; in production a second prefix at the top of the same bucket.
+ * <p>
+ * Which is why this has a store of its own rather than borrowing the images' one. The store
+ * puts everything under the prefix it was built with, so writing through the images' store put
+ * order documents inside {@code SKU Image/} - a path that worked perfectly and was in the
+ * wrong place.
  * <p>
  * Only the documents an order can arrive in are kept. A mail body is not stored here at all - it
  * goes in the database, because it is text we already hold and a file nobody would ever open.
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class MailAttachmentStorageService {
 
     private final ImageStore imageStore;
     private final MailOrderProperties properties;
+
+    // written out rather than left to Lombok because the qualifier has to reach the constructor
+    // parameter, and Lombok does not carry annotations across to one
+    public MailAttachmentStorageService(
+            @Qualifier(StorageConfig.MAIL_ATTACHMENT_STORE) ImageStore imageStore,
+            MailOrderProperties properties) {
+        this.imageStore = imageStore;
+        this.properties = properties;
+    }
 
     /**
      * Writes the file and says where it went.
@@ -43,9 +57,9 @@ public class MailAttachmentStorageService {
                     + maxBytes / (1024 * 1024) + " MB");
         }
 
-        // always forward slashes, so a path written on Windows still reads on Linux and in a bucket
-        String path = properties.attachmentDir() + "/" + mailOrderUid + "/"
-                + sequence + "-" + cleanFileName(fileName);
+        // relative to this store's own prefix, which it adds itself - always forward slashes,
+        // so a path written on Windows still reads on Linux and in a bucket
+        String path = mailOrderUid + "/" + sequence + "-" + cleanFileName(fileName);
         imageStore.put(path, bytes, StringUtils.hasText(contentType)
                 ? contentType : "application/octet-stream");
         log.info("Mail attachment stored: mailOrderUid={}, file={}, path={}, bytes={}",
