@@ -69,8 +69,15 @@ final class OrderExtractionSchema {
                 "The date the goods are wanted by, as yyyy-MM-dd: Delivery Date, Required "
                         + "Delivery, Ship By, Delivery Deadline. Same rule for ambiguous dates."));
         properties.put("exFactory", nullable("string",
-                "The ex-factory date, as yyyy-MM-dd, if the order gives one separately from the "
-                        + "delivery date. Usually null."));
+                "The date the goods have to be ready to leave the factory, as yyyy-MM-dd. "
+                        + "Orders label it in many ways and often do not use the words "
+                        + "\"ex-factory\" at all: Ex-Factory, EXF, Ready Date, Ship Not Before, "
+                        + "Ship Window From, DLV NOT BEFORE. "
+                        + "What identifies it whatever it is called is where it sits: it is "
+                        + "after the order date and before the delivery date. So when an order "
+                        + "carries a third date between those two, that third date is this "
+                        + "field. Null when the order gives only an order date and a delivery "
+                        + "date."));
         properties.put("merchandiserName", nullable("string",
                 "Almost always null. Only fill this in if the order names a merchandiser at our "
                         + "company by name."));

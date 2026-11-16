@@ -287,6 +287,25 @@ public class MailOrderIngestService {
             problems.add("No item lines were found in this order.");
         }
 
+        // An ex-factory date is only an ex-factory date if it sits between the two dates either
+        // side of it. One that does not is a date read off the wrong line - a print date, an
+        // amendment date - and it is worth saying so, because an SR order carrying the wrong
+        // one sends goods to the port on the wrong day and nothing downstream questions it.
+        if (mailOrder.getExFactory() != null) {
+            if (mailOrder.getOrderDate() != null
+                    && mailOrder.getExFactory().isBefore(mailOrder.getOrderDate())) {
+                problems.add("The ex-factory date (" + mailOrder.getExFactory() + ") is before "
+                        + "the order date (" + mailOrder.getOrderDate() + "), so it has probably "
+                        + "been read off the wrong line.");
+            }
+            if (mailOrder.getDeliveryBy() != null
+                    && mailOrder.getExFactory().isAfter(mailOrder.getDeliveryBy())) {
+                problems.add("The ex-factory date (" + mailOrder.getExFactory() + ") is after the "
+                        + "delivery date (" + mailOrder.getDeliveryBy() + "), which cannot be "
+                        + "right - goods leave the factory before they arrive.");
+            }
+        }
+
         for (MailOrderItem item : mailOrder.getItems()) {
             String label = "Line " + item.getLineOrder() + " ("
                     + describeItem(item) + ")";
