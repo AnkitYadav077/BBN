@@ -99,10 +99,34 @@ The mail says `"ABC Textile"`. Our Buyer Master holds a row with a `uid`. The re
 |---|---|
 | `buyerNameText` | what the mail said, word for word. Never changes. |
 | `buyer`, `buyerUid` | the master record it was matched to. `null` when nothing matched. |
+| `buyerMatched` | `true` when we hold that buyer, `false` when we do not. See below. |
 
 Same on every line: `itemCode` / `itemName` are the buyer's words, `sku` / `skuUid` are our answer.
 
 **Show both.** That is the whole point of the screen: an admin seeing `ABC Textile → ABC Textiles Pvt Ltd` can tell at a glance that the match is wrong. With only the match on screen, there is nothing to tell it against.
+
+### `buyerMatched` is the one flag the screen turns on
+
+`false` means the mail named a buyer we do not hold - or named none at all - and **the mail cannot
+be approved** until somebody picks one. So on `false`, the screen offers two things:
+
+1. pick an existing buyer, if the match simply failed on spelling, or
+2. create the buyer through [BuyerMasterAPIDOCS.md](BuyerMasterAPIDOCS.md), then
+   `PATCH /api/v1/mail-orders/{uid}` with the new `buyerUid`.
+
+It is on the **list** as well as the detail, so "4 mails waiting for a buyer" needs no second call.
+
+**A buyer is never created for you, and a SKU is.** That difference is deliberate, and it is
+worth knowing before someone asks for it to be made consistent:
+
+| | Created on approval? | Why |
+|---|---|---|
+| SKU | **yes** - `skuAutoCreated: true` on the line | a half-filled SKU is visible, flagged, and deleted in a second. The damage stops there |
+| Buyer | **no** - approval is refused | a duplicate buyer splits one customer's orders in two, quietly. Nothing errors, nothing shows it, and in two months "what did Kmart order this year" is simply the wrong number. A buyer also carries currency, payment terms and an address that the mail cannot be trusted for |
+
+`currency` has no flag of its own because it does not stop approval - a mail with an unmatched
+currency still becomes an order, with the currency left empty. Check `currencyUid == null` if the
+screen wants to show it.
 
 ### 2. `statusReason` is written for the user
 
@@ -178,6 +202,7 @@ Authorization: Bearer <token>
     "buyerNameText": "ABC Textile",
     "buyer": "ABC Textile",
     "buyerUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+    "buyerMatched": true,
     "currencyText": "USD",
     "currency": "USD",
     "currencyUid": "01M6862WR5F0EWFR5P3K1D8T60",
@@ -298,6 +323,7 @@ The common case. Nothing failed - the reading just could not settle everything o
   "buyerNameText": "ABC Textiles",
   "buyer": null,
   "buyerUid": null,
+  "buyerMatched": false,
   "buyerOrderNo": "PO-2026-102",
   "orderDate": "2026-11-12",
   "deliveryBy": null,
@@ -359,6 +385,7 @@ Content-Type: application/json
 ```json
 {
   "buyerUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+  "buyerMatched": true,
   "deliveryBy": "2026-12-31"
 }
 ```
@@ -444,6 +471,7 @@ No body.
   "status": "APPROVED",
   "statusReason": "Approved; SR-48 created from this mail.",
   "buyerUid": "01M6862WR5F0EWFR5P3K1D8T7Y",
+  "buyerMatched": true,
   "buyerOrderNo": "PO-2026-102",
   "deliveryBy": "2026-12-31",
   "items": [

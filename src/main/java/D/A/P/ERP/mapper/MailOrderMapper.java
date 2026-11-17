@@ -30,6 +30,7 @@ public interface MailOrderMapper {
      */
     @Mapping(target = "buyer", source = "buyer.buyerName")
     @Mapping(target = "buyerUid", source = "buyer.uid")
+    @Mapping(target = "buyerMatched", expression = "java(mailOrder.getBuyer() != null)")
     @Mapping(target = "currency", source = "currency.currencyCode")
     @Mapping(target = "currencyUid", source = "currency.uid")
     @Mapping(target = "merchandiser", source = "merchandiser.username")
@@ -53,6 +54,8 @@ public interface MailOrderMapper {
     @Mapping(target = "extractedJson", ignore = true)
     @Mapping(target = "buyer", source = "buyer.buyerName")
     @Mapping(target = "buyerUid", source = "buyer.uid")
+    // on the list too, so "3 mails waiting for a buyer" needs no second call
+    @Mapping(target = "buyerMatched", expression = "java(mailOrder.getBuyer() != null)")
     @Mapping(target = "currency", source = "currency.currencyCode")
     @Mapping(target = "currencyUid", source = "currency.uid")
     @Mapping(target = "merchandiser", source = "merchandiser.username")

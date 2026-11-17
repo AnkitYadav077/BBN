@@ -42,6 +42,21 @@ public record MailOrderResponse(
         String buyerNameText,
         String buyer,
         String buyerUid,
+
+        /**
+         * Whether {@code buyerNameText} was found in Buyer Master.
+         * <p>
+         * False means the mail named a buyer we do not have - or named none at all - and the
+         * mail <strong>cannot be approved</strong> until somebody picks one, because an SR order
+         * has to belong to a buyer. Unlike a SKU, a buyer is never created for you: a duplicate
+         * buyer splits one customer's orders in two and nothing afterwards shows that it
+         * happened. So the screen's job here is to offer Buyer Master's create API, and then
+         * PATCH this mail with the new buyerUid.
+         * <p>
+         * It is the same question as {@code buyerUid != null}, said plainly. It is said plainly
+         * because the whole screen turns on it.
+         */
+        boolean buyerMatched,
         String currencyText,
         String currency,
         String currencyUid,

@@ -244,8 +244,26 @@ class MailOrderApprovalTest {
                 new MailOrderUpdateRequest(buyer.getUid(), null, null, null, null, null, null, null, null));
 
         assertThat(fixed.buyerUid()).isEqualTo(buyer.getUid());
+        assertThat(fixed.buyerMatched()).isTrue();
         // both sides stay on the screen: what the mail said, and what it was matched to
         assertThat(fixed.buyerNameText()).isEqualTo("ABC Textile");
+    }
+
+    @Test
+    void saysOutrightWhenTheBuyerIsOneWeDoNotHold() {
+        MailOrder mail = mail(item(sku("TestSku-" + System.nanoTime()), null, "Rug", "10"));
+        mail.setBuyer(null);
+        mail.setBuyerNameText("ABC Textile");
+        mailOrderRepository.saveAndFlush(mail);
+
+        // the screen turns on this one flag: false means offer the create-buyer form
+        MailOrderResponse unmatched = mailOrderService.getByUid(mail.getUid());
+        assertThat(unmatched.buyerMatched()).isFalse();
+        assertThat(unmatched.buyerNameText()).isEqualTo("ABC Textile");
+        // and it is on the list as well, so counting them needs no second call
+        assertThat(mailOrderService.getAll().stream()
+                .filter(row -> row.uid().equals(mail.getUid()))
+                .findFirst().orElseThrow().buyerMatched()).isFalse();
     }
 
     @Test
