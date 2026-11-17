@@ -100,6 +100,8 @@ final class OrderExtractionSchema {
         properties.put("notes", nullable("string",
                 "Anything else the person approving this order ought to know. Null if there is "
                         + "nothing."));
+        properties.put("confidence", confidence(ConfidenceFields.ORDER,
+                "How sure you are about each of the order's own fields."));
         return properties;
     }
 
@@ -129,7 +131,34 @@ final class OrderExtractionSchema {
         properties.put("evidence", nullable("string",
                 "The text of the document this line was read from, quoted as it stands, so a "
                         + "person can check the line without opening the file."));
+        properties.put("confidence", confidence(ConfidenceFields.ITEM,
+                "How sure you are about each field of this line."));
         return properties;
+    }
+
+    /**
+     * A score out of a hundred for each of {@code fields}, every one of them required.
+     * <p>
+     * It is a separate object rather than a second half of each field, because wrapping every
+     * value in {@code {value, confidence\}} would change the shape the rest of the pipeline
+     * reads and buy nothing: the names here are the names there, and a test holds the two
+     * together.
+     * <p>
+     * The scores are not nullable. "I am not sure how sure I am" is not a useful answer, and
+     * leaving it possible invites it - whereas a low number is exactly the answer wanted when
+     * the text was hard to read.
+     */
+    private static Map<String, Object> confidence(List<String> fields, String description) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        for (String field : fields) {
+            properties.put(field, Map.of(
+                    "type", "integer",
+                    "description", "0 to 100: how sure you are that " + field + " is what the "
+                            + "document says."));
+        }
+        Map<String, Object> object = object(properties);
+        object.put("description", description);
+        return object;
     }
 
     /**

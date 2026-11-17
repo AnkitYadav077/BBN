@@ -2,10 +2,12 @@ package D.A.P.ERP.mapper;
 
 import D.A.P.ERP.entity.MailOrder;
 import D.A.P.ERP.entity.MailOrderAttachment;
+import D.A.P.ERP.entity.MailOrderFieldConfidence;
 import D.A.P.ERP.entity.MailOrderItem;
 import D.A.P.ERP.entity.SROrder;
 import D.A.P.ERP.entity.SkuImage;
 import D.A.P.ERP.payload.response.MailOrderAttachmentResponse;
+import D.A.P.ERP.payload.response.MailOrderFieldConfidenceResponse;
 import D.A.P.ERP.payload.response.MailOrderItemResponse;
 import D.A.P.ERP.payload.response.MailOrderResponse;
 import D.A.P.ERP.utils.MailAttachmentUrl;
@@ -71,6 +73,14 @@ public interface MailOrderMapper {
 
     @IterableMapping(qualifiedByName = "summary")
     List<MailOrderResponse> toResponseList(List<MailOrder> mailOrders);
+
+    @Mapping(target = "field", source = "fieldName")
+    @Mapping(target = "line", source = "lineOrder")
+    @Mapping(target = "value", source = "valueText")
+    MailOrderFieldConfidenceResponse toFieldConfidenceResponse(MailOrderFieldConfidence field);
+
+    List<MailOrderFieldConfidenceResponse> toFieldConfidenceResponseList(
+            List<MailOrderFieldConfidence> fields);
 
     @Mapping(target = "itemCode", source = "itemCodeText")
     @Mapping(target = "itemName", source = "itemNameText")

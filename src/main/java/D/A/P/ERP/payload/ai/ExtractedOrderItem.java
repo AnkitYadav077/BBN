@@ -1,5 +1,7 @@
 package D.A.P.ERP.payload.ai;
 
+import java.util.Map;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.math.BigDecimal;
@@ -43,6 +45,14 @@ public record ExtractedOrderItem(
          * difference between "the quantity is wrong" and "the quantity was read wrong" - two
          * problems with two different fixes.
          */
-        String evidence
+        String evidence,
+
+        /** How sure the reading was about each field of this line, 0 to 100. */
+        Map<String, Integer> confidence
 ) {
+
+    /** The score for one field of this line, or null when the reading did not give one. */
+    public Integer confidenceOf(String field) {
+        return confidence == null ? null : confidence.get(field);
+    }
 }

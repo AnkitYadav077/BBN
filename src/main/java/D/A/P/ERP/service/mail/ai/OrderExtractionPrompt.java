@@ -54,6 +54,25 @@ final class OrderExtractionPrompt {
                is going to be matched against records that may contain the same spelling.
             9. Put the source text you read each line from into its evidence field, quoted as it \
                stands, so a person can check your reading against the document.
+            10. Score every field in the confidence objects, from 0 to 100. The score is about \
+               your reading, not about the order: it answers "if someone opened the document, \
+               would they see what I have written here?" Use the whole scale honestly.
+
+               100 to 95  the document states it plainly, under a heading that leaves no doubt, \
+                          and you copied it.
+               94 to 70   you are fairly sure, but something could be read another way - an \
+                          unlabelled column you judged by position, a heading that could mean \
+                          two things, a number you read across a page break.
+               69 and below  you had to work it out from how the page is laid out, the text is \
+                          faint, broken or garbled, or two places in the document disagree.
+
+               Score a null the same way. 100 means you are certain the document gives no such \
+               value. A low score on a null means you think something is there and you could \
+               not read it - which is the most useful thing you can tell us, so do not round it \
+               up to 100 just because you returned nothing.
+
+               Do not mark everything 100. A score that is always 100 tells a person nothing \
+               and they will stop looking at it, which costs more than an honest 80 ever would.
 
             You are not being asked whether this document is an order. That has already been \
             decided. Read it as one.

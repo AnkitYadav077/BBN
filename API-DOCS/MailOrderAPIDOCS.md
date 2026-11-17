@@ -128,6 +128,48 @@ worth knowing before someone asks for it to be made consistent:
 currency still becomes an order, with the currency left empty. Check `currencyUid == null` if the
 screen wants to show it.
 
+### `lowConfidenceFields` - what to highlight for review
+
+The reading scores itself on every field that becomes part of the SR order, 0 to 100. The ones
+that came back **under 95** are listed here. Nothing else is: a field read with certainty needs
+nothing said about it, and an empty list means nothing on this mail needs a second look.
+
+```json
+"lowConfidenceFields": [
+  { "field": "deliveryBy", "line": null, "value": null,   "confidence": 40 },
+  { "field": "qty",        "line": 2,    "value": "1500", "confidence": 71 }
+]
+```
+
+| Field | What it is |
+|---|---|
+| `field` | the name of a field **in this same response** - `buyerName`, `deliveryBy`, `qty`. Highlight the input of that name |
+| `line` | which item line it is on, counting from 1, or `null` for the order's own fields |
+| `value` | what was read, so the list reads on its own without hunting for the field |
+| `confidence` | 0 to 100 |
+
+**A low score on a `null` is the most useful row on the list.** "The order gives no delivery
+date" and "there is a delivery date and I could not read it" look identical on the row - both are
+`null`. The score is the only thing that tells them apart. The first comes back 100 and is not
+listed; the second comes back low and is.
+
+`statusReason` also names them, cut off after the first four:
+
+> `3 field(s) were read with low confidence and should be checked against the document: deliveryBy (40%), line 2 qty (71%).`
+
+**The scale**, as the reading is told to use it:
+
+| Score | What it means |
+|---|---|
+| 95 - 100 | stated plainly, under a heading that leaves no doubt |
+| 70 - 94 | fairly sure, but something could be read another way - an unlabelled column judged by position, a number read across a page break |
+| under 70 | worked out from the layout, or the text is faint, broken or garbled, or the document disagrees with itself |
+
+**The threshold is a setting**, `erp.mail-order.ai.confidence-threshold`, 95 by default. Raise it
+and more is checked by hand; lower it and more goes through unseen. Every score the model gave is
+kept in `extractedJson` whichever way it is set, so changing it loses nothing - but it applies to
+mails read **after** the change, not to ones already read.
+
 ### 2. `statusReason` is written for the user
 
 It is not a log line. It is a sentence meant to be shown as-is:

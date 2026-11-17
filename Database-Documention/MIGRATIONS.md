@@ -603,6 +603,39 @@ already exist and may simply be empty:
 Neither is new and neither is required by the database. If the panel is empty when it should not
 be, the BOM lines having no stage set is the thing to check first.
 
+## 2026-11-17 (how sure the reading was) - nothing to run, one setting worth knowing
+
+One new table, `mail_order_low_confidence`, which `ddl-auto=update` creates by itself. Nothing
+existing changes shape.
+
+The reading now scores itself on every field that becomes part of the SR order, 0 to 100, and the
+ones under the threshold are written here for the approval screen to highlight. The threshold is
+`erp.mail-order.ai.confidence-threshold`, 95 by default, settable through
+`OPENAI_CONFIDENCE_THRESHOLD`.
+
+### Only the doubtful ones are rows, and that is on purpose
+
+A row per score would be six for the order plus seven per line - three hundred and fifty rows for
+a fifty-line order, almost all of them saying "this was fine". These rows answer one question,
+the one the screen asks constantly: what should a person look at.
+
+Nothing is lost by it. The model's whole reply, every score included, is already kept on
+`mail_order.extracted_json`. So a threshold changed later can still be answered for a mail read
+under the old one - by reading that JSON, not by re-reading the mail.
+
+### Mails read before this release have no scores
+
+They come back with an empty `lowConfidenceFields`, which reads as "nothing to check" rather
+than "not scored". That is worth knowing for about a week and then stops mattering, because the
+queue turns over. Nothing has to be backfilled; re-reading an old mail through
+`POST /api/v1/mail-orders/sync` would score it, but there is no reason to.
+
+### If every field comes back 100
+
+The model has been told not to do that, in so many words, because a score that is always 100
+tells a person nothing and they stop looking at it. If it happens anyway, that is a prompt
+problem rather than a data one - the scale lives in `OrderExtractionPrompt.SYSTEM`, rule 10.
+
 ## Dropping a column is not optional, and "it was wiped" is not an answer
 
 Twice a change here has been written up as "production needs nothing, its tables were dropped and

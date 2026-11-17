@@ -310,7 +310,8 @@ class MailOrderApprovalTest {
         SKUMaster sku = sku("MATCH-" + System.nanoTime());
 
         var found = matcher.sku(new ExtractedOrderItem(
-                sku.getItemCode().toLowerCase(), null, null, null, null, null, null, null, null));
+                sku.getItemCode().toLowerCase(), null, null, null, null, null, null, null, null,
+                null));
 
         // case is the only thing it forgives
         assertThat(found).isPresent();
@@ -324,7 +325,7 @@ class MailOrderApprovalTest {
         sku("B-" + System.nanoTime(), shared);
 
         var found = matcher.sku(new ExtractedOrderItem(null, shared, null, null, null, null, null,
-                null, null));
+                null, null, null));
 
         // picking one of two would be a coin toss deciding which size gets made
         assertThat(found).isEmpty();

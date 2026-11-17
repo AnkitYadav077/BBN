@@ -74,6 +74,17 @@ public record MailOrderResponse(
         List<MailOrderItemResponse> items,
         List<MailOrderAttachmentResponse> attachments,
 
+        /**
+         * The fields the reading was not sure it had read right - and <strong>only</strong>
+         * those. Anything scored at or above {@code erp.mail-order.ai.confidence-threshold},
+         * 95 by default, is left out.
+         * <p>
+         * Each entry names a field of this same response, so the screen can highlight the input
+         * it belongs to and put the score beside it. An empty list means nothing on this mail
+         * needs a second look.
+         */
+        List<MailOrderFieldConfidenceResponse> lowConfidenceFields,
+
         // ---------------------------------------------------------- what it became
         /** The SR order created from this mail, once it was approved. */
         String srNo,

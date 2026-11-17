@@ -3,6 +3,7 @@ package D.A.P.ERP.service.mail;
 import D.A.P.ERP.config.MailOrderProperties;
 import D.A.P.ERP.entity.MailOrder;
 import D.A.P.ERP.entity.MailOrderAttachment;
+import D.A.P.ERP.entity.MailOrderFieldConfidence;
 import D.A.P.ERP.entity.MailOrderItem;
 import D.A.P.ERP.enums.MailOrderStatus;
 import D.A.P.ERP.enums.OrderSourceType;
@@ -11,6 +12,7 @@ import D.A.P.ERP.payload.ai.ExtractedOrderItem;
 import D.A.P.ERP.repo.MailOrderRepository;
 import D.A.P.ERP.service.AuditService;
 import D.A.P.ERP.service.mail.ai.AiOrderExtractionService;
+import D.A.P.ERP.service.mail.ai.ConfidenceFields;
 import D.A.P.ERP.service.mail.parse.DocumentParsers;
 import D.A.P.ERP.service.mail.parse.DocumentText;
 import D.A.P.ERP.service.mail.parse.EmailBodyParser;
@@ -25,7 +27,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -45,6 +49,12 @@ import java.util.Optional;
 public class MailOrderIngestService {
 
     private static final String RESOURCE = "Mail order";
+
+    /**
+     * How many unsure fields the status sentence names before it stops counting them out. The
+     * whole list is on the response; this is only the summary line a person reads first.
+     */
+    private static final int LOW_CONFIDENCE_NAMED = 4;
 
     private final MailOrderRepository mailOrderRepository;
     private final GmailClient gmailClient;
@@ -259,6 +269,81 @@ public class MailOrderIngestService {
             items.add(item);
         }
         mailOrder.replaceItems(items);
+        mailOrder.replaceLowConfidenceFields(
+                lowConfidenceOf(mailOrder, order, properties.ai().confidenceThreshold()));
+    }
+
+    /**
+     * The fields the reading scored below the threshold, in the order a screen walks them: the
+     * order's own first, then line by line.
+     * <p>
+     * The value written down is the one on the row rather than the one the model sent, because
+     * they are not always the same thing - a date the reading could not normalise is null here
+     * and a string there, and it is the row a person is looking at. A field scored at or above
+     * the threshold produces nothing at all: this list is the answer to "what should I check",
+     * not a record of every score. Every score is already in {@code extractedJson}.
+     * <p>
+     * Static, and given the threshold rather than reading it, so the rule can be tested on a
+     * made-up order without a mailbox, a model or a database behind it.
+     */
+    static List<MailOrderFieldConfidence> lowConfidenceOf(MailOrder mailOrder,
+                                                          ExtractedOrder order, int threshold) {
+        List<MailOrderFieldConfidence> low = new ArrayList<>();
+
+        Map<String, Object> orderValues = new LinkedHashMap<>();
+        orderValues.put("buyerName", mailOrder.getBuyerNameText());
+        orderValues.put("buyerOrderNo", mailOrder.getBuyerOrderNo());
+        orderValues.put("currency", mailOrder.getCurrencyText());
+        orderValues.put("orderDate", mailOrder.getOrderDate());
+        orderValues.put("deliveryBy", mailOrder.getDeliveryBy());
+        orderValues.put("exFactory", mailOrder.getExFactory());
+        for (String field : ConfidenceFields.ORDER) {
+            add(low, null, field, orderValues.get(field), order.confidenceOf(field), threshold);
+        }
+
+        // the lines are already numbered by replaceItems, so the two lists walk together
+        List<MailOrderItem> rows = mailOrder.getItems();
+        List<ExtractedOrderItem> read = order.itemsOrEmpty();
+        for (int i = 0; i < rows.size() && i < read.size(); i++) {
+            MailOrderItem row = rows.get(i);
+            ExtractedOrderItem line = read.get(i);
+
+            Map<String, Object> itemValues = new LinkedHashMap<>();
+            itemValues.put("itemCode", row.getItemCodeText());
+            itemValues.put("itemName", row.getItemNameText());
+            itemValues.put("size", row.getSizeText());
+            itemValues.put("colour", row.getColourText());
+            itemValues.put("unit", row.getUnitText());
+            itemValues.put("qty", row.getQty());
+            itemValues.put("rate", row.getRate());
+            for (String field : ConfidenceFields.ITEM) {
+                add(low, row.getLineOrder(), field, itemValues.get(field),
+                        line.confidenceOf(field), threshold);
+            }
+        }
+        return low;
+    }
+
+    /**
+     * Keeps one score, if it is one worth keeping.
+     * <p>
+     * An unscored field is left alone rather than given a default. There is no safe default:
+     * calling it certain would hide it, calling it doubtful would bury the screen in fields
+     * nothing is wrong with.
+     */
+    private static void add(List<MailOrderFieldConfidence> low, Integer lineOrder, String field,
+                            Object value, Integer confidence, int threshold) {
+        if (confidence == null || confidence >= threshold) {
+            return;
+        }
+        MailOrderFieldConfidence row = new MailOrderFieldConfidence();
+        row.setLineOrder(lineOrder);
+        row.setFieldName(field);
+        row.setValueText(value == null ? null : trim(String.valueOf(value), 500));
+        // a score outside the scale is the model misreading its own instruction, not a field to
+        // throw away: clamped, so the screen never shows -3% or 400%
+        row.setConfidence(Math.clamp(confidence, 0, 100));
+        low.add(row);
     }
 
     /**
@@ -318,6 +403,15 @@ public class MailOrderIngestService {
             }
         }
 
+        // Said once, as a count and a list, rather than a line per field. Eight separate
+        // sentences about confidence would push the things that actually stop an order being
+        // approved off the top of the screen.
+        if (!mailOrder.getLowConfidenceFields().isEmpty()) {
+            problems.add(mailOrder.getLowConfidenceFields().size()
+                    + " field(s) were read with low confidence and should be checked against the "
+                    + "document: " + describeLowConfidence(mailOrder) + ".");
+        }
+
         order.conflictsOrEmpty().forEach(conflict ->
                 problems.add("The document contradicts itself: " + conflict));
 
@@ -338,6 +432,24 @@ public class MailOrderIngestService {
             }
         }
         return problems;
+    }
+
+    /**
+     * The unsure fields as one readable phrase - {@code deliveryBy (62%), line 2 qty (71%)}.
+     * <p>
+     * Long orders are cut off after the first few. A sentence naming forty fields is not read by
+     * anybody, and the full list is on the response for the screen to show properly.
+     */
+    private static String describeLowConfidence(MailOrder mailOrder) {
+        List<MailOrderFieldConfidence> fields = mailOrder.getLowConfidenceFields();
+        String named = fields.stream()
+                .limit(LOW_CONFIDENCE_NAMED)
+                .map(field -> (field.getLineOrder() == null ? "" : "line " + field.getLineOrder() + " ")
+                        + field.getFieldName() + " (" + field.getConfidence() + "%)")
+                .collect(java.util.stream.Collectors.joining(", "));
+        return fields.size() > LOW_CONFIDENCE_NAMED
+                ? named + " and " + (fields.size() - LOW_CONFIDENCE_NAMED) + " more"
+                : named;
     }
 
     // ----------------------------------------------------------------- finishing

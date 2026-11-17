@@ -52,10 +52,40 @@ class OrderExtractionSchemaTest {
                         .as("%s must allow null", entry.getKey()).contains("null");
             } else {
                 // items and conflicts are arrays, which are empty rather than null when there
-                // is nothing in them
-                assertThat(type).as("%s", entry.getKey()).isEqualTo("array");
+                // is nothing in them; confidence is an object of scores, every one required and
+                // none of them nullable - "I am not sure how sure I am" is not a useful answer
+                assertThat(type).as("%s", entry.getKey()).isIn("array", "object");
             }
         }
+    }
+
+    @Test
+    void scoresFieldsThatActuallyExist() {
+        // A score keyed on a name no field has is dropped on the floor by the ingest, silently.
+        // It is the same drift the two tests above guard, one level down.
+        assertThat(OrderExtractionSchema.orderProperties().keySet())
+                .containsAll(ConfidenceFields.ORDER);
+        assertThat(OrderExtractionSchema.itemProperties().keySet())
+                .containsAll(ConfidenceFields.ITEM);
+    }
+
+    @Test
+    void asksForAScoreOnEveryFieldItMeansToKeep() {
+        assertThat(scoredNames(OrderExtractionSchema.orderProperties()))
+                .containsExactlyElementsOf(ConfidenceFields.ORDER);
+        assertThat(scoredNames(OrderExtractionSchema.itemProperties()))
+                .containsExactlyElementsOf(ConfidenceFields.ITEM);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> scoredNames(Map<String, Object> properties) {
+        Map<String, Object> confidence = (Map<String, Object>) properties.get("confidence");
+        assertThat(confidence).as("the schema must ask for confidence").isNotNull();
+        // required and properties have to agree, or a score could simply be left out
+        assertThat(confidence.get("required"))
+                .isEqualTo(List.copyOf(((Map<String, Object>) confidence.get("properties")).keySet()));
+        assertThat(confidence.get("additionalProperties")).isEqualTo(false);
+        return List.copyOf(((Map<String, Object>) confidence.get("properties")).keySet());
     }
 
     @Test
@@ -92,11 +122,19 @@ class OrderExtractionSchemaTest {
                       "qty": 500,
                       "rate": 12.5,
                       "remarks": null,
-                      "evidence": "ABC-101 Cotton Rug 4x6 Natural 500 PCS @ 12.50"
+                      "evidence": "ABC-101 Cotton Rug 4x6 Natural 500 PCS @ 12.50",
+                      "confidence": {
+                        "itemCode": 99, "itemName": 97, "size": 95, "colour": 88,
+                        "unit": 99, "qty": 71, "rate": 99
+                      }
                     }
                   ],
                   "conflicts": [],
-                  "notes": null
+                  "notes": null,
+                  "confidence": {
+                    "buyerName": 98, "buyerOrderNo": 99, "currency": 96,
+                    "orderDate": 100, "deliveryBy": 93, "exFactory": 100
+                  }
                 }
                 """;
 
@@ -109,6 +147,21 @@ class OrderExtractionSchemaTest {
         // a rate with decimals has to survive as a decimal, not become a double
         assertThat(order.itemsOrEmpty().getFirst().rate()).isEqualByComparingTo("12.5");
         assertThat(order.conflictsOrEmpty()).isEmpty();
+        // a null orderDate scored 100 is the model saying "there is no order date", not "I could
+        // not read it" - the two look the same on the row and only the score tells them apart
+        assertThat(order.confidenceOf("orderDate")).isEqualTo(100);
+        assertThat(order.confidenceOf("deliveryBy")).isEqualTo(93);
+        assertThat(order.itemsOrEmpty().getFirst().confidenceOf("qty")).isEqualTo(71);
+    }
+
+    @Test
+    void treatsAnUnscoredFieldAsUnscoredRatherThanCertain() {
+        // there is no safe default: certain would hide the field, doubtful would bury the screen
+        ExtractedOrder order = read("""
+                {"buyerName": "ABC", "items": [], "conflicts": []}
+                """);
+
+        assertThat(order.confidenceOf("buyerName")).isNull();
     }
 
     @Test

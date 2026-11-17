@@ -1,5 +1,7 @@
 package D.A.P.ERP.payload.ai;
 
+import java.util.Map;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import java.util.List;
@@ -61,7 +63,21 @@ public record ExtractedOrder(
         List<String> conflicts,
 
         /** Anything else worth telling the admin who will approve this. */
-        String notes
+        String notes,
+
+        /**
+         * How sure the reading was about each of the fields above, 0 to 100, keyed by the field
+         * name.
+         * <p>
+         * A map rather than a record of its own, because every use of it walks the whole thing:
+         * the ones scored low are written down and the rest are dropped. Naming each score in
+         * Java would buy a compiler check on names the schema already fixes, at the cost of a
+         * thirteen-way switch at the only place that reads them.
+         *
+         * @see D.A.P.ERP.service.mail.ai.ConfidenceFields which fields are scored, and why not
+         * all of them
+         */
+        Map<String, Integer> confidence
 ) {
 
     public List<ExtractedOrderItem> itemsOrEmpty() {
@@ -70,5 +86,16 @@ public record ExtractedOrder(
 
     public List<String> conflictsOrEmpty() {
         return conflicts == null ? List.of() : conflicts;
+    }
+
+    /**
+     * The score for one field, or null when the reading did not give one.
+     * <p>
+     * Null rather than a default, because there is no safe default to pick. Calling an unscored
+     * field 100 would hide it from review; calling it 0 would flood the screen with fields
+     * nothing is wrong with. Null means "not scored", and the ingest leaves it alone.
+     */
+    public Integer confidenceOf(String field) {
+        return confidence == null ? null : confidence.get(field);
     }
 }

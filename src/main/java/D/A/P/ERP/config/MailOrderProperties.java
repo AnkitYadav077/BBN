@@ -91,7 +91,18 @@ public record MailOrderProperties(
              * sent for review instead, because half an order read confidently is worse than an
              * order nobody read.
              */
-            @Positive @DefaultValue("400000") int maxCharacters
+            @Positive @DefaultValue("400000") int maxCharacters,
+
+            /**
+             * A field the reading scored below this is written down for a person to check, and
+             * says so on the mail. Everything at or above it is taken as read.
+             * <p>
+             * A setting rather than a constant because it is a judgement about how much review
+             * is worth paying for, and that answer changes: raise it and more is checked by
+             * hand, lower it and more goes through unseen. Ninety-five is deliberately strict -
+             * it means anything the model was not plainly sure of gets looked at.
+             */
+            @Positive @DefaultValue("95") int confidenceThreshold
     ) {
     }
 }

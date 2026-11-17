@@ -173,6 +173,18 @@ public class MailOrder extends BaseEntity {
     @BatchSize(size = 50)
     private List<MailOrderAttachment> attachments = new ArrayList<>();
 
+    /**
+     * The fields the reading was not sure about, in the order a screen would walk them: the
+     * order's own first, then line by line.
+     * <p>
+     * Only the ones under the threshold are here - a field read with certainty needs nothing
+     * said about it. Rebuilt from scratch every time the mail is read, like the lines are.
+     */
+    @OneToMany(mappedBy = "mailOrder", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("lineOrder, id")
+    @BatchSize(size = 50)
+    private List<MailOrderFieldConfidence> lowConfidenceFields = new ArrayList<>();
+
     public void addItem(MailOrderItem item) {
         item.setMailOrder(this);
         item.setLineOrder(items.size() + 1);
@@ -188,6 +200,19 @@ public class MailOrder extends BaseEntity {
      * Throws away the extracted lines and puts these in their place, renumbering as it goes.
      * Used when a mail is read again.
      */
+    /**
+     * Throws away what the last reading was unsure about and puts this in its place. Used when a
+     * mail is read again, so a second reading cannot leave the first one's doubts behind.
+     */
+    public void replaceLowConfidenceFields(List<MailOrderFieldConfidence> fields) {
+        lowConfidenceFields.forEach(field -> field.setMailOrder(null));
+        lowConfidenceFields.clear();
+        fields.forEach(field -> {
+            field.setMailOrder(this);
+            lowConfidenceFields.add(field);
+        });
+    }
+
     public void replaceItems(List<MailOrderItem> newItems) {
         items.forEach(item -> item.setMailOrder(null));
         items.clear();
