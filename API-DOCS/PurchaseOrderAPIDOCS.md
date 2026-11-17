@@ -1004,6 +1004,13 @@ call 1   ->  required 180   ordered 120   balance  60
 
 ---
 
+## Related
+
+- [ProductionOrderAPIDOCS.md](ProductionOrderAPIDOCS.md) - giving out the work this material is used on
+- [MaterialRequirementAPIDOCS.md](MaterialRequirementAPIDOCS.md) - what a whole SR order needs
+
+---
+
 ## Common errors (all APIs)
 
 | Status | When | `message` |

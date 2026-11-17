@@ -7,6 +7,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * A production stage, e.g. Cutting or Stitching. Which stages a SKU goes through, and in what
@@ -14,6 +15,9 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "pstage_master")
+// a stage is read through a lazy link from every SKU stage row and every production order line;
+// batching turns one query per stage into one for the lot
+@BatchSize(size = 100)
 @Getter
 @Setter
 @NoArgsConstructor

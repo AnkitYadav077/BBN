@@ -52,6 +52,15 @@ public interface SROrderRepository extends JpaRepository<SROrder, Long> {
             "approvedItems.sku.colour", "approvedItems.sku.size", "approvedItems.prodHead"})
     List<SROrder> findByEverApproved(boolean everApproved);
 
+    /**
+     * The same list narrowed to one buyer, which is what the production screen asks for: pick a
+     * buyer and only that buyer's orders are offered.
+     */
+    @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead",
+            "productHead", "approvedItems", "approvedItems.sku", "approvedItems.sku.image",
+            "approvedItems.sku.colour", "approvedItems.sku.size", "approvedItems.prodHead"})
+    List<SROrder> findByEverApprovedAndBuyerUid(boolean everApproved, String buyerUid);
+
     @Query("select coalesce(max(o.ion), 0) from SROrder o")
     long highestIon();
 }

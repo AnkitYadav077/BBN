@@ -9,6 +9,7 @@ import D.A.P.ERP.mapper.PStageMasterMapper;
 import D.A.P.ERP.payload.request.PStageMasterRequest;
 import D.A.P.ERP.payload.response.PStageMasterResponse;
 import D.A.P.ERP.repo.PStageMasterRepository;
+import D.A.P.ERP.repo.ProductionOrderRepository;
 import D.A.P.ERP.repo.SkuPstageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +28,7 @@ public class PStageMasterService extends BaseService {
 
     private final PStageMasterRepository pstageMasterRepository;
     private final SkuPstageRepository skuPstageRepository;
+    private final ProductionOrderRepository productionOrderRepository;
     private final PStageMasterMapper pstageMasterMapper;
     private final AuditService auditService;
 
@@ -89,6 +91,10 @@ public class PStageMasterService extends BaseService {
         if (skuPstageRepository.existsByPstage(pstage)) {
             throw new BadRequestException("Cannot delete production stage " + pstage.getPstageName()
                     + " because SKUs use it");
+        }
+        if (productionOrderRepository.existsByPstage(pstage)) {
+            throw new BadRequestException("Cannot delete production stage " + pstage.getPstageName()
+                    + " because production orders have been cut for it");
         }
 
         auditService.recordDelete(RESOURCE, uid, pstage.getPstageName());

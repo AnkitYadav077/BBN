@@ -558,6 +558,51 @@ credentials and no change to `ERP_STORAGE_TYPE` - but it does mean the warning a
 storage applies to order documents too: on Railway with `ERP_STORAGE_TYPE=local`, every deploy
 wipes them.
 
+## 2026-11-17 (production orders) - nothing to run
+
+Three new tables - `production_order`, `production_order_item` and
+`production_order_item_material` - which `ddl-auto=update` creates by itself. Nothing existing
+changes shape, so there is no statement to run.
+
+Listed here so nobody goes looking for a migration that does not exist, and because two things
+about the release are worth knowing before the first order is cut.
+
+### The order numbers are their own series
+
+A production order is numbered `PPO/2627/000001`, a purchase order `PO/2627/000001`. The counts
+are separate and neither ever reads a number belonging to the other - the query behind each one
+filters on its own prefix. So the first production order is `000001` however many purchase
+orders already exist, and that is correct rather than a collision.
+
+### What is stored, and what is not
+
+The same split the purchase side uses, and for the same reason:
+
+| | Stored? | Why |
+|---|---|---|
+| order qty, given, balance | **no** | worked out each time, from the approved SR order and the production orders already cut. A column would be a second answer to a question that already has one |
+| the raw material that went out | **yes**, on `production_order_item_material` | a promise made to a vendor on a day. Revising the BOM afterwards must not change what was handed over |
+
+So `production_order_item_material` fills up as orders are cut and is never recalculated. It
+carries the material's name, colour, size, unit and stage as **text**, copied at the time,
+alongside the link to the master - the row stays readable even if the material is later renamed
+or deleted.
+
+### Stages have to be on the SKU and on the BOM lines
+
+Two things the data has to carry before this screen gives anything useful back, both of which
+already exist and may simply be empty:
+
+1. **`sku_pstage`** - which stages a SKU runs through, and in what order. A SKU with none comes
+   back with an empty `pstages` list and no work can be given out for it. They are set through
+   the SKU Master APIs.
+2. **`bom_yarn.pstage_id`, `bom_sub_item.pstage_id`, `bom_accessory.pstage_id`** - which stage
+   each BOM line is consumed at. A line with no stage belongs to no stage and appears under
+   none, so the "Raw material required" panel comes back empty.
+
+Neither is new and neither is required by the database. If the panel is empty when it should not
+be, the BOM lines having no stage set is the thing to check first.
+
 ## Dropping a column is not optional, and "it was wiped" is not an answer
 
 Twice a change here has been written up as "production needs nothing, its tables were dropped and

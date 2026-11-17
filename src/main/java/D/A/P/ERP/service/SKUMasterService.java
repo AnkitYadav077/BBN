@@ -27,6 +27,7 @@ import D.A.P.ERP.repo.ItemTypeMasterRepository;
 import D.A.P.ERP.repo.LoomTypeMasterRepository;
 import D.A.P.ERP.repo.PStageMasterRepository;
 import D.A.P.ERP.repo.BomRepository;
+import D.A.P.ERP.repo.ProductionOrderRepository;
 import D.A.P.ERP.repo.OrderedItemRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.ShapeMasterRepository;
@@ -62,6 +63,7 @@ public class SKUMasterService extends BaseService {
     private final PStageMasterRepository pstageMasterRepository;
     private final OrderedItemRepository orderedItemRepository;
     private final BomRepository bomRepository;
+    private final ProductionOrderRepository productionOrderRepository;
     private final SKUMasterMapper skuMasterMapper;
     private final SkuImageService skuImageService;
     private final AuditService auditService;
@@ -174,6 +176,13 @@ public class SKUMasterService extends BaseService {
         if (bomRepository.existsBySku(sku)) {
             throw new BadRequestException("Cannot delete SKU " + sku.getItemCode()
                     + " because it has a BOM");
+        }
+        // a production order can outlive the live SR line it was cut from - it is the approved
+        // copy that one is checked against - so this is asked on its own rather than left to the
+        // check above
+        if (productionOrderRepository.existsBySku(sku)) {
+            throw new BadRequestException("Cannot delete SKU " + sku.getItemCode()
+                    + " because production orders have been cut for it");
         }
 
         auditService.recordDelete(RESOURCE, uid, sku.getItemCode());

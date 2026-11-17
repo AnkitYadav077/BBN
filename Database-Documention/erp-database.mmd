@@ -35,6 +35,17 @@ erDiagram
     USER_MASTER ||--o{ ORDERED_ITEM : "prod_head_id"
     SKU_MASTER ||--o{ ORDERED_ITEM : "sku_id"
     SR_ORDER ||--o{ ORDERED_ITEM : "sr_order_id"
+    PLANT_UNIT_MASTER ||--o{ PRODUCTION_ORDER : "deliver_to_id"
+    PSTAGE_MASTER ||--o{ PRODUCTION_ORDER : "pstage_id"
+    USER_MASTER ||--o{ PRODUCTION_ORDER : "purchase_concern_id"
+    VENDOR_MASTER ||--o{ PRODUCTION_ORDER : "vendor_id"
+    PRODUCTION_ORDER ||--o{ PRODUCTION_ORDER_ITEM : "production_order_id"
+    SKU_MASTER ||--o{ PRODUCTION_ORDER_ITEM : "sku_id"
+    SR_ORDER ||--o{ PRODUCTION_ORDER_ITEM : "sr_order_id"
+    ACCESSORIES_MASTER ||--o{ PRODUCTION_ORDER_ITEM_MATERIAL : "accessories_id"
+    PRODUCTION_ORDER_ITEM ||--o{ PRODUCTION_ORDER_ITEM_MATERIAL : "production_order_item_id"
+    SUB_ITEM_MASTER ||--o{ PRODUCTION_ORDER_ITEM_MATERIAL : "sub_item_id"
+    YARN_MASTER ||--o{ PRODUCTION_ORDER_ITEM_MATERIAL : "yarn_id"
     PLANT_UNIT_MASTER ||--o{ PURCHASE_ORDER : "deliver_to_id"
     USER_MASTER ||--o{ PURCHASE_ORDER : "purchase_concern_id"
     VENDOR_MASTER ||--o{ PURCHASE_ORDER : "vendor_id"
@@ -407,6 +418,59 @@ erDiagram
         varchar(100) city
         varchar(6) pin_code
         varchar(100) state
+    }
+    PRODUCTION_ORDER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        bit(1) is_approve
+        date delivery_date
+        date po_date
+        varchar(32) po_no UK
+        varchar(500) remarks
+        enum type
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint deliver_to_id FK
+        bigint pstage_id FK
+        bigint purchase_concern_id FK
+        bigint vendor_id FK
+    }
+    PRODUCTION_ORDER_ITEM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal gst_percent
+        int line_order
+        decimal qty
+        decimal rate
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint production_order_id FK
+        bigint sku_id FK
+        bigint sr_order_id FK
+    }
+    PRODUCTION_ORDER_ITEM_MATERIAL {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) colour
+        int line_order
+        varchar(150) material_name
+        enum material_type
+        decimal qty
+        varchar(150) size
+        varchar(100) stage
+        varchar(50) unit_name
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint accessories_id FK
+        bigint production_order_item_id FK
+        bigint sub_item_id FK
+        bigint yarn_id FK
     }
     PSTAGE_MASTER {
         bigint id PK

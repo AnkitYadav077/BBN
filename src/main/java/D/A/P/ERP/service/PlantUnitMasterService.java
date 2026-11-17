@@ -11,6 +11,7 @@ import D.A.P.ERP.payload.response.PlantUnitMasterResponse;
 import D.A.P.ERP.repo.DepartmentMasterRepository;
 import D.A.P.ERP.repo.PlantUnitMasterRepository;
 import D.A.P.ERP.utils.ChangeTracker;
+import D.A.P.ERP.repo.ProductionOrderRepository;
 import D.A.P.ERP.repo.PurchaseOrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,7 @@ public class PlantUnitMasterService extends BaseService {
     private final PlantUnitMasterRepository plantUnitMasterRepository;
     private final DepartmentMasterRepository departmentMasterRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
+    private final ProductionOrderRepository productionOrderRepository;
     private final PlantUnitMasterMapper plantUnitMasterMapper;
     private final AuditService auditService;
 
@@ -115,6 +117,10 @@ public class PlantUnitMasterService extends BaseService {
         if (purchaseOrderRepository.existsByDeliverTo(plantUnit)) {
             throw new BadRequestException("Cannot delete plant unit " + plantUnit.getPlantUnitName()
                     + " because purchase orders are delivered to it");
+        }
+        if (productionOrderRepository.existsByDeliverTo(plantUnit)) {
+            throw new BadRequestException("Cannot delete plant unit " + plantUnit.getPlantUnitName()
+                    + " because production orders are delivered to it");
         }
 
         auditService.recordDelete(RESOURCE, uid, plantUnit.getPlantUnitName());
