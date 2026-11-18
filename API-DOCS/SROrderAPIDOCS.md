@@ -76,13 +76,17 @@ has none - and it used to stay that way until a person went back into the order 
 letter in, which, because `bomType` is one of the four fields that un-approve an order, also sent
 the whole order back for approval. Two pieces of work to record a fact that had no alternative.
 
-**Now the line takes it by itself, the moment the BOM is made - but only when it is the SKU's
-only BOM.**
+**Now the line takes it by itself, the moment the BOM is approved - but only when it is the
+SKU's only BOM.**
 
 ```
-make the SKU's first BOM  ->  every line for that SKU with no bomType gets it
-                          ->  the order stays approved
+approve the SKU's first BOM  ->  every line for that SKU with no bomType gets it
+                             ->  the SR order stays approved
 ```
+
+**Approved, not merely created.** A draft nobody has signed off settles nothing - material
+requirements do not read it either - and a draft deleted and remade as a different letter would
+otherwise leave lines pointing at a type that no longer exists.
 
 The order does **not** go back for approval, and that is the point: with one BOM there is no
 choice being made. Filling the null writes down the only possibility. It is applied to the live
@@ -91,9 +95,18 @@ lines and to the approved copies alike, so `/approved` shows it too.
 | The SKU has | What happens to a line with no `bomType` |
 |---|---|
 | one BOM | it takes it, and the order stays approved |
-| two or more, made before the line was approved | nothing - a person chooses, with `availableTypes` to choose from |
-| A pinned, then B made later | stays A. A recipe added later never moves an order already being made |
-| none | nothing, until one exists |
+| two or more, approved before the line was | nothing - a person chooses, with `availableTypes` to choose from |
+| A pinned, then B approved later | stays A. A recipe added later never moves an order already being made |
+| none | nothing, until one is approved |
+
+**Changing it afterwards is still a real change.** Once A is on the line it stays there for good;
+making B, C or D later never moves it. To move a line to B, `PATCH` it - and that **does** send
+the SR order back for approval, because which recipe something is made to is part of what was
+agreed. That is the difference between the two: filling a null decides nothing, changing a letter
+decides something.
+
+**For a BOM approved before this release**, press approve on it once more. Approving an approved
+BOM is otherwise a no-op, and stays one - but the lines waiting on it are settled as it passes.
 
 Guessing between two is how an order gets made to the wrong recipe, and nothing downstream would
 question it - so that case waits for a person.

@@ -113,7 +113,12 @@ class BomAndOrderApprovalTest {
         // nothing to be made to yet, so nothing is recorded
         assertThat(srOrderService.getByUid(order.uid()).items().getFirst().bomType()).isNull();
 
-        createBom("A", yarnAUid, "1.5");
+        // a draft settles nothing - it is signing it off that does
+        BomResponse draft = createBom("A", yarnAUid, "1.5");
+        flush();
+        assertThat(srOrderService.getByUid(order.uid()).items().getFirst().bomType()).isNull();
+
+        bomService.approve(draft.uid());
         flush();
 
         // one BOM is no choice at all, so the line takes it without anyone saying so
@@ -133,7 +138,7 @@ class BomAndOrderApprovalTest {
         srOrderService.approve(order.uid());
         flush();
 
-        createBom("A", yarnAUid, "1.5");
+        approvedBom("A", yarnAUid, "1.5");
         flush();
 
         // the approved list reads from the copy taken at approval, which is what the screen
@@ -155,9 +160,9 @@ class BomAndOrderApprovalTest {
         srOrderService.approve(order.uid());
         flush();
 
-        createBom("A", yarnAUid, "1.5");
+        approvedBom("A", yarnAUid, "1.5");
         flush();
-        createBom("B", yarnBUid, "2.5");
+        approvedBom("B", yarnBUid, "2.5");
         flush();
 
         // A was pinned while it was the only one, and the second BOM does not move it: a line
@@ -168,8 +173,8 @@ class BomAndOrderApprovalTest {
 
     @Test
     void refusesToGuessWhenBothBomsExistedFirst() {
-        createBom("A", yarnAUid, "1.5");
-        createBom("B", yarnBUid, "2.5");
+        approvedBom("A", yarnAUid, "1.5");
+        approvedBom("B", yarnBUid, "2.5");
         flush();
 
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
@@ -440,6 +445,13 @@ class BomAndOrderApprovalTest {
                 List.of(new BomYarnRequest(yarnUid, new BigDecimal(qty), null, null, null, null,
                         null, null)),
                 null, null));
+    }
+
+    /** A BOM somebody has signed off, which is the one that settles what a line is made to. */
+    private BomResponse approvedBom(String type, String yarnUid, String qty) {
+        BomResponse bom = createBom(type, yarnUid, qty);
+        bomService.approve(bom.uid());
+        return bom;
     }
 
     private static OrderedItemUpdateRequest bomTypeOnly(String bomType) {

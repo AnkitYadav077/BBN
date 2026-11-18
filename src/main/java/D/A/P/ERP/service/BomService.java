@@ -108,11 +108,7 @@ public class BomService extends BaseService {
                 saved.getUid(), sku.getItemCode(), type, saved.getYarns().size(),
                 saved.getSubItems().size(), saved.getAccessories().size());
 
-        // mapped before the pin, because the pin clears the persistence context under it
-        BomResponse response = bomMapper.toResponse(saved);
-        pinWhereThereIsNoChoice(sku, type);
-
-        return response;
+        return bomMapper.toResponse(saved);
     }
 
     public BomResponse getByUid(String uid) {
@@ -158,7 +154,13 @@ public class BomService extends BaseService {
     public BomResponse approve(String uid) {
         Bom bom = findByUid(uid);
         if (bom.isStatus()) {
-            return bomMapper.toResponse(bom);
+            // Approving an approved BOM is otherwise a no-op, and stays one - but the pin runs
+            // first, so pressing the button again is the way to settle lines that were waiting
+            // for a BOM made before this existed. It writes nothing when there is nothing to
+            // write.
+            BomResponse already = bomMapper.toResponse(bom);
+            pinWhereThereIsNoChoice(bom.getSku(), bom.getType());
+            return already;
         }
 
         bom.setStatus(true);
@@ -172,7 +174,11 @@ public class BomService extends BaseService {
         log.info("BOM approved: uid={}, sku={}, type={}", uid, saved.getSku().getItemCode(),
                 saved.getType());
 
-        return bomMapper.toResponse(saved);
+        // mapped before the pin, because the pin clears the persistence context under it
+        BomResponse response = bomMapper.toResponse(saved);
+        pinWhereThereIsNoChoice(saved.getSku(), saved.getType());
+
+        return response;
     }
 
     /**
@@ -185,6 +191,11 @@ public class BomService extends BaseService {
      * back into the order and say "type A" - which, because changing a BOM type is a real
      * change, sent the whole order back for approval. Two pieces of work to record a fact with
      * no alternative.
+     * <p>
+     * It runs on <strong>approval</strong> and not on creation. A BOM nobody has signed off
+     * decides nothing - material requirements do not read it either - and a draft that is
+     * deleted and remade as another letter would otherwise leave lines pointing at a type that
+     * no longer exists.
      * <p>
      * Only when there is exactly one. A SKU with an A and a B is a genuine choice and guessing
      * at it is how an order gets made to the wrong recipe - so those lines stay null and wait
