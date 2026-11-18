@@ -5,6 +5,7 @@ import D.A.P.ERP.entity.CurrencyMaster;
 import D.A.P.ERP.entity.MailOrder;
 import D.A.P.ERP.entity.MailOrderItem;
 import D.A.P.ERP.entity.SKUMaster;
+import D.A.P.ERP.entity.UserMaster;
 import D.A.P.ERP.enums.MailOrderStatus;
 import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.payload.ai.ExtractedOrderItem;
@@ -16,6 +17,7 @@ import D.A.P.ERP.repo.CurrencyMasterRepository;
 import D.A.P.ERP.repo.MailOrderRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SROrderRepository;
+import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.service.mail.OrderMasterMatcher;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +53,7 @@ class MailOrderApprovalTest {
     @Autowired CurrencyMasterRepository currencyRepository;
     @Autowired SKUMasterRepository skuRepository;
     @Autowired SROrderRepository srOrderRepository;
+    @Autowired UserMasterRepository userRepository;
     @Autowired EntityManager em;
 
     private BuyerMaster buyer;
@@ -208,7 +211,8 @@ class MailOrderApprovalTest {
         String itemUid = mail.getItems().getFirst().getUid();
 
         MailOrderResponse fixed = mailOrderService.updateItem(mail.getUid(), itemUid,
-                new MailOrderItemRequest(right.getUid(), null, null, null, null, null, null, null, null));
+                new MailOrderItemRequest(right.getUid(), null, null, null, null, null, null, null,
+                        null, null));
 
         var line = fixed.items().getFirst();
         assertThat(line.skuUid()).isEqualTo(right.getUid());
@@ -226,7 +230,8 @@ class MailOrderApprovalTest {
         String itemUid = mail.getItems().getFirst().getUid();
 
         mailOrderService.updateItem(mail.getUid(), itemUid,
-                new MailOrderItemRequest(existing.getUid(), null, null, null, null, null, null, null, null));
+                new MailOrderItemRequest(existing.getUid(), null, null, null, null, null, null,
+                        null, null, null));
         MailOrderResponse approved = mailOrderService.approve(mail.getUid());
 
         assertThat(approved.items().getFirst().skuUid()).isEqualTo(existing.getUid());
@@ -267,13 +272,60 @@ class MailOrderApprovalTest {
     }
 
     @Test
+    void carriesEachLinesProductHeadOntoTheSrOrdersOwnLine() {
+        UserMaster head = anyUser();
+        MailOrderItem withHead = item(sku("TestSku-" + System.nanoTime()), null, "Runner", "100");
+        withHead.setProdHead(head);
+        MailOrderItem withoutHead = item(sku("TestSku-" + System.nanoTime()), null, "Rug", "200");
+        MailOrder mail = mail(withHead, withoutHead);
+
+        MailOrderResponse approved = mailOrderService.approve(mail.getUid());
+
+        var lines = srOrderRepository.findByUid(approved.srUid()).orElseThrow().getItems();
+        assertThat(lines).hasSize(2);
+        // set on one line and not the other: the two are independent, which is the whole reason
+        // it is on the line rather than only on the order
+        assertThat(lines.getFirst().getProdHead()).isNotNull();
+        assertThat(lines.getFirst().getProdHead().getUid()).isEqualTo(head.getUid());
+        assertThat(lines.get(1).getProdHead()).isNull();
+    }
+
+    @Test
+    void setsALinesProductHeadWithoutTouchingTheOrdersOwn() {
+        UserMaster head = anyUser();
+        MailOrder mail = mail(item(sku("TestSku-" + System.nanoTime()), null, "Rug", "10"));
+        String itemUid = mail.getItems().getFirst().getUid();
+
+        MailOrderResponse fixed = mailOrderService.updateItem(mail.getUid(), itemUid,
+                new MailOrderItemRequest(null, head.getUid(), null, null, null, null, null, null,
+                        null, null));
+
+        assertThat(fixed.items().getFirst().prodHeadUid()).isEqualTo(head.getUid());
+        assertThat(fixed.items().getFirst().prodHead()).isEqualTo(head.getUsername());
+        // the order's own head is a separate field and is not filled in by setting a line's
+        assertThat(fixed.productHeadUid()).isNull();
+    }
+
+    @Test
+    void leavesALinesProductHeadAloneWhenTheReadingRunsAgain() {
+        // the reading never names our own staff, so a line comes back with none and an admin
+        // sets it. Nothing in the extraction should be able to set or clear it.
+        MailOrder mail = mail(item(sku("TestSku-" + System.nanoTime()), null, "Rug", "10"));
+
+        assertThat(mail.getItems().getFirst().getProdHead()).isNull();
+        assertThat(mailOrderService.getByUid(mail.getUid()).items().getFirst().prodHeadUid())
+                .isNull();
+    }
+
+    @Test
     void addsALineTheReadingMissedAndDropsOneItShouldNotHaveMade() {
         SKUMaster sku = sku("TestSku-" + System.nanoTime());
         MailOrder mail = mail(item(sku, "A-1", "First", "10"), item(sku, "TOTAL", "Total", "10"));
 
         String subtotalUid = mail.getItems().get(1).getUid();
         mailOrderService.addItem(mail.getUid(), new MailOrderItemRequest(
-                sku.getUid(), "A-2", "Second", null, null, "PCS", new BigDecimal("25"), null, null));
+                sku.getUid(), null, "A-2", "Second", null, null, "PCS", new BigDecimal("25"),
+                null, null));
         MailOrderResponse after = mailOrderService.deleteItem(mail.getUid(), subtotalUid);
 
         assertThat(after.items()).hasSize(2);
@@ -370,6 +422,18 @@ class MailOrderApprovalTest {
         item.setQty(qty == null ? null : new BigDecimal(qty));
         item.setEvidence(itemCode + " " + itemName + " " + qty);
         return item;
+    }
+
+    /**
+     * Any user the database already holds. The bootstrap guarantees at least a super admin, and
+     * which one it is does not matter here - the test is about the link being carried, not about
+     * who is on the end of it.
+     */
+    private UserMaster anyUser() {
+        return userRepository.findAll().stream().findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "no user to set as product head; the super admin bootstrap should have "
+                                + "made one"));
     }
 
     private MailOrder mail(MailOrderItem... items) {

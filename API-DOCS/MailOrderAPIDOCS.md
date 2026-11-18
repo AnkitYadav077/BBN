@@ -462,8 +462,37 @@ PATCH /api/v1/mail-orders/{uid}/items/01M6T4PX9K2WBQ3V7H1ZC8NDS3
 | Field | |
 |---|---|
 | `skuUid` | the SKU this line is for. Sending it sets `skuAutoCreated` back to `false` - pointing a line at a real SKU undoes any earlier promise to make one |
+| `prodHeadUid` | who is responsible for producing **this** SKU. See below |
 | `itemCode`, `itemName`, `size`, `colour`, `unit` | the buyer's words, if they were read wrong |
 | `qty`, `rate`, `remarks` | |
+
+#### The product head is per line, not per order
+
+An order of four SKUs can have four different people behind it, so each line carries its own
+`prodHeadUid` and it goes straight onto the SR order's matching line when the mail is approved.
+That is the same shape the SR order create API has - this was the one field of its line that the
+mail flow could not set, and now it can.
+
+```json
+{ "prodHeadUid": "01M4U1PX9K2WBQ3V7H1ZC8NDR5" }
+```
+
+The response carries both sides, like every other matched field:
+
+```json
+"prodHead": "Kashyap",
+"prodHeadUid": "01M4U1PX9K2WBQ3V7H1ZC8NDR5"
+```
+
+**The reading never fills it in.** A buyer's order does not name our staff, so every line arrives
+with `prodHeadUid: null` and stays that way until somebody sets it. Null is a perfectly good
+answer and does not stop approval.
+
+**The order has one of its own**, `productHeadUid` on the order-level PATCH, and the two are
+independent: setting the order's does not fill in the lines, and setting a line's does not fill
+in the order's. That is deliberate - it is exactly how the SR order create API behaves, so the
+same payload means the same thing whichever door it comes through. If a screen wants "set them
+all to this person", it sends the value on each line.
 
 ### Add a line the reading missed
 
@@ -474,6 +503,7 @@ POST /api/v1/mail-orders/{uid}/items
 ```json
 {
   "skuUid": "01M6862X3QBT7VZVB1S0782G0Q",
+  "prodHeadUid": "01M4U1PX9K2WBQ3V7H1ZC8NDR5",
   "itemCode": "ABC-103",
   "itemName": "Wool Rug 3x5",
   "unit": "PCS",

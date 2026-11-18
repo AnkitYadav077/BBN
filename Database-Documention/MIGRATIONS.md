@@ -636,6 +636,32 @@ The model has been told not to do that, in so many words, because a score that i
 tells a person nothing and they stop looking at it. If it happens anyway, that is a prompt
 problem rather than a data one - the scale lives in `OrderExtractionPrompt.SYSTEM`, rule 10.
 
+## 2026-11-18 (a product head per mail line) - nothing to run
+
+One new nullable column, `mail_order_item.prod_head_id`, which `ddl-auto=update` adds by itself.
+
+An SR order's lines have carried a product head of their own since they were built -
+`ordered_item.prod_head_id` - because an order of four SKUs can have four different people behind
+it. The mail flow could set the order's one but not the lines', so a mail approved into an SR
+order always produced lines with nobody on them, and somebody had to go back into the SR order
+afterwards and fill them in one by one.
+
+Now the mail's lines carry it too and it is passed straight through on approval.
+
+### Mails already in the queue
+
+They have the column and it is null, which is what a line with nobody assigned has always meant.
+Nothing to backfill. Mails already **approved** are untouched: their SR order exists and its
+lines are edited through the SR order APIs, not through this one.
+
+### It is not defaulted from the order's product head
+
+Setting the order's `productHeadUid` does not fill the lines in, and that is on purpose rather
+than an omission. It is how the SR order create API already behaves, so the same payload means
+the same thing whichever door it comes through, and a screen that wants them all the same can
+send the value on each line. Defaulting it would also take away the ability to leave one line
+deliberately unassigned, which is a real thing people do while they are still deciding.
+
 ## Dropping a column is not optional, and "it was wiped" is not an answer
 
 Twice a change here has been written up as "production needs nothing, its tables were dropped and

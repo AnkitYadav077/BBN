@@ -87,6 +87,8 @@ public interface MailOrderMapper {
     @Mapping(target = "size", source = "sizeText")
     @Mapping(target = "colour", source = "colourText")
     @Mapping(target = "unit", source = "unitText")
+    @Mapping(target = "prodHead", source = "prodHead.username")
+    @Mapping(target = "prodHeadUid", source = "prodHead.uid")
     @Mapping(target = "sku", source = "sku.itemCode")
     @Mapping(target = "skuUid", source = "sku.uid")
     @Mapping(target = "styleName", source = "sku.styleName")

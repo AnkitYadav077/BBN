@@ -29,6 +29,7 @@ erDiagram
     SR_ORDER ||--o{ MAIL_ORDER : "sr_order_id"
     MAIL_ORDER ||--o{ MAIL_ORDER_ATTACHMENT : "mail_order_id"
     MAIL_ORDER ||--o{ MAIL_ORDER_ITEM : "mail_order_id"
+    USER_MASTER ||--o{ MAIL_ORDER_ITEM : "prod_head_id"
     SKU_MASTER ||--o{ MAIL_ORDER_ITEM : "sku_id"
     MAIL_ORDER ||--o{ MAIL_ORDER_LOW_CONFIDENCE : "mail_order_id"
     COLOUR_MASTER ||--o{ MISCELLANEOUS_MASTER : "colour_id"
@@ -368,6 +369,7 @@ erDiagram
         bigint last_modified_by_id FK
         bigint mail_order_id FK
         bigint sku_id FK
+        bigint prod_head_id FK
     }
     MAIL_ORDER_LOW_CONFIDENCE {
         bigint id PK

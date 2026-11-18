@@ -14,16 +14,19 @@ public interface MailOrderRepository extends JpaRepository<MailOrder, Long> {
     // response. Attachments are left out and load on their own, batched by the @BatchSize on
     // the field: items is already joined here, and Hibernate cannot join-fetch two lists at once
     @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead",
-            "productHead", "srOrder", "items", "items.sku", "items.sku.image"})
+            "productHead", "srOrder", "items", "items.sku", "items.sku.image",
+            "items.prodHead"})
     Optional<MailOrder> findByUid(String uid);
 
     @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead",
-            "productHead", "srOrder", "items", "items.sku", "items.sku.image"})
+            "productHead", "srOrder", "items", "items.sku", "items.sku.image",
+            "items.prodHead"})
     @Override
     List<MailOrder> findAll();
 
     @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead",
-            "productHead", "srOrder", "items", "items.sku", "items.sku.image"})
+            "productHead", "srOrder", "items", "items.sku", "items.sku.image",
+            "items.prodHead"})
     List<MailOrder> findByStatus(MailOrderStatus status);
 
     /**

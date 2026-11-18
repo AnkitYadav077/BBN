@@ -19,6 +19,18 @@ public record MailOrderItemRequest(
         @Size(min = 1, max = 64)
         String skuUid,
 
+        /**
+         * Who is responsible for producing this SKU. It goes straight onto the SR order's line
+         * when the mail is approved.
+         * <p>
+         * Per line, not per order, because four SKUs on one order can have four different people
+         * behind them. The order has one of its own as well - {@code productHeadUid} on
+         * {@code MailOrderUpdateRequest} - and the two are independent: setting the order's does
+         * not fill in the lines, exactly as it does not on the SR order create API.
+         */
+        @Size(min = 1, max = 64)
+        String prodHeadUid,
+
         @Size(max = 200)
         String itemCode,
 

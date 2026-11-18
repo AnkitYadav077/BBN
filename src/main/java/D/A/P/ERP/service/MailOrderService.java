@@ -309,7 +309,7 @@ public class MailOrderService extends BaseService {
                         item.getSku().getUid(),
                         item.getQty(),
                         item.getRate(),
-                        null,          // production head: decided inside the ERP, not by the buyer
+                        uidOf(item.getProdHead()),
                         null,          // order percent
                         null,          // production percent
                         item.getRemarks(),
@@ -519,6 +519,13 @@ public class MailOrderService extends BaseService {
         if (request.rate() != null) {
             record(changes, line + "rate", item.getRate(), request.rate());
             item.setRate(request.rate());
+        }
+        if (request.prodHeadUid() != null) {
+            UserMaster prodHead = findUser(request.prodHeadUid());
+            record(changes, line + "prodHead",
+                    item.getProdHead() == null ? null : item.getProdHead().getUsername(),
+                    prodHead.getUsername());
+            item.setProdHead(prodHead);
         }
         if (request.remarks() != null) {
             record(changes, line + "remarks", item.getRemarks(), request.remarks());

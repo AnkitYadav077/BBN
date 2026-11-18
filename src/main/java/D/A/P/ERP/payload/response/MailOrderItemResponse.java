@@ -28,6 +28,13 @@ public record MailOrderItemResponse(
         String imageUrl,
         boolean skuAutoCreated,
 
+        /**
+         * Who is responsible for producing this SKU, or null while nobody has said. The reading
+         * never fills it in - a buyer's order does not name our staff.
+         */
+        String prodHead,
+        String prodHeadUid,
+
         BigDecimal qty,
         BigDecimal rate,
         String remarks,

@@ -72,6 +72,19 @@ public class MailOrderItem extends BaseEntity {
     @Column(nullable = false)
     private boolean skuAutoCreated;
 
+    /**
+     * Who is responsible for producing this SKU, carried straight through to the SR order's own
+     * line when the mail is approved.
+     * <p>
+     * It is on the line and not only on the order because an order of four SKUs can have four
+     * different people behind it - that is the whole reason {@link OrderedItem} has one. The
+     * reading never fills it in: a buyer's order does not name our staff, so it is null until an
+     * admin sets it, and null is a perfectly good answer.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "prod_head_id")
+    private UserMaster prodHead;
+
     @Column(precision = 18, scale = 3)
     private BigDecimal qty;
 
