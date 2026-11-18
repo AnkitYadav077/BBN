@@ -1,12 +1,14 @@
 package D.A.P.ERP.service.mail;
 
 import D.A.P.ERP.entity.BuyerMaster;
-import D.A.P.ERP.entity.CurrencyMaster;
+import D.A.P.ERP.entity.ColourMaster;
 import D.A.P.ERP.entity.SKUMaster;
+import D.A.P.ERP.entity.SizeMaster;
 import D.A.P.ERP.payload.ai.ExtractedOrderItem;
 import D.A.P.ERP.repo.BuyerMasterRepository;
-import D.A.P.ERP.repo.CurrencyMasterRepository;
+import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
+import D.A.P.ERP.repo.SizeMasterRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -37,8 +39,9 @@ import java.util.Optional;
 public class OrderMasterMatcher {
 
     private final BuyerMasterRepository buyerMasterRepository;
-    private final CurrencyMasterRepository currencyMasterRepository;
     private final SKUMasterRepository skuMasterRepository;
+    private final ColourMasterRepository colourMasterRepository;
+    private final SizeMasterRepository sizeMasterRepository;
 
     /**
      * The buyer this order is for, if the name is one we hold.
@@ -56,15 +59,28 @@ public class OrderMasterMatcher {
     }
 
     /**
-     * The currency, written either as its code or its name.
+     * The colour a line names, if it is one we hold.
+     * <p>
+     * This is what lets a SKU created from a mail carry a colour the way a hand-made one does -
+     * as a link to {@code colour_master}, not as the buyer's word. A colour we do not hold comes
+     * back empty and the SKU is made without one, which is honest: inventing a colour row from a
+     * word in a PDF would put a master record into the system that nobody chose.
      */
-    public Optional<CurrencyMaster> currency(String currencyText) {
-        if (!StringUtils.hasText(currencyText)) {
+    public Optional<ColourMaster> colour(String colourText) {
+        if (!StringUtils.hasText(colourText)) {
             return Optional.empty();
         }
-        String text = currencyText.trim();
-        return currencyMasterRepository.findByCurrencyCodeIgnoreCase(text)
-                .or(() -> currencyMasterRepository.findByCurrencyNameIgnoreCase(text));
+        return colourMasterRepository.findByColourNameIgnoreCase(colourText.trim());
+    }
+
+    /**
+     * The size a line names, if it is one we hold. Same rule as the colour above.
+     */
+    public Optional<SizeMaster> size(String sizeText) {
+        if (!StringUtils.hasText(sizeText)) {
+            return Optional.empty();
+        }
+        return sizeMasterRepository.findBySizeNameIgnoreCase(sizeText.trim());
     }
 
     /**

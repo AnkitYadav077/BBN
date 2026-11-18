@@ -111,13 +111,6 @@ public class MailOrder extends BaseEntity {
     @JoinColumn(name = "buyer_id")
     private BuyerMaster buyer;
 
-    @Column(length = 100)
-    private String currencyText;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "currency_id")
-    private CurrencyMaster currency;
-
     /** The buyer's own order number, which is what an SR order is filed under. */
     @Column(length = 100)
     private String buyerOrderNo;

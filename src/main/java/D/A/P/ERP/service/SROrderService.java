@@ -2,7 +2,6 @@ package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.BuyerMaster;
-import D.A.P.ERP.entity.CurrencyMaster;
 import D.A.P.ERP.entity.Bom;
 import D.A.P.ERP.entity.OrderedItem;
 import D.A.P.ERP.entity.SKUMaster;
@@ -24,7 +23,6 @@ import D.A.P.ERP.payload.response.SROrderBomResponse;
 import D.A.P.ERP.payload.response.SROrderResponse;
 import D.A.P.ERP.repo.BomRepository;
 import D.A.P.ERP.repo.BuyerMasterRepository;
-import D.A.P.ERP.repo.CurrencyMasterRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SROrderRepository;
 import D.A.P.ERP.repo.SubItemBomRepository;
@@ -68,7 +66,6 @@ public class SROrderService extends BaseService {
 
     private final SROrderRepository srOrderRepository;
     private final BuyerMasterRepository buyerMasterRepository;
-    private final CurrencyMasterRepository currencyMasterRepository;
     private final UserMasterRepository userMasterRepository;
     private final SKUMasterRepository skuMasterRepository;
     private final BomRepository bomRepository;
@@ -83,7 +80,6 @@ public class SROrderService extends BaseService {
         // the next number in the series; the unique column stops two orders ever sharing one
         order.setIon(srOrderRepository.highestIon() + 1);
         order.setBuyer(findBuyerByUid(request.buyerUid()));
-        order.setCurrency(findCurrencyByUidOrNull(request.currencyUid()));
         order.setMerchandiser(findUserByUidOrNull(request.merchandiserUid()));
         order.setMarketingHead(findUserByUidOrNull(request.marketingHeadUid()));
         order.setProductHead(findUserByUidOrNull(request.productHeadUid()));
@@ -185,13 +181,6 @@ public class SROrderService extends BaseService {
             BuyerMaster newBuyer = findBuyerByUid(request.buyerUid());
             changes.add(new AuditChange("buyer", order.getBuyer().getBuyerName(), newBuyer.getBuyerName()));
             order.setBuyer(newBuyer);
-        }
-        if (request.currencyUid() != null
-                && !request.currencyUid().equals(order.getCurrency() != null ? order.getCurrency().getUid() : null)) {
-            CurrencyMaster newCurrency = findCurrencyByUid(request.currencyUid());
-            String oldCode = order.getCurrency() != null ? order.getCurrency().getCurrencyCode() : null;
-            changes.add(new AuditChange("currency", oldCode, newCurrency.getCurrencyCode()));
-            order.setCurrency(newCurrency);
         }
         applyUserChange("merchandiser", request.merchandiserUid(), order.getMerchandiser(),
                 order::setMerchandiser, changes);
@@ -560,16 +549,6 @@ public class SROrderService extends BaseService {
     private BuyerMaster findBuyerByUid(String buyerUid) {
         return buyerMasterRepository.findByUid(buyerUid)
                 .orElseThrow(() -> new ResourceNotFoundException("Buyer", "uid", buyerUid));
-    }
-
-    // the currency is optional on an order, so no uid means no currency
-    private CurrencyMaster findCurrencyByUidOrNull(String currencyUid) {
-        return currencyUid == null ? null : findCurrencyByUid(currencyUid);
-    }
-
-    private CurrencyMaster findCurrencyByUid(String currencyUid) {
-        return currencyMasterRepository.findByUid(currencyUid)
-                .orElseThrow(() -> new ResourceNotFoundException("Currency", "uid", currencyUid));
     }
 
     // the three user fields are optional, so no uid means nobody is set

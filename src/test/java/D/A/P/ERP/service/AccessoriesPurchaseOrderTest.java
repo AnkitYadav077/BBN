@@ -134,7 +134,7 @@ class AccessoriesPurchaseOrderTest {
         bomService.approve(bom.uid());
 
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "PO-ACC", LocalDate.now(), LocalDate.now().plusDays(90),
+                buyerUid, "PO-ACC", LocalDate.now(), LocalDate.now().plusDays(90),
                 LocalDate.now().plusDays(60), null, null, null,
                 List.of(new OrderedItemRequest(skuUid, new BigDecimal("100"), null, null, null,
                         null, null, null))));

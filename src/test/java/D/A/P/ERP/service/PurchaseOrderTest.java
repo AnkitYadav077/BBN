@@ -502,7 +502,7 @@ class PurchaseOrderTest {
     private record SROrderCreateRequestFixture(String buyerUid, String skuOneUid, String skuTwoUid) {
         D.A.P.ERP.payload.request.SROrderCreateRequest build() {
             return new D.A.P.ERP.payload.request.SROrderCreateRequest(
-                    buyerUid, null, "PO-TEST", LocalDate.now(), LocalDate.now().plusDays(90),
+                    buyerUid, "PO-TEST", LocalDate.now(), LocalDate.now().plusDays(90),
                     LocalDate.now().plusDays(60), null, null, null,
                     List.of(new OrderedItemRequest(skuOneUid, new BigDecimal("100"), null, null,
                                     null, null, null, null),

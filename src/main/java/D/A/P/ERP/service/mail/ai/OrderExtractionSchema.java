@@ -57,10 +57,6 @@ final class OrderExtractionSchema {
         properties.put("buyerOrderNo", nullable("string",
                 "The buyer's own order number: Order No, PO No, PO Number, Purchase Order "
                         + "Number, Order Reference. Copy it exactly, punctuation included."));
-        properties.put("currency", nullable("string",
-                "The currency the rates are in, as written: USD, INR, EUR. Null if the order "
-                        + "never says. Do not infer it from the country or from a symbol you "
-                        + "are unsure of."));
         properties.put("orderDate", nullable("string",
                 "The date the order was raised, as yyyy-MM-dd. If the written date could be "
                         + "read two ways - 03/04/2026 being either 3 April or 4 March - return "

@@ -138,7 +138,7 @@ class ProductionOrderTest {
         vendorUid = vendorRepository.save(vendor).getUid();
 
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "KM-" + stamp, LocalDate.now(), LocalDate.now().plusDays(90),
+                buyerUid, "KM-" + stamp, LocalDate.now(), LocalDate.now().plusDays(90),
                 LocalDate.now().plusDays(60), null, null, null,
                 // bomType is left off: it cannot be set until the order is approved, and with
                 // one BOM on the SKU the fallback picks that one anyway

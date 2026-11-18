@@ -22,8 +22,6 @@ public record MailOrderUpdateRequest(
         String buyerUid,
 
         @Size(min = 1, max = 64)
-        String currencyUid,
-
         @Size(max = 100)
         String buyerOrderNo,
 

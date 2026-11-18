@@ -22,14 +22,15 @@ erDiagram
     USER_MASTER ||--o{ DEPARTMENT_MASTER : "head_id"
     PLANT_UNIT_MASTER ||--o{ DEPARTMENT_MASTER : "plant_unit_id"
     BUYER_MASTER ||--o{ MAIL_ORDER : "buyer_id"
-    CURRENCY_MASTER ||--o{ MAIL_ORDER : "currency_id"
     USER_MASTER ||--o{ MAIL_ORDER : "marketing_head_id"
     USER_MASTER ||--o{ MAIL_ORDER : "merchandiser_id"
     USER_MASTER ||--o{ MAIL_ORDER : "product_head_id"
     SR_ORDER ||--o{ MAIL_ORDER : "sr_order_id"
     MAIL_ORDER ||--o{ MAIL_ORDER_ATTACHMENT : "mail_order_id"
+    COLOUR_MASTER ||--o{ MAIL_ORDER_ITEM : "colour_id"
     MAIL_ORDER ||--o{ MAIL_ORDER_ITEM : "mail_order_id"
     USER_MASTER ||--o{ MAIL_ORDER_ITEM : "prod_head_id"
+    SIZE_MASTER ||--o{ MAIL_ORDER_ITEM : "size_id"
     SKU_MASTER ||--o{ MAIL_ORDER_ITEM : "sku_id"
     MAIL_ORDER ||--o{ MAIL_ORDER_LOW_CONFIDENCE : "mail_order_id"
     COLOUR_MASTER ||--o{ MISCELLANEOUS_MASTER : "colour_id"
@@ -72,7 +73,6 @@ erDiagram
     PSTAGE_MASTER ||--o{ SKU_PSTAGE : "pstage_id"
     SKU_MASTER ||--o{ SKU_PSTAGE : "sku_id"
     BUYER_MASTER ||--o{ SR_ORDER : "buyer_id"
-    CURRENCY_MASTER ||--o{ SR_ORDER : "currency_id"
     USER_MASTER ||--o{ SR_ORDER : "marketing_head_id"
     USER_MASTER ||--o{ SR_ORDER : "merchandiser_id"
     USER_MASTER ||--o{ SR_ORDER : "product_head_id"
@@ -309,7 +309,6 @@ erDiagram
         longtext body_text
         varchar(300) buyer_name_text
         varchar(100) buyer_order_no
-        varchar(100) currency_text
         date delivery_by
         date ex_factory
         longtext extracted_json
@@ -327,7 +326,6 @@ erDiagram
         bigint created_by_id FK
         bigint last_modified_by_id FK
         bigint buyer_id FK
-        bigint currency_id FK
         bigint marketing_head_id FK
         bigint merchandiser_id FK
         bigint product_head_id FK
@@ -370,6 +368,8 @@ erDiagram
         bigint mail_order_id FK
         bigint sku_id FK
         bigint prod_head_id FK
+        bigint colour_id FK
+        bigint size_id FK
     }
     MAIL_ORDER_LOW_CONFIDENCE {
         bigint id PK
@@ -666,7 +666,6 @@ erDiagram
         bigint marketing_head_id FK
         bigint merchandiser_id FK
         bigint product_head_id FK
-        bigint currency_id FK
         bigint ion UK
         bit(1) is_approve
         bit(1) ever_approved

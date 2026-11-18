@@ -104,7 +104,7 @@ public class CurrencyMasterService extends BaseService {
     @Transactional
     public void deleteByUid(String uid) {
         CurrencyMaster currency = findByUid(uid);
-        if (srOrderRepository.existsByCurrency(currency)) {
+        if (buyerMasterRepository.existsByCurrency(currency)) {
             throw new BadRequestException("Cannot delete currency " + currency.getCurrencyCode()
                     + " because SR orders use it");
         }

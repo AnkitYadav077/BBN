@@ -20,5 +20,8 @@ public interface SizeMasterRepository extends JpaRepository<SizeMaster, Long> {
 
     boolean existsBySizeNameIgnoreCase(String sizeName);
 
+    // an order writes the size as a word; this is how that word becomes a row
+    Optional<SizeMaster> findBySizeNameIgnoreCase(String sizeName);
+
     boolean existsByUnit(UnitMaster unit);
 }

@@ -35,7 +35,7 @@ class LowConfidenceFieldsTest {
 
         List<MailOrderFieldConfidence> low = MailOrderIngestService.lowConfidenceOf(
                 mail,
-                order(Map.of("buyerName", 98, "buyerOrderNo", 60, "currency", 95,
+                order(Map.of("buyerName", 98, "buyerOrderNo", 60,
                                 "orderDate", 100, "deliveryBy", 94, "exFactory", 100),
                         Map.of("itemCode", 99, "itemName", 99, "size", 99, "colour", 99,
                                 "unit", 99, "qty", 71, "rate", 99)),
@@ -55,8 +55,8 @@ class LowConfidenceFieldsTest {
     void letsThroughAFieldScoredExactlyTheThreshold() {
         // 95 is "at or above", not "under". Getting this backwards would put every merely-good
         // field on the review list and the list would stop being read.
-        assertThat(only(Map.of("currency", 95))).isEmpty();
-        assertThat(only(Map.of("currency", 94))).hasSize(1);
+        assertThat(only(Map.of("buyerOrderNo", 95))).isEmpty();
+        assertThat(only(Map.of("buyerOrderNo", 94))).hasSize(1);
     }
 
     @Test
@@ -100,7 +100,7 @@ class LowConfidenceFieldsTest {
     @Test
     void clampsAScoreOutsideTheScale() {
         // the model misreading its own instruction is not a reason to show -3% on a screen
-        assertThat(only(Map.of("currency", -3)).getFirst().getConfidence()).isZero();
+        assertThat(only(Map.of("buyerOrderNo", -3)).getFirst().getConfidence()).isZero();
     }
 
     @Test
@@ -108,7 +108,7 @@ class LowConfidenceFieldsTest {
         MailOrder mail = mail(line(1, "ABC-101", new BigDecimal("500")),
                 line(2, "ABC-102", new BigDecimal("200")));
 
-        ExtractedOrder order = new ExtractedOrder("Kmart", "PO-1", "USD", null, null, null,
+        ExtractedOrder order = new ExtractedOrder("Kmart", "PO-1", null, null, null,
                 null, null, null,
                 List.of(item(Map.of("qty", 99)), item(Map.of("qty", 30))),
                 List.of(), null, Map.of());
@@ -149,7 +149,6 @@ class LowConfidenceFieldsTest {
         MailOrder mail = new MailOrder();
         mail.setBuyerNameText("Kmart");
         mail.setBuyerOrderNo("PO-1");
-        mail.setCurrencyText("USD");
         mail.setDeliveryBy(LocalDate.of(2026, 12, 25));
         mail.replaceItems(List.of(items));
         return mail;
@@ -165,7 +164,7 @@ class LowConfidenceFieldsTest {
 
     private static ExtractedOrder order(Map<String, Integer> orderScores,
                                         Map<String, Integer> itemScores) {
-        return new ExtractedOrder("Kmart", "PO-1", "USD", null, null, null, null, null, null,
+        return new ExtractedOrder("Kmart", "PO-1", null, null, null, null, null, null,
                 List.of(item(itemScores)), List.of(), null, orderScores);
     }
 

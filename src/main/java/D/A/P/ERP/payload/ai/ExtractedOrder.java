@@ -30,9 +30,6 @@ public record ExtractedOrder(
         /** The buyer's own order number: "Order No", "PO Number", "Purchase Order Number". */
         String buyerOrderNo,
 
-        /** "USD", "INR", "EUR" ... as written. */
-        String currency,
-
         /** yyyy-MM-dd, or null when the order does not say or the date could be read two ways. */
         String orderDate,
 

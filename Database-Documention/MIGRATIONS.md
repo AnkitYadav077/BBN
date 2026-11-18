@@ -662,6 +662,77 @@ the same thing whichever door it comes through, and a screen that wants them all
 send the value on each line. Defaulting it would also take away the ability to leave one line
 deliberately unassigned, which is a real thing people do while they are still deciding.
 
+## 2026-11-18 (the order no longer carries a currency) - THREE STATEMENTS TO RUN
+
+An SR order no longer has a currency of its own, and nor does the mail an order is read from.
+`CurrencyMaster` itself stays exactly as it is, and so does the buyer's currency - which is where
+the answer now comes from, because a buyer is paid in one currency and an order is for one buyer.
+
+`ddl-auto=update` **will not drop these columns**. It only ever adds. They would stay in the
+database for ever, holding stale values, and `sr_order.currency_id` would keep a foreign key that
+stops a currency being deleted for a reason that no longer exists.
+
+```sql
+alter table sr_order    drop foreign key fk_sr_order_currency;
+alter table sr_order    drop column currency_id;
+
+alter table mail_order  drop foreign key fk_mail_order_currency;
+alter table mail_order  drop column currency_id;
+alter table mail_order  drop column currency_text;
+```
+
+### Find the real constraint names first
+
+Hibernate generates them, so they are **not** called `fk_sr_order_currency` on your database -
+they look like `FKq1w2e3r4t5y6`. Ask for the real ones and use what comes back:
+
+```sql
+select table_name, constraint_name, referenced_table_name
+from information_schema.key_column_usage
+where table_schema = database()
+  and table_name in ('sr_order', 'mail_order')
+  and column_name = 'currency_id';
+```
+
+Drop the foreign key **before** the column. MySQL refuses to drop a column an index still points
+at, and the error it gives names the constraint rather than the column, which reads like an
+unrelated problem.
+
+### What is lost
+
+The currency recorded against every existing SR order, and the currency read off every mail.
+Both are **gone for good** once this runs - there is no second copy. That is the right answer
+only if the currency genuinely follows the buyer, which is the premise of the change. Take a dump
+of the two columns first if there is any doubt:
+
+```sql
+create table sr_order_currency_backup as
+  select id, uid, currency_id from sr_order where currency_id is not null;
+```
+
+It costs nothing to keep and can be dropped in a month.
+
+### Run the code first, the SQL second
+
+The application no longer reads or writes these columns, so it runs perfectly well while they are
+still there. Deploy, check that orders load, then drop. The other way round - dropping while the
+old code is still live - takes every SR order screen down with a missing-column error.
+
+### What else changed, in case a screen breaks
+
+| | |
+|---|---|
+| `POST /api/v1/sr-orders` | `currencyUid` is gone from the request. Sending it is ignored |
+| `PATCH /api/v1/sr-orders/{uid}` | same |
+| `GET /api/v1/sr-orders/...` | `currency` and `currencyUid` are gone from the response |
+| `PATCH /api/v1/mail-orders/{uid}` | `currencyUid` is gone |
+| mail order responses | `currencyText`, `currency` and `currencyUid` are gone |
+| the reading | no longer extracts a currency at all, and no longer scores one |
+| deleting a currency | now refused only when a **buyer** uses it, not when an order does |
+
+A frontend still sending `currencyUid` is not an error - unknown fields are ignored - so the two
+can be deployed in either order.
+
 ## Dropping a column is not optional, and "it was wiped" is not an answer
 
 Twice a change here has been written up as "production needs nothing, its tables were dropped and

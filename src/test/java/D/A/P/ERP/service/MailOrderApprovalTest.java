@@ -246,7 +246,7 @@ class MailOrderApprovalTest {
         mailOrderRepository.saveAndFlush(mail);
 
         MailOrderResponse fixed = mailOrderService.updateByUid(mail.getUid(),
-                new MailOrderUpdateRequest(buyer.getUid(), null, null, null, null, null, null, null, null));
+                new MailOrderUpdateRequest(buyer.getUid(), null, null, null, null, null, null, null));
 
         assertThat(fixed.buyerUid()).isEqualTo(buyer.getUid());
         assertThat(fixed.buyerMatched()).isTrue();
@@ -340,7 +340,7 @@ class MailOrderApprovalTest {
         mailOrderService.approve(mail.getUid());
 
         assertThatThrownBy(() -> mailOrderService.updateByUid(mail.getUid(),
-                new MailOrderUpdateRequest(null, null, "CHANGED", null, null, null, null, null, null)))
+                new MailOrderUpdateRequest(null, "CHANGED", null, null, null, null, null, null)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("already been approved");
     }

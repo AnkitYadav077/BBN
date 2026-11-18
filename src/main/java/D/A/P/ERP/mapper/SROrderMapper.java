@@ -26,7 +26,7 @@ import java.util.Optional;
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface SROrderMapper {
 
-    // the buyer, the currency and the three users are looked up by uid in the service
+    // the buyer and the three users are looked up by uid in the service
     @IgnoreBaseEntityFields
     @Mapping(target = "ion", ignore = true)
     @Mapping(target = "approved", ignore = true)
@@ -34,7 +34,6 @@ public interface SROrderMapper {
     @Mapping(target = "everApproved", ignore = true)
     @Mapping(target = "approvedItems", ignore = true)
     @Mapping(target = "buyer", ignore = true)
-    @Mapping(target = "currency", ignore = true)
     @Mapping(target = "merchandiser", ignore = true)
     @Mapping(target = "marketingHead", ignore = true)
     @Mapping(target = "productHead", ignore = true)
@@ -48,7 +47,6 @@ public interface SROrderMapper {
     @Mapping(target = "everApproved", ignore = true)
     @Mapping(target = "approvedItems", ignore = true)
     @Mapping(target = "buyer", ignore = true)
-    @Mapping(target = "currency", ignore = true)
     @Mapping(target = "merchandiser", ignore = true)
     @Mapping(target = "marketingHead", ignore = true)
     @Mapping(target = "productHead", ignore = true)
@@ -60,8 +58,6 @@ public interface SROrderMapper {
     @Mapping(target = "isApprove", source = "approved")
     @Mapping(target = "buyer", source = "buyer.buyerName")
     @Mapping(target = "buyerUid", source = "buyer.uid")
-    @Mapping(target = "currency", source = "currency.currencyCode")
-    @Mapping(target = "currencyUid", source = "currency.uid")
     @Mapping(target = "merchandiser", source = "merchandiser.username")
     @Mapping(target = "merchandiserUid", source = "merchandiser.uid")
     @Mapping(target = "marketingHead", source = "marketingHead.username")
@@ -86,8 +82,6 @@ public interface SROrderMapper {
     @Mapping(target = "isApprove", source = "approved")
     @Mapping(target = "buyer", source = "buyer.buyerName")
     @Mapping(target = "buyerUid", source = "buyer.uid")
-    @Mapping(target = "currency", source = "currency.currencyCode")
-    @Mapping(target = "currencyUid", source = "currency.uid")
     @Mapping(target = "merchandiser", source = "merchandiser.username")
     @Mapping(target = "merchandiserUid", source = "merchandiser.uid")
     @Mapping(target = "marketingHead", source = "marketingHead.username")

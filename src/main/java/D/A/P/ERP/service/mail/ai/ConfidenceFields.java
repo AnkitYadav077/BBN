@@ -23,7 +23,7 @@ public final class ConfidenceFields {
 
     /** The order's own fields, in the order a screen would show them. */
     public static final List<String> ORDER = List.of(
-            "buyerName", "buyerOrderNo", "currency", "orderDate", "deliveryBy", "exFactory");
+            "buyerName", "buyerOrderNo", "orderDate", "deliveryBy", "exFactory");
 
     /** The fields of one line. */
     public static final List<String> ITEM = List.of(

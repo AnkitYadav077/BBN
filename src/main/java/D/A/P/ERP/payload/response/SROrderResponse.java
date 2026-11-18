@@ -12,8 +12,6 @@ public record SROrderResponse(
         boolean isApprove,
         String buyer,
         String buyerUid,
-        String currency,
-        String currencyUid,
         String buyerOrderNo,
         LocalDate orderDate,
         LocalDate deliveryBy,

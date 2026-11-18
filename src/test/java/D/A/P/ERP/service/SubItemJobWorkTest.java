@@ -155,7 +155,7 @@ class SubItemJobWorkTest {
         bomService.approve(bom.uid());
 
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "PO-JW", LocalDate.now(), LocalDate.now().plusDays(90),
+                buyerUid, "PO-JW", LocalDate.now(), LocalDate.now().plusDays(90),
                 LocalDate.now().plusDays(60), null, null, null,
                 List.of(new OrderedItemRequest(skuUid, new BigDecimal("100"), null, null, null,
                         null, null, null))));

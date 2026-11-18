@@ -57,9 +57,6 @@ public record MailOrderResponse(
          * because the whole screen turns on it.
          */
         boolean buyerMatched,
-        String currencyText,
-        String currency,
-        String currencyUid,
         String buyerOrderNo,
         LocalDate orderDate,
         LocalDate deliveryBy,

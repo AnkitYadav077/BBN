@@ -246,8 +246,6 @@ public class MailOrderIngestService {
 
         mailOrder.setBuyerNameText(trim(order.buyerName(), 300));
         mailOrder.setBuyer(matcher.buyer(order.buyerName()).orElse(null));
-        mailOrder.setCurrencyText(trim(order.currency(), 100));
-        mailOrder.setCurrency(matcher.currency(order.currency()).orElse(null));
         mailOrder.setBuyerOrderNo(trim(order.buyerOrderNo(), 100));
         mailOrder.setOrderDate(matcher.date(order.orderDate()));
         mailOrder.setDeliveryBy(matcher.date(order.deliveryBy()));
@@ -266,6 +264,10 @@ public class MailOrderIngestService {
             item.setRemarks(trim(line.remarks(), 500));
             item.setEvidence(trim(line.evidence(), 1000));
             item.setSku(matcher.sku(line).orElse(null));
+            // the words become rows here, so a SKU created on approval carries ids like a
+            // hand-made one does. No match leaves it null and says so on the screen.
+            item.setColour(matcher.colour(item.getColourText()).orElse(null));
+            item.setSize(matcher.size(item.getSizeText()).orElse(null));
             items.add(item);
         }
         mailOrder.replaceItems(items);
@@ -293,7 +295,6 @@ public class MailOrderIngestService {
         Map<String, Object> orderValues = new LinkedHashMap<>();
         orderValues.put("buyerName", mailOrder.getBuyerNameText());
         orderValues.put("buyerOrderNo", mailOrder.getBuyerOrderNo());
-        orderValues.put("currency", mailOrder.getCurrencyText());
         orderValues.put("orderDate", mailOrder.getOrderDate());
         orderValues.put("deliveryBy", mailOrder.getDeliveryBy());
         orderValues.put("exFactory", mailOrder.getExFactory());
@@ -400,6 +401,19 @@ public class MailOrderIngestService {
             if (item.getSku() == null) {
                 problems.add(label + " does not match any SKU, so approving this will create a "
                         + "new one. Check it is really new before you do.");
+                // only worth saying on a line that is about to make a SKU. On a line already
+                // matched to one, the SKU's own colour is what counts and the word is only
+                // there to check the match by.
+                if (StringUtils.hasText(item.getColourText()) && item.getColour() == null) {
+                    problems.add(label + ": the colour \"" + item.getColourText() + "\" is not "
+                            + "in the Colour Master, so the new SKU will have none. Add it "
+                            + "first if it should.");
+                }
+                if (StringUtils.hasText(item.getSizeText()) && item.getSize() == null) {
+                    problems.add(label + ": the size \"" + item.getSizeText() + "\" is not in "
+                            + "the Size Master, so the new SKU will have none. Add it first if "
+                            + "it should.");
+                }
             }
         }
 

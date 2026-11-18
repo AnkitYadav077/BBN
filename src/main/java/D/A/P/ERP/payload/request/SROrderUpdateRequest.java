@@ -14,8 +14,6 @@ public record SROrderUpdateRequest(
         String buyerUid,
 
         @Size(min = 1, max = 64)
-        String currencyUid,
-
         @Size(min = 1, max = 100)
         String buyerOrderNo,
 

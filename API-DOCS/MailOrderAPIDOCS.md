@@ -170,6 +170,31 @@ and more is checked by hand; lower it and more goes through unseen. Every score 
 kept in `extractedJson` whichever way it is set, so changing it loses nothing - but it applies to
 mails read **after** the change, not to ones already read.
 
+### Colour and size become rows, not words
+
+The buyer writes `GREEN` and `NO SIZE`. Those words are kept as `colour` and `size`, and they
+are also matched against Colour Master and Size Master - the result is `colourUid` and
+`sizeUid` on the line.
+
+```json
+"colour": "GREEN",   "colourUid": "01M5C1...",
+"size":   "NO SIZE", "sizeUid":   null
+```
+
+**Why it matters:** a SKU created on approval is built from the **uids**, so a SKU born from a
+mail holds an id exactly like one somebody typed in by hand. A uid of `null` beside a word means
+that word is not in the master, and the new SKU will have no colour or size until it is added
+and set. `statusReason` says so in words, on the lines that are about to make a SKU:
+
+> `Line 1 (ABC-101): the colour "GREEN" is not in the Colour Master, so the new SKU will have none. Add it first if it should.`
+
+**Correcting the word re-matches it.** PATCH the line with `{"colour": "Green"}` and the uid is
+looked up again, so the row never keeps pointing at what the reading got wrong.
+
+**On a line already matched to a SKU, these do nothing.** The SKU has its own colour and size,
+and that is what the order is made from - the words are only there so a person can see the match
+is right.
+
 ### 2. `statusReason` is written for the user
 
 It is not a log line. It is a sentence meant to be shown as-is:

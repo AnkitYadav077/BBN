@@ -15,8 +15,6 @@ public record SROrderCreateRequest(
         String buyerUid,
 
         @Size(min = 1, max = 64)
-        String currencyUid,
-
         @NotBlank @Size(max = 100)
         String buyerOrderNo,
 

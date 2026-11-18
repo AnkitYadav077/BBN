@@ -320,7 +320,7 @@ class PurchaseOrderBulkTest {
 
     private String srOrder(String buyerUid, String skuUid, String qty) {
         var order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "PO-BULK", LocalDate.now(), LocalDate.now().plusDays(90),
+                buyerUid, "PO-BULK", LocalDate.now(), LocalDate.now().plusDays(90),
                 LocalDate.now().plusDays(60), null, null, null,
                 List.of(new OrderedItemRequest(skuUid, new BigDecimal(qty), null, null, null,
                         null, null, null))));

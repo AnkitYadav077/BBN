@@ -21,6 +21,17 @@ public record MailOrderItemResponse(
         String colour,
         String unit,
 
+        /**
+         * The master rows {@code size} and {@code colour} were matched to, or null when the
+         * order named one we do not hold.
+         * <p>
+         * Null with a word beside it means "this colour is not in the Colour Master" - a SKU
+         * created from this line will have no colour until somebody adds it to the master and
+         * sets it. Null with no word means the order simply did not say.
+         */
+        String colourUid,
+        String sizeUid,
+
         // what it was matched to; null when nothing matched and approving will create a SKU
         String sku,
         String skuUid,

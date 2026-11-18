@@ -10,23 +10,23 @@ import java.util.Optional;
 
 public interface MailOrderRepository extends JpaRepository<MailOrder, Long> {
 
-    // the buyer, the currency, the three users and every line's SKU are all shown in the
+    // the buyer, the three users and every line's SKU are all shown in the
     // response. Attachments are left out and load on their own, batched by the @BatchSize on
     // the field: items is already joined here, and Hibernate cannot join-fetch two lists at once
-    @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead",
+    @EntityGraph(attributePaths = {"buyer", "merchandiser", "marketingHead",
             "productHead", "srOrder", "items", "items.sku", "items.sku.image",
-            "items.prodHead"})
+            "items.prodHead", "items.colour", "items.size"})
     Optional<MailOrder> findByUid(String uid);
 
-    @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead",
+    @EntityGraph(attributePaths = {"buyer", "merchandiser", "marketingHead",
             "productHead", "srOrder", "items", "items.sku", "items.sku.image",
-            "items.prodHead"})
+            "items.prodHead", "items.colour", "items.size"})
     @Override
     List<MailOrder> findAll();
 
-    @EntityGraph(attributePaths = {"buyer", "currency", "merchandiser", "marketingHead",
+    @EntityGraph(attributePaths = {"buyer", "merchandiser", "marketingHead",
             "productHead", "srOrder", "items", "items.sku", "items.sku.image",
-            "items.prodHead"})
+            "items.prodHead", "items.colour", "items.size"})
     List<MailOrder> findByStatus(MailOrderStatus status);
 
     /**

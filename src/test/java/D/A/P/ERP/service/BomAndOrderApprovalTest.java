@@ -160,7 +160,7 @@ class BomAndOrderApprovalTest {
 
         // an order for 100, approved on BOM A
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "PO-TEST", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                buyerUid, "PO-TEST", LocalDate.now(), LocalDate.now().plusDays(30), null,
                 null, null, null,
                 List.of(new OrderedItemRequest(skuUid, new BigDecimal("100"), null, null, null,
                         null, null, null))));
@@ -208,7 +208,7 @@ class BomAndOrderApprovalTest {
         flush();
 
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "PO-TEST2", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                buyerUid, "PO-TEST2", LocalDate.now(), LocalDate.now().plusDays(30), null,
                 null, null, null,
                 List.of(new OrderedItemRequest(skuUid, new BigDecimal("100"), null, null, null,
                         null, null, null))));
@@ -251,7 +251,7 @@ class BomAndOrderApprovalTest {
         flush();
 
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "PO-TABS", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                buyerUid, "PO-TABS", LocalDate.now(), LocalDate.now().plusDays(30), null,
                 null, null, null,
                 List.of(new OrderedItemRequest(skuUid, new BigDecimal("69"), new BigDecimal("9"),
                         null, null, null, null, null))));
@@ -290,7 +290,7 @@ class BomAndOrderApprovalTest {
         flush();
 
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "PO-RATE", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                buyerUid, "PO-RATE", LocalDate.now(), LocalDate.now().plusDays(30), null,
                 null, null, null,
                 List.of(new OrderedItemRequest(skuUid, new BigDecimal("69"), new BigDecimal("9"),
                         null, null, null, null, null))));
@@ -314,7 +314,7 @@ class BomAndOrderApprovalTest {
         flush();
 
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "PO-NOTE", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                buyerUid, "PO-NOTE", LocalDate.now(), LocalDate.now().plusDays(30), null,
                 null, null, null,
                 List.of(new OrderedItemRequest(skuUid, new BigDecimal("69"), new BigDecimal("9"),
                         null, null, null, null, null))));
@@ -336,7 +336,7 @@ class BomAndOrderApprovalTest {
         flush();
 
         SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
-                buyerUid, null, "PO-TEST3", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                buyerUid, "PO-TEST3", LocalDate.now(), LocalDate.now().plusDays(30), null,
                 null, null, null,
                 List.of(new OrderedItemRequest(skuUid, new BigDecimal("100"), null, null, null,
                         null, null, null))));

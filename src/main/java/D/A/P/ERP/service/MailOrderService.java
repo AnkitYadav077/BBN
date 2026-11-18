@@ -2,7 +2,6 @@ package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.AuditChange;
 import D.A.P.ERP.entity.BuyerMaster;
-import D.A.P.ERP.entity.CurrencyMaster;
 import D.A.P.ERP.entity.MailOrder;
 import D.A.P.ERP.entity.MailOrderAttachment;
 import D.A.P.ERP.entity.MailOrderItem;
@@ -23,7 +22,6 @@ import D.A.P.ERP.payload.response.MailOrderItemResponse;
 import D.A.P.ERP.payload.response.MailOrderResponse;
 import D.A.P.ERP.payload.response.SROrderResponse;
 import D.A.P.ERP.repo.BuyerMasterRepository;
-import D.A.P.ERP.repo.CurrencyMasterRepository;
 import D.A.P.ERP.repo.MailOrderRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
 import D.A.P.ERP.repo.SROrderRepository;
@@ -69,13 +67,13 @@ public class MailOrderService extends BaseService {
 
     private final MailOrderRepository mailOrderRepository;
     private final BuyerMasterRepository buyerMasterRepository;
-    private final CurrencyMasterRepository currencyMasterRepository;
     private final UserMasterRepository userMasterRepository;
     private final SKUMasterRepository skuMasterRepository;
     private final SROrderRepository srOrderRepository;
     private final SKUMasterService skuMasterService;
     private final SROrderService srOrderService;
     private final MailAttachmentStorageService attachmentStorage;
+    private final D.A.P.ERP.service.mail.OrderMasterMatcher matcher;
     private final MailOrderMapper mailOrderMapper;
     private final AuditService auditService;
 
@@ -157,13 +155,6 @@ public class MailOrderService extends BaseService {
             BuyerMaster buyer = findBuyer(request.buyerUid());
             record(changes, "buyer", name(mailOrder.getBuyer()), buyer.getBuyerName());
             mailOrder.setBuyer(buyer);
-        }
-        if (request.currencyUid() != null) {
-            CurrencyMaster currency = findCurrency(request.currencyUid());
-            record(changes, "currency",
-                    mailOrder.getCurrency() == null ? null : mailOrder.getCurrency().getCurrencyCode(),
-                    currency.getCurrencyCode());
-            mailOrder.setCurrency(currency);
         }
         if (request.merchandiserUid() != null) {
             UserMaster user = findUser(request.merchandiserUid());
@@ -318,7 +309,6 @@ public class MailOrderService extends BaseService {
 
         SROrderResponse created = srOrderService.create(new SROrderCreateRequest(
                 mailOrder.getBuyer().getUid(),
-                mailOrder.getCurrency() == null ? null : mailOrder.getCurrency().getUid(),
                 mailOrder.getBuyerOrderNo(),
                 mailOrder.getOrderDate(),
                 mailOrder.getDeliveryBy(),
@@ -394,7 +384,12 @@ public class MailOrderService extends BaseService {
                 null,                                  // barcode
                 buyer.getUid(),
                 true,
-                null, null, null, null,                // size, colour, loom type, shape
+                // the rows the words were matched to, so a SKU born from a mail is the same
+                // shape as one somebody typed in: ids, not words. Null where the master does
+                // not hold what the order named - which the screen has already said out loud.
+                item.getSize() == null ? null : item.getSize().getUid(),
+                item.getColour() == null ? null : item.getColour().getUid(),
+                null, null,                            // loom type, shape
                 null,                                  // composition
                 null, null, null, null,                // gsm, fg gsm, weight, blank area
                 null,                                  // unit
@@ -503,10 +498,14 @@ public class MailOrderService extends BaseService {
         if (request.size() != null) {
             record(changes, line + "size", item.getSizeText(), request.size());
             item.setSizeText(request.size());
+            // corrected words are matched again, or the row would still point at what the
+            // reading got wrong
+            item.setSize(matcher.size(request.size()).orElse(null));
         }
         if (request.colour() != null) {
             record(changes, line + "colour", item.getColourText(), request.colour());
             item.setColourText(request.colour());
+            item.setColour(matcher.colour(request.colour()).orElse(null));
         }
         if (request.unit() != null) {
             record(changes, line + "unit", item.getUnitText(), request.unit());
@@ -570,11 +569,6 @@ public class MailOrderService extends BaseService {
     private BuyerMaster findBuyer(String uid) {
         return buyerMasterRepository.findByUid(uid)
                 .orElseThrow(() -> new ResourceNotFoundException("Buyer", "uid", uid));
-    }
-
-    private CurrencyMaster findCurrency(String uid) {
-        return currencyMasterRepository.findByUid(uid)
-                .orElseThrow(() -> new ResourceNotFoundException("Currency", "uid", uid));
     }
 
     private UserMaster findUser(String uid) {

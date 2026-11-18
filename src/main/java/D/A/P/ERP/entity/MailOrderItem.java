@@ -65,6 +65,24 @@ public class MailOrderItem extends BaseEntity {
     private SKUMaster sku;
 
     /**
+     * The colour master {@link #colourText} was matched to, or null when the order named a
+     * colour we do not hold - or named none.
+     * <p>
+     * Both sides are kept for the same reason the buyer keeps both: the screen shows the word
+     * beside the row so a wrong match is visible. The row is what a SKU created on approval
+     * carries, so a mail-made SKU ends up exactly like a hand-made one, holding an id rather
+     * than a word.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "colour_id")
+    private ColourMaster colour;
+
+    /** The size master {@link #sizeText} was matched to. Same rule as the colour above. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "size_id")
+    private SizeMaster size;
+
+    /**
      * True when approving this mail is what created the SKU, rather than finding one. It marks
      * a SKU that holds only what the mail said and has none of the details - size, colour, GSM,
      * stages - that someone still has to fill in before it can be made.
