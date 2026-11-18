@@ -68,6 +68,47 @@ to is not settled. Its material requirements come back empty until it is approve
 its SKU's most recently made one. If 8PK has A, B and C, and C was made last, that line lands on
 C. A SKU with no BOM at all leaves the line empty, which is the signal that one has to be made.
 
+### The BOM made after the order was approved
+
+The ordinary order of events is this: somebody makes a SKU, puts it on an order, approves the
+order, and **then** works out how the thing is made. At approval there was no BOM, so the line
+has none - and it used to stay that way until a person went back into the order and typed the
+letter in, which, because `bomType` is one of the four fields that un-approve an order, also sent
+the whole order back for approval. Two pieces of work to record a fact that had no alternative.
+
+**Now the line takes it by itself, the moment the BOM is made - but only when it is the SKU's
+only BOM.**
+
+```
+make the SKU's first BOM  ->  every line for that SKU with no bomType gets it
+                          ->  the order stays approved
+```
+
+The order does **not** go back for approval, and that is the point: with one BOM there is no
+choice being made. Filling the null writes down the only possibility. It is applied to the live
+lines and to the approved copies alike, so `/approved` shows it too.
+
+| The SKU has | What happens to a line with no `bomType` |
+|---|---|
+| one BOM | it takes it, and the order stays approved |
+| two or more, made before the line was approved | nothing - a person chooses, with `availableTypes` to choose from |
+| A pinned, then B made later | stays A. A recipe added later never moves an order already being made |
+| none | nothing, until one exists |
+
+Guessing between two is how an order gets made to the wrong recipe, and nothing downstream would
+question it - so that case waits for a person.
+
+### `null` does not mean "no BOM"
+
+A line with `bomType: null` whose SKU **does** have a BOM is already being made to it: material
+requirements, the purchase screens and production all fall back to the SKU's most recent BOM when
+the line names none. `GET /api/v1/sr-orders/{uid}/boms` falls back the same way and reports the
+type it used, so every screen answers the same question the same way.
+
+Only `bomType` on the order itself is the literal record of what was **pinned**. If it is null and
+the BOM view shows `A`, that means "being made to A, nobody wrote it down" - which from this
+release onward happens only when the SKU has more than one BOM.
+
 From then on the line keeps that BOM, so making a new BOM later never moves an order that has
 already been committed. On an approved order a letter that is sent must point at a BOM the SKU
 actually has, otherwise the call is refused:

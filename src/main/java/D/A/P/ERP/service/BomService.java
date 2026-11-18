@@ -33,6 +33,8 @@ import D.A.P.ERP.payload.response.BomSubItemResponse;
 import D.A.P.ERP.payload.response.BomYarnResponse;
 import D.A.P.ERP.repo.AccessoriesMasterRepository;
 import D.A.P.ERP.repo.BomRepository;
+import D.A.P.ERP.repo.OrderedItemRepository;
+import D.A.P.ERP.repo.SROrderApprovedItemRepository;
 import D.A.P.ERP.repo.ColourMasterRepository;
 import D.A.P.ERP.repo.PStageMasterRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
@@ -71,6 +73,8 @@ public class BomService extends BaseService {
     private static final String RESOURCE = "BOM";
 
     private final BomRepository bomRepository;
+    private final OrderedItemRepository orderedItemRepository;
+    private final SROrderApprovedItemRepository srOrderApprovedItemRepository;
     private final SKUMasterRepository skuMasterRepository;
     private final YarnMasterRepository yarnMasterRepository;
     private final SubItemMasterRepository subItemMasterRepository;
@@ -104,7 +108,11 @@ public class BomService extends BaseService {
                 saved.getUid(), sku.getItemCode(), type, saved.getYarns().size(),
                 saved.getSubItems().size(), saved.getAccessories().size());
 
-        return bomMapper.toResponse(saved);
+        // mapped before the pin, because the pin clears the persistence context under it
+        BomResponse response = bomMapper.toResponse(saved);
+        pinWhereThereIsNoChoice(sku, type);
+
+        return response;
     }
 
     public BomResponse getByUid(String uid) {
@@ -165,6 +173,38 @@ public class BomService extends BaseService {
                 saved.getType());
 
         return bomMapper.toResponse(saved);
+    }
+
+    /**
+     * Puts this BOM onto the order lines for its SKU that have none - but only when it is the
+     * SKU's only BOM.
+     * <p>
+     * The order of events this exists for is the ordinary one: somebody makes a SKU, puts it on
+     * an order, approves the order, and <em>then</em> works out how the thing is made. The line
+     * was approved before any BOM existed, so it has no type, and until now somebody had to go
+     * back into the order and say "type A" - which, because changing a BOM type is a real
+     * change, sent the whole order back for approval. Two pieces of work to record a fact with
+     * no alternative.
+     * <p>
+     * Only when there is exactly one. A SKU with an A and a B is a genuine choice and guessing
+     * at it is how an order gets made to the wrong recipe - so those lines stay null and wait
+     * for a person, which is what {@code availableTypes} on the BOM view is for.
+     * <p>
+     * Both the live lines and the approved copies are filled. Writing to an approved copy is
+     * normally forbidden; the note on
+     * {@link D.A.P.ERP.repo.SROrderApprovedItemRepository#pinBomType} says why this one does not
+     * break the rule it bends.
+     */
+    private void pinWhereThereIsNoChoice(SKUMaster sku, BomType type) {
+        if (bomRepository.countBySku(sku) != 1) {
+            return;
+        }
+        int lines = orderedItemRepository.pinBomType(sku, type);
+        int approved = srOrderApprovedItemRepository.pinBomType(sku, type);
+        if (lines > 0 || approved > 0) {
+            log.info("BOM type pinned to order lines with none: sku={}, type={}, lines={},"
+                    + " approvedCopies={}", sku.getItemCode(), type, lines, approved);
+        }
     }
 
     /**

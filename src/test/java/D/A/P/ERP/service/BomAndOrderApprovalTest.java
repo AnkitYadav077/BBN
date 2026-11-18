@@ -96,6 +96,93 @@ class BomAndOrderApprovalTest {
         flush();
     }
 
+    // ---------------------------------------------------------------- the BOM made afterwards
+
+    @Test
+    void takesTheOnlyBomMadeAfterTheOrderWasApproved() {
+        // the ordinary order of events: a SKU, an order, approval, and only then does anybody
+        // work out how the thing is made
+        SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
+                buyerUid, "PO-LATE", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                null, null, null,
+                List.of(new OrderedItemRequest(skuUid, new BigDecimal("100"), null, null, null,
+                        null, null, null))));
+        srOrderService.approve(order.uid());
+        flush();
+
+        // nothing to be made to yet, so nothing is recorded
+        assertThat(srOrderService.getByUid(order.uid()).items().getFirst().bomType()).isNull();
+
+        createBom("A", yarnAUid, "1.5");
+        flush();
+
+        // one BOM is no choice at all, so the line takes it without anyone saying so
+        assertThat(srOrderService.getByUid(order.uid()).items().getFirst().bomType())
+                .isEqualTo("A");
+        // and the order is still approved - writing down the only possibility is not a change
+        assertThat(srOrderService.getByUid(order.uid()).isApprove()).isTrue();
+    }
+
+    @Test
+    void putsItOnTheApprovedCopyToo() {
+        SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
+                buyerUid, "PO-LATE2", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                null, null, null,
+                List.of(new OrderedItemRequest(skuUid, new BigDecimal("100"), null, null, null,
+                        null, null, null))));
+        srOrderService.approve(order.uid());
+        flush();
+
+        createBom("A", yarnAUid, "1.5");
+        flush();
+
+        // the approved list reads from the copy taken at approval, which is what the screen
+        // that started all this was showing as null
+        assertThat(srOrderService.getByApproved(true).stream()
+                .filter(o -> o.uid().equals(order.uid()))
+                .findFirst().orElseThrow()
+                .items().getFirst().bomType())
+                .isEqualTo("A");
+    }
+
+    @Test
+    void leavesTheChoiceAloneWhenTheSkuHasTwoBoms() {
+        SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
+                buyerUid, "PO-TWO", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                null, null, null,
+                List.of(new OrderedItemRequest(skuUid, new BigDecimal("100"), null, null, null,
+                        null, null, null))));
+        srOrderService.approve(order.uid());
+        flush();
+
+        createBom("A", yarnAUid, "1.5");
+        flush();
+        createBom("B", yarnBUid, "2.5");
+        flush();
+
+        // A was pinned while it was the only one, and the second BOM does not move it: a line
+        // already made to something is not re-decided by a recipe added later
+        assertThat(srOrderService.getByUid(order.uid()).items().getFirst().bomType())
+                .isEqualTo("A");
+    }
+
+    @Test
+    void refusesToGuessWhenBothBomsExistedFirst() {
+        createBom("A", yarnAUid, "1.5");
+        createBom("B", yarnBUid, "2.5");
+        flush();
+
+        SROrderResponse order = srOrderService.create(new SROrderCreateRequest(
+                buyerUid, "PO-AMB", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                null, null, null,
+                List.of(new OrderedItemRequest(skuUid, new BigDecimal("100"), null, null, null,
+                        null, null, null))));
+        flush();
+
+        // before approval there is nothing on the line, whichever way it would go
+        assertThat(srOrderService.getByUid(order.uid()).items().getFirst().bomType()).isNull();
+    }
+
     // ---------------------------------------------------------------- issue 1
 
     @Test

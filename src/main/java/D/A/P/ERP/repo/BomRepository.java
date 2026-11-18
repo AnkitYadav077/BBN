@@ -47,6 +47,9 @@ public interface BomRepository extends JpaRepository<Bom, Long> {
 
     boolean existsBySkuAndType(SKUMaster sku, BomType type);
 
+    // one BOM means there is nothing to choose between; see BomService#pinWhereThereIsNoChoice
+    long countBySku(SKUMaster sku);
+
     boolean existsBySku(SKUMaster sku);
 
     /**

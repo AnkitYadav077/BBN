@@ -466,10 +466,16 @@ public class SROrderService extends BaseService {
         List<SROrderBomResponse> lines = new ArrayList<>(order.getItems().size());
         for (OrderedItem item : order.getItems()) {
             List<Bom> boms = bySku.getOrDefault(item.getSku().getUid(), List.of());
-            Bom chosen = item.getBomType() == null ? null : boms.stream()
-                    .filter(bom -> bom.getType() == item.getBomType())
-                    .findFirst()
-                    .orElse(null);
+            // The one the line was put on, or - when nobody put it on any - the SKU's most
+            // recent, which is the one the order is already being made to: material
+            // requirements and production both fall back the same way. Showing null here while
+            // those two work from BOM A was the screens disagreeing about the same order.
+            Bom chosen = item.getBomType() == null
+                    ? boms.stream().max(Comparator.comparing(Bom::getId)).orElse(null)
+                    : boms.stream()
+                            .filter(bom -> bom.getType() == item.getBomType())
+                            .findFirst()
+                            .orElse(null);
             // every type the SKU has, whether or not one is already picked: the line can always
             // be moved to another, and the screen needs the whole list to offer that
             List<String> options = boms.stream()
@@ -488,7 +494,7 @@ public class SROrderService extends BaseService {
                     sku.getImage() == null ? null : sku.getImage().getImagePath(),
                     sku.getImage() == null ? null : SkuImageUrl.of(sku.getUid()),
                     item.getQty(),
-                    item.getBomType() == null ? null : item.getBomType().name(),
+                    chosen == null ? null : chosen.getType().name(),
                     bom, options));
         }
         log.info("SR order BOMs fetched: orderUid={}, lines={}", orderUid, lines.size());
