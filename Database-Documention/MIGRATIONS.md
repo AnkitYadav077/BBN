@@ -760,3 +760,23 @@ not. Production was brought back into line this way on 12 November, and now matc
 development database column for column.
 
 ## Checking it worked
+## `sr_order.is_by_mail` - says which orders came from a mail
+
+`ddl-auto=update` **adds** this column by itself, so nothing has to be run for the column to
+exist. The note is here for what it contains afterwards.
+
+Every row that already existed becomes `false`, because MySQL fills a new `NOT NULL` column with
+zero. For an order somebody typed in that is correct and nothing needs doing. For an order that
+really did come from a mail before this release, it is wrong - the flag says hand-typed when it
+was not.
+
+The mails themselves still know, so the rows can be put right:
+
+```sql
+update sr_order o
+   set o.is_by_mail = true
+ where exists (select 1 from mail_order m where m.sr_order_id = o.id);
+```
+
+Safe to run more than once, and safe to skip entirely on a database with no mail-made orders in
+it yet.

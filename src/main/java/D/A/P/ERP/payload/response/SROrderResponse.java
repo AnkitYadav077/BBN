@@ -10,6 +10,12 @@ public record SROrderResponse(
         String ion,
         String uid,
         boolean isApprove,
+
+        /**
+         * True when this order was made by approving a mail, false when a person typed it in.
+         * Set once, at that approval, and never changed afterwards.
+         */
+        boolean isByMail,
         String buyer,
         String buyerUid,
         String buyerOrderNo,

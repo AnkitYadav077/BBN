@@ -321,6 +321,9 @@ public class MailOrderService extends BaseService {
         SROrder srOrder = srOrderRepository.findByUid(created.uid())
                 .orElseThrow(() -> new IllegalStateException(
                         "The SR order just created could not be read back: " + created.uid()));
+        // the only place this is ever set: an order typed in by hand cannot reach it, because
+        // it is not on the create request at all
+        srOrder.setByMail(true);
         mailOrder.setSrOrder(srOrder);
         mailOrder.setStatus(MailOrderStatus.APPROVED);
         mailOrder.setStatusReason("Approved; " + created.ion() + " created from this mail.");

@@ -30,6 +30,8 @@ public interface SROrderMapper {
     @IgnoreBaseEntityFields
     @Mapping(target = "ion", ignore = true)
     @Mapping(target = "approved", ignore = true)
+    // written only by the mail approval, so a request can never carry it
+    @Mapping(target = "byMail", ignore = true)
     // approving is what fills these; see SROrderService#approve
     @Mapping(target = "everApproved", ignore = true)
     @Mapping(target = "approvedItems", ignore = true)
@@ -43,6 +45,8 @@ public interface SROrderMapper {
     @IgnoreBaseEntityFields
     @Mapping(target = "ion", ignore = true)
     @Mapping(target = "approved", ignore = true)
+    // written only by the mail approval, so a request can never carry it
+    @Mapping(target = "byMail", ignore = true)
     // approving is what fills these; see SROrderService#approve
     @Mapping(target = "everApproved", ignore = true)
     @Mapping(target = "approvedItems", ignore = true)
@@ -56,6 +60,7 @@ public interface SROrderMapper {
 
     @Mapping(target = "ion", source = "ion", qualifiedByName = "prefixedIon")
     @Mapping(target = "isApprove", source = "approved")
+    @Mapping(target = "isByMail", source = "byMail")
     @Mapping(target = "buyer", source = "buyer.buyerName")
     @Mapping(target = "buyerUid", source = "buyer.uid")
     @Mapping(target = "merchandiser", source = "merchandiser.username")
@@ -80,6 +85,7 @@ public interface SROrderMapper {
      */
     @Mapping(target = "ion", source = "ion", qualifiedByName = "prefixedIon")
     @Mapping(target = "isApprove", source = "approved")
+    @Mapping(target = "isByMail", source = "byMail")
     @Mapping(target = "buyer", source = "buyer.buyerName")
     @Mapping(target = "buyerUid", source = "buyer.uid")
     @Mapping(target = "merchandiser", source = "merchandiser.username")

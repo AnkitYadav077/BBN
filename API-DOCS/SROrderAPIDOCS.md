@@ -48,6 +48,28 @@ img.src = URL.createObjectURL(await res.blob());
 
 Pictures belong to the SKU, not to the order: they are uploaded and changed through the SKU APIs, and a change there shows up on every line using that SKU. See [SKUMasterAPIDOCS.md](SKUMasterAPIDOCS.md#images).
 
+### Where the order came from
+
+Every SR order carries `isByMail`.
+
+```json
+"isApprove": true,
+"isByMail": true,
+```
+
+`true` means this order exists because an admin approved a mail; `false` means somebody typed it
+in. It is on both the live order and the approved list, so a screen can tell the two apart
+without opening anything.
+
+**It cannot be set through the API.** It is not on the create request or the update request, and
+no `PATCH` touches it. The mail approval writes it at the moment the order is made, and nothing
+writes it afterwards - so an order can never claim an origin it does not have, and one that came
+from a mail can never be made to look hand-typed.
+
+**To go from the order back to the mail**, the link is the other way round:
+`mail_order.sr_order_id`. `isByMail` only answers whether there was a mail, which is the question
+a list of orders needs without reading a second table.
+
 ### Which BOM a line is made to
 
 A SKU can have up to four bills of material, `A` to `D` (see [BomAPIDOCS.md](BomAPIDOCS.md)). Each

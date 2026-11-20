@@ -16,6 +16,9 @@ import D.A.P.ERP.repo.BuyerMasterRepository;
 import D.A.P.ERP.repo.CurrencyMasterRepository;
 import D.A.P.ERP.repo.MailOrderRepository;
 import D.A.P.ERP.repo.SKUMasterRepository;
+import D.A.P.ERP.payload.request.OrderedItemRequest;
+import D.A.P.ERP.payload.request.SROrderCreateRequest;
+import D.A.P.ERP.payload.response.SROrderResponse;
 import D.A.P.ERP.repo.SROrderRepository;
 import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.service.mail.OrderMasterMatcher;
@@ -28,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -53,6 +57,7 @@ class MailOrderApprovalTest {
     @Autowired CurrencyMasterRepository currencyRepository;
     @Autowired SKUMasterRepository skuRepository;
     @Autowired SROrderRepository srOrderRepository;
+    @Autowired D.A.P.ERP.service.SROrderService srOrderService;
     @Autowired UserMasterRepository userRepository;
     @Autowired EntityManager em;
 
@@ -99,6 +104,41 @@ class MailOrderApprovalTest {
         assertThat(srOrder.getItems().getFirst().getQty()).isEqualByComparingTo("500");
         // an order born from a mail starts unapproved like any other, and is approved on its own
         assertThat(srOrder.isApproved()).isFalse();
+        // and it says where it came from, which is the one thing an order typed in cannot say
+        assertThat(srOrder.isByMail()).isTrue();
+    }
+
+    @Test
+    void anOrderTypedInByHandIsNotMarkedAsComingFromAMail() {
+        SKUMaster sku = sku("TestSku-" + System.nanoTime());
+
+        SROrderResponse typedIn = srOrderService.create(new SROrderCreateRequest(
+                buyer.getUid(), "PO-BY-HAND", LocalDate.now(), LocalDate.now().plusDays(30), null,
+                null, null, null,
+                List.of(new OrderedItemRequest(sku.getUid(), new BigDecimal("10"), null, null,
+                        null, null, null, null))));
+
+        assertThat(typedIn.isByMail()).isFalse();
+
+        // the flag is not on the create request at all, so there is no way to claim otherwise
+        assertThat(SROrderCreateRequest.class.getRecordComponents())
+                .noneMatch(c -> c.getName().toLowerCase().contains("mail"));
+    }
+
+    @Test
+    void theFlagSurvivesOntoTheApprovedView() {
+        SKUMaster sku = sku("TestSku-" + System.nanoTime());
+        MailOrder mail = mail(item(sku, null, "Cotton Rug 4x6", "500"));
+
+        MailOrderResponse approved = mailOrderService.approve(mail.getUid());
+        srOrderService.approve(approved.srUid());
+
+        // both views answer the same question the same way
+        assertThat(srOrderService.getByUid(approved.srUid()).isByMail()).isTrue();
+        assertThat(srOrderService.getByApproved(true).stream()
+                .filter(o -> o.uid().equals(approved.srUid()))
+                .findFirst().orElseThrow()
+                .isByMail()).isTrue();
     }
 
     @Test

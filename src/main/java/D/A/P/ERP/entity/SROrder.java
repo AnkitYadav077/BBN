@@ -47,6 +47,18 @@ public class SROrder extends BaseEntity {
     private boolean approved;
 
     /**
+     * Whether this order came from a mail an admin approved, rather than somebody typing it in.
+     * <p>
+     * It is written once, by the mail approval itself, and never again - there is no way to set
+     * it through the API, so an order cannot claim an origin it does not have. The mail it came
+     * from is still found the other way round, through {@code mail_order.sr_order_id}; this says
+     * only that there was one, which is the question a list of orders needs answered without
+     * reading a second table.
+     */
+    @Column(name = "is_by_mail", nullable = false)
+    private boolean byMail;
+
+    /**
      * Whether the order has <strong>ever</strong> been approved.
      * <p>
      * Not the same question as {@link #approved}, and material requirements ask this one. An
