@@ -8,7 +8,7 @@ Shows what was changed in the master data, who changed it and when.
 
 ## How it works
 
-Every create, update and delete on User, Role, Department and Buyer writes one entry. Entries are **read only**: there is no API to edit or delete them.
+Every create, update and delete on User, Role, Color, Item Type, Quality, Unit, Size, Customer, Item, Stock, Rent order, Rent order request, Goods outward and Goods inward writes one entry. A goods outward (delivery) challan is logged with its challan number (e.g. `CH-1`) as `entityName`, and a goods inward (return) challan with its return challan number (e.g. `RC-1`); for both only making it is logged (a `CREATE`), as neither can be changed or cancelled yet (see [GoodsOutwardAPIDOCS.md](GoodsOutwardAPIDOCS.md#audit-log) and [GoodsInwardAPIDOCS.md](GoodsInwardAPIDOCS.md#audit-log)). A rent order request is logged with its request number (e.g. `RQ-1`) as `entityName`; raising it is a `CREATE`, and replacing, approving, rejecting or cancelling it is an `UPDATE` (see [RentOrderRequestAPIDOCS.md](RentOrderRequestAPIDOCS.md#audit-log)). Stock is logged with the item's name as `entityName`; only entering it, changing its total and deleting it are logged — the automatic recalculations of the figures after an approval, an order delete or a delivery or return challan are not (see [StockAPIDOCS.md](StockAPIDOCS.md#audit-log)). Entries are **read only**: there is no API to edit or delete them.
 
 **What each action records**
 
@@ -27,7 +27,7 @@ An update that changes nothing (sending the same values again) writes no entry a
 | `DONE` | The change was applied |
 | `PENDING` | Waiting for an admin to approve the change |
 
-**Every entry written today is `DONE`.** `PENDING` is reserved for the approval flow that is not built yet, where an update or a delete will wait until an admin accepts it. The field and its filter already exist so nothing has to change here when that arrives.
+**Every entry written today is `DONE`.** This includes rent order requests: a request waiting for approval is tracked by the request's own `status` (see [RentOrderRequestAPIDOCS.md](RentOrderRequestAPIDOCS.md)), and each step of it is logged as `DONE` when it happens. `PENDING` is reserved for an approval flow on the masters that is not built yet, where an update or a delete will wait until an admin accepts it. The field and its filter already exist so nothing has to change here when that arrives.
 
 A change that fails writes no entry at all: the log entry is saved in the same transaction as the change, so if the change is rolled back the entry goes with it. The log therefore only ever shows what really happened.
 
@@ -66,9 +66,9 @@ A password change is recorded as a change to the field `password` with both valu
       "newValue": "rahul@new.com"
     },
     {
-      "field": "department",
-      "oldValue": "Cutting",
-      "newValue": "Sewing"
+      "field": "phoneNo",
+      "oldValue": "9876543210",
+      "newValue": "9123456780"
     }
   ],
   "performedByUid": "01K5B8Z3Q4M7X9V2N6T8R1C0DE",
@@ -81,9 +81,9 @@ A password change is recorded as a change to the field `password` with both valu
 | Field | Type | Description |
 |---|---|---|
 | `uid` | String | Unique id of this log entry |
-| `entityType` | String | Which master was changed: `User`, `Role`, `Department` or `Buyer` |
+| `entityType` | String | Which master was changed: `User`, `Role`, `Color`, `Item type`, `Quality`, `Unit`, `Size`, `Customer`, `Item`, `Stock`, `Rent order`, `Rent order request`, `Goods outward` or `Goods inward` |
 | `entityUid` | String | `uid` of the changed record |
-| `entityName` | String / null | Readable name of the record: username, role name, department name or buyer name |
+| `entityName` | String / null | Readable name of the record: username, role name or the master's name, e.g. the item name; the order number (`SR-1`) for a rent order, the request number (`RQ-1`) for a rent order request, the challan number (`CH-1`) for a goods outward and the return challan number (`RC-1`) for a goods inward |
 | `action` | String | `CREATE`, `UPDATE` or `DELETE` |
 | `status` | String | `DONE` today; `PENDING` once the approval flow exists (see above) |
 | `changes` | Array | Empty for `CREATE` and `DELETE`; one entry per changed field for `UPDATE` |
@@ -111,7 +111,7 @@ GET /api/v1/audit-logs
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `entityType` | String | any | `User`, `Role`, `Department` or `Buyer`. Case does not matter |
+| `entityType` | String | any | `User`, `Role`, `Color`, `Item type`, `Quality`, `Unit`, `Size`, `Customer`, `Item`, `Stock`, `Rent order`, `Rent order request`, `Goods outward` or `Goods inward` (send the space as `%20`). Case does not matter |
 | `entityUid` | String | any | Show only the history of one record |
 | `action` | String | any | `CREATE`, `UPDATE` or `DELETE`. Case does not matter |
 | `status` | String | any | `DONE` or `PENDING`. Case does not matter. Everything is `DONE` until the approval flow exists |

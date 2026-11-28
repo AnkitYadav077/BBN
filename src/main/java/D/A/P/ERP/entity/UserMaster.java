@@ -31,13 +31,6 @@ public class UserMaster extends BaseEntity {
     @JoinColumn(name = "role_id", nullable = false)
     private RoleMaster role;
 
-    @Column(length = 100)
-    private String unit;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "department_id")
-    private DepartmentMaster department;
-
     @Column(unique = true, length = 15)
     private String phoneNo;
 

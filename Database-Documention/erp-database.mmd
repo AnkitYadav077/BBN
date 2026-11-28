@@ -1,0 +1,294 @@
+erDiagram
+    AUDIT_LOG ||--o{ AUDIT_LOG_CHANGE : "audit_log_id"
+    RENT_ORDER ||--o{ GOODS_INWARD : "rent_order_id"
+    GOODS_INWARD ||--o{ GOODS_INWARD_ITEM : "goods_inward_id"
+    ITEM_MASTER ||--o{ GOODS_INWARD_ITEM : "item_id"
+    RENT_ORDER_ITEM ||--o{ GOODS_INWARD_ITEM : "rent_order_item_id"
+    RENT_ORDER ||--o{ GOODS_OUTWARD : "rent_order_id"
+    GOODS_OUTWARD ||--o{ GOODS_OUTWARD_ITEM : "goods_outward_id"
+    ITEM_MASTER ||--o{ GOODS_OUTWARD_ITEM : "item_id"
+    RENT_ORDER_ITEM ||--o{ GOODS_OUTWARD_ITEM : "rent_order_item_id"
+    COLOR_MASTER ||--o{ ITEM_MASTER : "color_id"
+    ITEM_TYPE_MASTER ||--o{ ITEM_MASTER : "item_type_id"
+    QUALITY_MASTER ||--o{ ITEM_MASTER : "quality_id"
+    SIZE_MASTER ||--o{ ITEM_MASTER : "size_id"
+    UNIT_MASTER ||--o{ ITEM_MASTER : "unit_id"
+    USER_MASTER ||--o{ RENT_ORDER : "approved_by_id"
+    CUSTOMER_MASTER ||--o{ RENT_ORDER : "customer_id"
+    ITEM_MASTER ||--o{ RENT_ORDER_ITEM : "item_id"
+    RENT_ORDER ||--o{ RENT_ORDER_ITEM : "rent_order_id"
+    CUSTOMER_MASTER ||--o{ RENT_ORDER_REQUEST : "customer_id"
+    USER_MASTER ||--o{ RENT_ORDER_REQUEST : "decided_by_id"
+    RENT_ORDER ||--o{ RENT_ORDER_REQUEST : "rent_order_id"
+    ITEM_MASTER ||--o{ RENT_ORDER_REQUEST_ITEM : "item_id"
+    RENT_ORDER_ITEM ||--o{ RENT_ORDER_REQUEST_ITEM : "rent_order_item_id"
+    RENT_ORDER_REQUEST ||--o{ RENT_ORDER_REQUEST_ITEM : "request_id"
+    UNIT_MASTER ||--o{ SIZE_MASTER : "unit_id"
+    ITEM_MASTER ||--o| STOCK : "item_id"
+    ROLE_MASTER ||--o{ USER_MASTER : "role_id"
+
+    AUDIT_LOG {
+        bigint id PK
+        enum action
+        varchar(200) entity_name
+        varchar(50) entity_type
+        varchar(64) entity_uid
+        datetime(6) performed_at
+        varchar(64) performed_by_login_id
+        varchar(100) performed_by_name
+        varchar(64) performed_by_uid
+        enum status
+        varchar(64) uid UK
+    }
+    AUDIT_LOG_CHANGE {
+        bigint audit_log_id FK
+        varchar(100) field_name
+        varchar(500) new_value
+        varchar(500) old_value
+    }
+    COLOR_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(50) color_name UK
+        bit(1) status
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
+    CUSTOMER_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(500) billing_address
+        varchar(100) billing_city
+        varchar(15) billing_gstin
+        varchar(6) billing_pin
+        varchar(100) billing_state
+        varchar(100) contact_person
+        varchar(150) customer_name UK
+        varchar(500) delivery_address
+        varchar(100) delivery_city
+        varchar(6) delivery_pin
+        varchar(100) delivery_state
+        varchar(128) email
+        varchar(10) phone
+        bit(1) status
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
+    GOODS_INWARD {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(30) challan_no UK
+        varchar(500) remarks
+        date return_date
+        varchar(20) vehicle_no
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint rent_order_id FK
+    }
+    GOODS_INWARD_ITEM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal qty
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint goods_inward_id FK
+        bigint item_id FK
+        bigint rent_order_item_id FK
+    }
+    GOODS_OUTWARD {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        date challan_date
+        varchar(30) challan_no UK
+        varchar(500) remarks
+        varchar(20) vehicle_no
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint rent_order_id FK
+    }
+    GOODS_OUTWARD_ITEM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal qty
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint goods_outward_id FK
+        bigint item_id FK
+        bigint rent_order_item_id FK
+    }
+    ITEM_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal default_rate
+        varchar(150) item_name UK
+        bit(1) status
+        decimal unit_weight
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint color_id FK
+        bigint item_type_id FK
+        bigint quality_id FK
+        bigint size_id FK
+        bigint unit_id FK
+    }
+    ITEM_TYPE_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) item_type_name UK
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
+    QUALITY_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(100) quality_name UK
+        bit(1) status
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
+    RENT_ORDER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        int estimated_days
+        date order_date
+        date return_date
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint customer_id FK
+        bit(1) is_approved
+        datetime(6) approved_at
+        bigint approved_by_id FK
+    }
+    RENT_ORDER_ITEM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal amount
+        int estimated_days
+        decimal qty
+        decimal rate_per_day
+        date return_date
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint item_id FK
+        bigint rent_order_id FK
+    }
+    RENT_ORDER_REQUEST {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        int estimated_days
+        date order_date
+        date return_date
+        datetime(6) decided_at
+        varchar(500) rejection_reason
+        enum request_type
+        enum status
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint customer_id FK
+        bigint decided_by_id FK
+        bigint rent_order_id FK
+    }
+    RENT_ORDER_REQUEST_ITEM {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal amount
+        int estimated_days
+        decimal qty
+        decimal rate_per_day
+        date return_date
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint item_id FK
+        bigint rent_order_item_id FK
+        bigint request_id FK
+    }
+    ROLE_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(50) role_name UK
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
+    SIZE_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal height
+        decimal length
+        varchar(100) size_name UK
+        bit(1) status
+        decimal width
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint unit_id FK
+    }
+    STOCK {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        decimal available
+        decimal in_stock
+        decimal in_use
+        decimal reserved
+        decimal total_qty
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint item_id FK
+        datetime(6) total_qty_edited_at
+    }
+    UNIT_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(20) code UK
+        bit(1) status
+        varchar(50) unit_name UK
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+    }
+    USER_MASTER {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(128) email UK
+        varchar(64) login_id UK
+        datetime(6) password_changed_at
+        varchar(100) password_hash
+        varchar(15) phone_no UK
+        varchar(100) username UK
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint role_id FK
+    }

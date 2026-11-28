@@ -1,7 +1,6 @@
 package D.A.P.ERP.service;
 
 import D.A.P.ERP.entity.AuditChange;
-import D.A.P.ERP.entity.DepartmentMaster;
 import D.A.P.ERP.entity.RoleMaster;
 import D.A.P.ERP.entity.UserMaster;
 import D.A.P.ERP.exception.BadRequestException;
@@ -14,7 +13,6 @@ import D.A.P.ERP.payload.request.SuperAdminCreateRequest;
 import D.A.P.ERP.payload.request.UserMasterCreateRequest;
 import D.A.P.ERP.payload.request.UserMasterUpdateRequest;
 import D.A.P.ERP.payload.response.UserMasterResponse;
-import D.A.P.ERP.repo.DepartmentMasterRepository;
 import D.A.P.ERP.repo.RoleMasterRepository;
 import D.A.P.ERP.repo.UserMasterRepository;
 import D.A.P.ERP.security.AuthCacheProvider;
@@ -41,7 +39,6 @@ public class UserMasterService extends BaseService {
 
     private final UserMasterRepository userMasterRepository;
     private final RoleMasterRepository roleMasterRepository;
-    private final DepartmentMasterRepository departmentMasterRepository;
     private final UserMasterMapper userMasterMapper;
     private final PasswordEncoder passwordEncoder;
     private final AuthCacheProvider authCacheProvider;
@@ -55,7 +52,6 @@ public class UserMasterService extends BaseService {
         UserMaster superAdmin = userMasterMapper.toEntity(request);
         superAdmin.setRole(roleMasterRepository.findByRoleName(RoleMaster.SUPER_ADMIN)
                 .orElseThrow(() -> new IllegalStateException("Default SUPER_ADMIN role is missing")));
-        superAdmin.setDepartment(findDepartmentByUidOrNull(request.departmentUid()));
         // BaseEntity fills createdBy with the logged-in user; null for the default super admin at startup
         superAdmin.setPasswordHash(passwordEncoder.encode(request.password()));
 
@@ -80,7 +76,6 @@ public class UserMasterService extends BaseService {
 
         UserMaster user = userMasterMapper.toEntity(request);
         user.setRole(role);
-        user.setDepartment(findDepartmentByUidOrNull(request.departmentUid()));
         user.setPasswordHash(passwordEncoder.encode(request.password()));
 
         UserMaster saved = userMasterRepository.save(user);
@@ -113,14 +108,6 @@ public class UserMasterService extends BaseService {
             validateRoleChange(user, newRole);
             changes.add(new AuditChange("role", user.getRole().getRoleName(), newRole.getRoleName()));
             user.setRole(newRole);
-        }
-
-        String currentDepartmentUid = user.getDepartment() != null ? user.getDepartment().getUid() : null;
-        if (request.departmentUid() != null && !request.departmentUid().equals(currentDepartmentUid)) {
-            DepartmentMaster newDepartment = findDepartmentByUid(request.departmentUid());
-            String oldDepartmentName = user.getDepartment() != null ? user.getDepartment().getDepartmentName() : null;
-            changes.add(new AuditChange("department", oldDepartmentName, newDepartment.getDepartmentName()));
-            user.setDepartment(newDepartment);
         }
 
         // a rename that only changes case still belongs to this user, so it is no duplicate
@@ -233,11 +220,6 @@ public class UserMasterService extends BaseService {
             throw new BadRequestException("Cannot delete user with uid " + uid + " because it has created users");
         }
 
-        if (departmentMasterRepository.existsByHead(user)) {
-            throw new BadRequestException("Cannot delete user " + user.getUsername()
-                    + " because they are the head of a department");
-        }
-
         auditService.recordDelete(RESOURCE, uid, user.getUsername());
         userMasterRepository.delete(user);
         authCacheProvider.evict(user.getLoginId());
@@ -272,16 +254,6 @@ public class UserMasterService extends BaseService {
     private RoleMaster findRoleByUid(String roleUid) {
         return roleMasterRepository.findByUid(roleUid)
                 .orElseThrow(() -> new ResourceNotFoundException("Role", "uid", roleUid));
-    }
-
-    // department is optional on a user, so no uid means no department
-    private DepartmentMaster findDepartmentByUidOrNull(String departmentUid) {
-        return departmentUid == null ? null : findDepartmentByUid(departmentUid);
-    }
-
-    private DepartmentMaster findDepartmentByUid(String departmentUid) {
-        return departmentMasterRepository.findByUid(departmentUid)
-                .orElseThrow(() -> new ResourceNotFoundException("Department", "uid", departmentUid));
     }
 
     private static boolean isSuperAdmin(UserMaster user) {

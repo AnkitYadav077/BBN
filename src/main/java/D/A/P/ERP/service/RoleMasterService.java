@@ -53,7 +53,7 @@ public class RoleMasterService extends BaseService {
 
     @Transactional
     public RoleMasterResponse create(RoleMasterRequest request) {
-        String roleName = normalize(request.roleName());
+        String roleName = normalizeRoleName(request.roleName());
         validateUniqueRoleName(roleName);
 
         RoleMaster role = new RoleMaster();
@@ -79,7 +79,7 @@ public class RoleMasterService extends BaseService {
         rejectSystemRole(role, "updated");
 
         String oldName = role.getRoleName();
-        String newName = normalize(request.roleName());
+        String newName = normalizeRoleName(request.roleName());
         if (newName.equals(oldName)) {
             return roleMasterMapper.toResponse(role);
         }
@@ -128,7 +128,7 @@ public class RoleMasterService extends BaseService {
     }
 
     // "  store manager " -> STORE_MANAGER
-    private static String normalize(String roleName) {
+    private static String normalizeRoleName(String roleName) {
         return roleName.trim().replaceAll("[\\s_]+", "_").toUpperCase(Locale.ROOT);
     }
 }

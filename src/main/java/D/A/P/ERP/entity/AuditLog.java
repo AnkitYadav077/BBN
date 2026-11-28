@@ -36,14 +36,14 @@ public class AuditLog extends CustomAbstractPersistable<Long> {
     @Column(nullable = false, unique = true, updatable = false, length = 64)
     private String uid;
 
-    // the master that was changed, e.g. User, Department, Role, Buyer
+    // the master that was changed, e.g. User, Role, Item, Customer
     @Column(nullable = false, length = 50)
     private String entityType;
 
     @Column(nullable = false, length = 64)
     private String entityUid;
 
-    // readable label of the record, e.g. the username or the department name
+    // readable label of the record, e.g. the username or the item name
     @Column(length = 200)
     private String entityName;
 

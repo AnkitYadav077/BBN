@@ -2,7 +2,7 @@ import java.sql.*;
 import java.util.*;
 
 /**
- * Prints the live erp schema as a Mermaid erDiagram: every table, every column with its type and
+ * Prints the live database schema as a Mermaid erDiagram: every table, every column with its type and
  * PK / FK / UK marker, and every foreign key as a relationship. created_by_id and
  * last_modified_by_id sit on almost every table, so they are marked FK but not drawn.
  * <p>
@@ -40,7 +40,7 @@ import java.util.*;
 public class Schema {
 
     public static void main(String[] args) throws Exception {
-        String url = env("DB_URL", "jdbc:mysql://localhost:3306/erp");
+        String url = env("DB_URL", "jdbc:mysql://localhost:3306/bbn");
         try (Connection c = DriverManager.getConnection(url, env("DB_USERNAME", "root"),
                 env("DB_PASSWORD", "root"))) {
 
@@ -50,7 +50,7 @@ public class Schema {
             try (PreparedStatement ps = c.prepareStatement("""
                     select table_name, column_name, referenced_table_name
                     from information_schema.key_column_usage
-                    where table_schema = 'erp' and referenced_table_name is not null
+                    where table_schema = database() and referenced_table_name is not null
                     order by table_name, column_name""")) {
                 ResultSet rs = ps.executeQuery();
                 while (rs.next()) {
@@ -65,7 +65,7 @@ public class Schema {
             try (PreparedStatement ps = c.prepareStatement("""
                     select table_name, min(column_name)
                     from information_schema.statistics
-                    where table_schema = 'erp' and non_unique = 0 and index_name <> 'PRIMARY'
+                    where table_schema = database() and non_unique = 0 and index_name <> 'PRIMARY'
                     group by table_name, index_name having count(*) = 1""")) {
                 ResultSet rs = ps.executeQuery();
                 while (rs.next()) {
@@ -77,7 +77,7 @@ public class Schema {
             try (PreparedStatement ps = c.prepareStatement("""
                     select table_name, column_name
                     from information_schema.key_column_usage
-                    where table_schema = 'erp' and constraint_name = 'PRIMARY'""")) {
+                    where table_schema = database() and constraint_name = 'PRIMARY'""")) {
                 ResultSet rs = ps.executeQuery();
                 while (rs.next()) {
                     primaries.add(rs.getString(1) + "." + rs.getString(2));
@@ -99,7 +99,7 @@ public class Schema {
             List<String> tables = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("""
                     select table_name from information_schema.tables
-                    where table_schema = 'erp' and table_type = 'BASE TABLE' order by table_name""")) {
+                    where table_schema = database() and table_type = 'BASE TABLE' order by table_name""")) {
                 ResultSet rs = ps.executeQuery();
                 while (rs.next()) {
                     tables.add(rs.getString(1));
@@ -110,7 +110,7 @@ public class Schema {
                 out.append("    ").append(table.toUpperCase()).append(" {\n");
                 try (PreparedStatement ps = c.prepareStatement("""
                         select column_name, column_type from information_schema.columns
-                        where table_schema = 'erp' and table_name = ? order by ordinal_position""")) {
+                        where table_schema = database() and table_name = ? order by ordinal_position""")) {
                     ps.setString(1, table);
                     ResultSet rs = ps.executeQuery();
                     while (rs.next()) {

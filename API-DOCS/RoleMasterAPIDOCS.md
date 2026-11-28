@@ -106,7 +106,7 @@ POST /api/v1/roles
 | 400 | Invalid JSON | `Malformed request body` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 409 | Role name already exists | `Role already exists with roleName: STORE_MANAGER` |
-| 415 | Body not sent as JSON | `Content-Type must be application/json` |
+| 415 | Body not sent as JSON | `Content-Type text/plain is not supported by this API` |
 
 ---
 

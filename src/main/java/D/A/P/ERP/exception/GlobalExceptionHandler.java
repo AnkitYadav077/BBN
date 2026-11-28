@@ -1,9 +1,7 @@
 package D.A.P.ERP.exception;
 
-import D.A.P.ERP.config.StorageProperties;
 import D.A.P.ERP.payload.response.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -17,9 +15,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import org.springframework.web.multipart.MultipartException;
-import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
@@ -27,10 +22,7 @@ import java.util.Map;
 
 @Slf4j
 @RestControllerAdvice
-@RequiredArgsConstructor
 public class GlobalExceptionHandler {
-
-    private final StorageProperties storageProperties;
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
@@ -45,6 +37,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    // a bulk request stops at its first bad row: the same status that row would get on its own,
+    // with the row number in front of the message
+    @ExceptionHandler(BulkRowException.class)
+    public ResponseEntity<ErrorResponse> handleBulkRow(BulkRowException ex) {
+        HttpStatus status = switch (ex.getRowError()) {
+            case ResourceNotFoundException e -> HttpStatus.NOT_FOUND;
+            case DuplicateResourceException e -> HttpStatus.CONFLICT;
+            default -> HttpStatus.BAD_REQUEST;
+        };
+        return build(status, ex.getMessage());
     }
 
     // bad login credentials, or a service that needs a logged-in user
@@ -97,29 +101,9 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(HttpStatus.BAD_REQUEST.value(), "Validation failed", errors));
     }
 
-    // an upload bigger than spring.servlet.multipart.max-file-size never reaches the API, so the
-    // size limit has to be explained here as well as in ImageStorageService
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
-        return build(HttpStatus.PAYLOAD_TOO_LARGE, "Uploaded file is too large; the limit is "
-                + storageProperties.maxImageSize().toMegabytes() + " MB");
-    }
-
-    // a multipart request missing the part the API named, e.g. the "image" part on an upload
-    @ExceptionHandler(MissingServletRequestPartException.class)
-    public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException ex) {
-        return build(HttpStatus.BAD_REQUEST, "Request is missing the \"" + ex.getRequestPartName() + "\" part");
-    }
-
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
         return build(HttpStatus.BAD_REQUEST, "Request is missing the \"" + ex.getParameterName() + "\" parameter");
-    }
-
-    // a malformed multipart body, e.g. form-data sent without a boundary
-    @ExceptionHandler(MultipartException.class)
-    public ResponseEntity<ErrorResponse> handleMultipart(MultipartException ex) {
-        return build(HttpStatus.BAD_REQUEST, "Could not read the uploaded file; send it as multipart/form-data");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

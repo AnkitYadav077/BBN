@@ -16,12 +16,6 @@ public record SuperAdminCreateRequest(
         @NotBlank @Email @Size(max = 128)
         String email,
 
-        @Size(max = 100)
-        String unit,
-
-        @Size(min = 1, max = 64)
-        String departmentUid,
-
         @Pattern(regexp = "^[0-9]{10,15}$", message = "must be 10 to 15 digits")
         String phoneNo,
 

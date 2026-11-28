@@ -43,8 +43,6 @@ public class SuperAdminBootstrap implements ApplicationRunner {
                 properties.username(),
                 properties.email(),
                 null,
-                null,
-                null,
                 properties.loginId(),
                 properties.password(),
                 properties.password()));

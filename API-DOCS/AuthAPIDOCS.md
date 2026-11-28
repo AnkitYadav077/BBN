@@ -38,8 +38,8 @@ Roles are stored in the database and managed with the Role Master API (see [Role
 | Role | Can do |
 |---|---|
 | `SUPER_ADMIN` | Everything, including `POST /api/v1/superadmin` |
-| `ADMIN` | Manage roles, users and buyers. Cannot create super admins (`403`) or change a super admin's role or password (`403`) |
-| Any other role, e.g. `MANAGER` | Only the APIs open to every logged-in user, for example viewing users (`GET /api/v1/users`). Role, user and buyer management return `403` |
+| `ADMIN` | Manage roles, users and the masters (color, item type, quality, unit, size, customer, item). Approve and reject rent order requests, and delete rent orders. Cannot create super admins (`403`) or change a super admin's role or password (`403`) |
+| Any other role, e.g. `MANAGER` | Only the APIs open to every logged-in user, for example viewing users (`GET /api/v1/users`), reading rent orders, and raising, changing and cancelling their own rent order requests (see [RentOrderRequestAPIDOCS.md](RentOrderRequestAPIDOCS.md)). Role, user and master management, approving or rejecting a request, and deleting a rent order return `403` |
 
 ---
 
@@ -79,8 +79,6 @@ POST /public/v1/auth/login
     "email": "superadmin@erp.local",
     "role": "SUPER_ADMIN",
     "roleUid": "01K5D0Z9Y8X7W6V5T4S3R2Q1PN",
-    "unit": null,
-    "department": null,
     "phoneNo": null,
     "loginId": "superadmin",
     "createdByUid": null,

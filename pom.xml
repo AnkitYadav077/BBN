@@ -32,28 +32,7 @@
 		<lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
 		<ulid-creator.version>5.2.3</ulid-creator.version>
 		<jjwt.version>0.12.6</jjwt.version>
-		<webp-imageio.version>0.10.0</webp-imageio.version>
-		<aws-sdk.version>2.46.7</aws-sdk.version>
-		<google-api-client.version>2.8.0</google-api-client.version>
-		<gmail-api.version>v1-rev20260525-2.0.0</gmail-api.version>
-		<google-auth.version>1.48.0</google-auth.version>
-		<pdfbox.version>3.0.7</pdfbox.version>
-		<poi.version>5.5.1</poi.version>
-		<jsoup.version>1.21.1</jsoup.version>
-		<openai-java.version>4.101.0</openai-java.version>
 	</properties>
-	<dependencyManagement>
-		<dependencies>
-			<dependency>
-				<groupId>software.amazon.awssdk</groupId>
-				<artifactId>bom</artifactId>
-				<version>${aws-sdk.version}</version>
-				<type>pom</type>
-				<scope>import</scope>
-			</dependency>
-		</dependencies>
-	</dependencyManagement>
-
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -102,99 +81,6 @@
 			<artifactId>ulid-creator</artifactId>
 			<version>${ulid-creator.version}</version>
 		</dependency>
-		<!-- plugs WebP into ImageIO, so uploaded images can be written as .webp.
-		     Carries the native encoder for Windows, Linux and macOS. -->
-		<dependency>
-			<groupId>com.github.usefulness</groupId>
-			<artifactId>webp-imageio</artifactId>
-			<version>${webp-imageio.version}</version>
-		</dependency>
-		<!-- talks to any S3 compatible bucket, which is where production keeps the SKU images.
-		     These are a handful of small blocking calls, so the async Netty client is dropped
-		     and the blocking Apache one used instead. The lighter URLConnection client would do
-		     the job too, but it loses the response when a bucket rejects a request part way
-		     through the upload - "Error writing request body" instead of the actual reason -
-		     and a misconfigured bucket is exactly when the message has to be readable. -->
-		<dependency>
-			<groupId>software.amazon.awssdk</groupId>
-			<artifactId>s3</artifactId>
-			<exclusions>
-				<exclusion>
-					<groupId>software.amazon.awssdk</groupId>
-					<artifactId>netty-nio-client</artifactId>
-				</exclusion>
-			</exclusions>
-		</dependency>
-		<dependency>
-			<groupId>software.amazon.awssdk</groupId>
-			<artifactId>apache-client</artifactId>
-		</dependency>
-
-		<!-- ============================ mail to SR order ============================ -->
-
-		<!-- Reads the order mailbox. Gmail tells us a mail has arrived by publishing to a
-		     Pub/Sub topic, which is pushed to our webhook; these libraries are what then ask
-		     Gmail what changed and fetch the message. No polling. -->
-		<dependency>
-			<groupId>com.google.apis</groupId>
-			<artifactId>google-api-services-gmail</artifactId>
-			<version>${gmail-api.version}</version>
-			<exclusions>
-				<!-- pulls in an old Guava that fights with the one on the classpath, and
-				     nothing here uses it -->
-				<exclusion>
-					<groupId>com.google.guava</groupId>
-					<artifactId>guava-jdk5</artifactId>
-				</exclusion>
-			</exclusions>
-		</dependency>
-		<dependency>
-			<groupId>com.google.auth</groupId>
-			<artifactId>google-auth-library-oauth2-http</artifactId>
-			<version>${google-auth.version}</version>
-		</dependency>
-		<dependency>
-			<groupId>com.google.api-client</groupId>
-			<artifactId>google-api-client</artifactId>
-			<version>${google-api-client.version}</version>
-		</dependency>
-
-		<!-- Pulls the text out of an order that arrived as a file. No OCR anywhere: every
-		     document we accept carries real text, and a scan without any is sent for review
-		     rather than guessed at. -->
-		<dependency>
-			<groupId>org.apache.pdfbox</groupId>
-			<artifactId>pdfbox</artifactId>
-			<version>${pdfbox.version}</version>
-		</dependency>
-		<!-- xls and xlsx -->
-		<dependency>
-			<groupId>org.apache.poi</groupId>
-			<artifactId>poi-ooxml</artifactId>
-			<version>${poi.version}</version>
-		</dependency>
-		<!-- the old binary .doc; .docx comes with poi-ooxml -->
-		<dependency>
-			<groupId>org.apache.poi</groupId>
-			<artifactId>poi-scratchpad</artifactId>
-			<version>${poi.version}</version>
-		</dependency>
-		<!-- strips an HTML mail body back to the text a person would have read -->
-		<dependency>
-			<groupId>org.jsoup</groupId>
-			<artifactId>jsoup</artifactId>
-			<version>${jsoup.version}</version>
-		</dependency>
-
-		<!-- Turns whatever shape the customer wrote their order in into our one fixed JSON.
-		     The schema is enforced by the API, so a reply that does not fit it cannot come
-		     back at all. -->
-		<dependency>
-			<groupId>com.openai</groupId>
-			<artifactId>openai-java</artifactId>
-			<version>${openai-java.version}</version>
-		</dependency>
-
 		<dependency>
 			<groupId>com.mysql</groupId>
 			<artifactId>mysql-connector-j</artifactId>
@@ -204,16 +90,6 @@
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
 			<optional>true</optional>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-jpa-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webmvc-test</artifactId>
-			<scope>test</scope>
 		</dependency>
 	</dependencies>
 
