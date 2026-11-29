@@ -49,6 +49,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(publicPattern).permitAll()
+                        // only a login is checked here; which roles may call what is set per controller
+                        // with @PreAuthorize, so a role can later be let into one API without the others
                         .requestMatchers(apiPattern).authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(exceptions -> exceptions

@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+@PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
 public class UserMasterController {
@@ -31,7 +32,6 @@ public class UserMasterController {
     private final UserMasterService userMasterService;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<UserMasterResponse> create(@Valid @RequestBody UserMasterCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(userMasterService.create(request));
     }
@@ -47,14 +47,12 @@ public class UserMasterController {
     }
 
     @PatchMapping("/{uid}")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<UserMasterResponse> updateByUid(@PathVariable String uid,
                                                           @Valid @RequestBody UserMasterUpdateRequest request) {
         return ResponseEntity.ok(userMasterService.updateByUid(uid, request));
     }
 
     @PatchMapping("/{uid}/password")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<MessageResponse> updatePassword(@PathVariable String uid,
                                                           @Valid @RequestBody PasswordUpdateRequest request) {
         userMasterService.updatePassword(uid, request);
@@ -62,7 +60,6 @@ public class UserMasterController {
     }
 
     @PatchMapping("/{uid}/login-id")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<MessageResponse> updateLoginId(@PathVariable String uid,
                                                          @Valid @RequestBody LoginIdUpdateRequest request) {
         userMasterService.updateLoginId(uid, request);

@@ -4,10 +4,10 @@ Manages rent order requests: a new rent order, or a change to an approved one, w
 
 Nothing is written to the rent orders (see [RentOrderAPIDOCS.md](RentOrderAPIDOCS.md)) until a request is approved.
 
-- **Base URL:** `https://erp-production-2e6f.up.railway.app/api/v1/rent-order-requests` - running it locally, the host is `http://localhost:8080` instead
+- **Base URL:** `https://bbn-production-f421cfae.up.railway.app/api/v1/rent-order-requests` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 - **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)).
-- **Who can use it:** Any logged-in user can raise requests and read them. Replacing or cancelling a request is for whoever raised it, or a `SUPER_ADMIN` or `ADMIN`. Approving and rejecting are for a `SUPER_ADMIN` or `ADMIN` only. Everyone else gets `403` on those.
+- **Who can use it:** Only a logged-in `SUPER_ADMIN` or `ADMIN`. Every other role gets `403`. Among those, replacing or cancelling a request is for whoever raised it or any admin.
 
 ## How the approval works
 
@@ -28,12 +28,12 @@ Nothing is written to the rent orders (see [RentOrderAPIDOCS.md](RentOrderAPIDOC
 
 | Action | Who |
 |---|---|
-| Raise a new order request, ask for a change, list and read requests | Any logged-in user |
-| Replace or cancel a pending request | Whoever raised it, or a `SUPER_ADMIN` / `ADMIN` |
+| Raise a new order request, ask for a change, list and read requests | `SUPER_ADMIN` / `ADMIN` only |
+| Replace or cancel a pending request | `SUPER_ADMIN` / `ADMIN` only |
 | Approve or reject a pending request | `SUPER_ADMIN` / `ADMIN` only |
 | Delete an approved order | `SUPER_ADMIN` / `ADMIN` only (see [RentOrderAPIDOCS.md](RentOrderAPIDOCS.md#4-delete-rent-order)) |
 
-Anyone logged in can read every request, not only their own. An admin may approve a request they raised themselves.
+Every admin can read every request, not only their own. An admin may approve a request they raised themselves.
 
 **One pending change per order.** While a change to an order is `PENDING`, a second change to the same order is refused (`400`): replace the pending request with `PUT` instead. The order also cannot be deleted while a change to it is pending. There is no limit on new-order (`CREATE`) requests.
 

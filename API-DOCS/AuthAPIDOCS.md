@@ -2,7 +2,7 @@
 
 Login and how to call protected APIs.
 
-- **Base URL:** `https://erp-production-2e6f.up.railway.app` - running it locally, the host is `http://localhost:8080` instead
+- **Base URL:** `https://bbn-production-f421cfae.up.railway.app` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 
 ## Public and protected APIs
@@ -27,7 +27,7 @@ When the application starts it creates the `SUPER_ADMIN` and `ADMIN` roles if th
 | Field | Value |
 |---|---|
 | `loginId` | `superadmin` |
-| `password` | `SuperAdmin@123` (or the `ERP_SUPER_ADMIN_PASSWORD` environment variable) |
+| `password` | Whatever `ERP_SUPER_ADMIN_PASSWORD` is set to on the server. Without it (a local run) the password is `LocalOnly@ChangeMe1` |
 
 Log in with this super admin first, then create roles (`POST /api/v1/roles`) and users. Change this password before going live.
 
@@ -39,7 +39,7 @@ Roles are stored in the database and managed with the Role Master API (see [Role
 |---|---|
 | `SUPER_ADMIN` | Everything, including `POST /api/v1/superadmin` |
 | `ADMIN` | Manage roles, users and the masters (color, item type, quality, unit, size, customer, item). Approve and reject rent order requests, and delete rent orders. Cannot create super admins (`403`) or change a super admin's role or password (`403`) |
-| Any other role, e.g. `MANAGER` | Only the APIs open to every logged-in user, for example viewing users (`GET /api/v1/users`), reading rent orders, and raising, changing and cancelling their own rent order requests (see [RentOrderRequestAPIDOCS.md](RentOrderRequestAPIDOCS.md)). Role, user and master management, approving or rejecting a request, and deleting a rent order return `403` |
+| Any other role, e.g. `MANAGER` | Can log in, but every `/api/` call returns `403`. All APIs are for `SUPER_ADMIN` and `ADMIN` only |
 
 ---
 
@@ -56,7 +56,7 @@ POST /public/v1/auth/login
 ```json
 {
   "loginId": "superadmin",
-  "password": "SuperAdmin@123"
+  "password": "<your password>"
 }
 ```
 

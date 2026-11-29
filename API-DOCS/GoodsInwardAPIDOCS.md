@@ -4,7 +4,7 @@ Manages goods inward: goods coming back from the customer against a rent order, 
 
 Goods go out on delivery challans (see [GoodsOutwardAPIDOCS.md](GoodsOutwardAPIDOCS.md)); what comes back here leaves `inUse` on the stock, so `inStock` and `available` go back up (see [StockAPIDOCS.md](StockAPIDOCS.md)).
 
-- **Base URL:** `https://erp-production-2e6f.up.railway.app/api/v1/goods-inwards` - running it locally, the host is `http://localhost:8080` instead
+- **Base URL:** `https://bbn-production-f421cfae.up.railway.app/api/v1/goods-inwards` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 - **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)).
 - **Who can use it:** Only a logged-in `SUPER_ADMIN` or `ADMIN`. Every other role gets `403`.

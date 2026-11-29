@@ -2,7 +2,7 @@
 
 Manages how much of each item there is: enter the total, list, filter and read stock, get the tab counts and totals for the stock screen, change the total and delete it. The other figures (in stock, reserved, available, in use) are worked out by the server from the total, the approved rent orders (see [RentOrderAPIDOCS.md](RentOrderAPIDOCS.md)) the goods sent out on delivery challans (see [GoodsOutwardAPIDOCS.md](GoodsOutwardAPIDOCS.md)) and the goods back on return challans (see [GoodsInwardAPIDOCS.md](GoodsInwardAPIDOCS.md)).
 
-- **Base URL:** `https://erp-production-2e6f.up.railway.app/api/v1/stocks` - running it locally, the host is `http://localhost:8080` instead
+- **Base URL:** `https://bbn-production-f421cfae.up.railway.app/api/v1/stocks` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 - **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)).
 - **Who can use it:** Only a logged-in `SUPER_ADMIN` or `ADMIN`. Every other role gets `403`.

@@ -2,7 +2,7 @@
 
 Manages roles: create, list, update and delete. Every user has one role, chosen with `roleUid` when the user is created (see [UserMasterAPIDOCS.md](UserMasterAPIDOCS.md)).
 
-- **Base URL:** `https://erp-production-2e6f.up.railway.app/api/v1/roles` - running it locally, the host is `http://localhost:8080` instead
+- **Base URL:** `https://bbn-production-f421cfae.up.railway.app/api/v1/roles` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 - **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)).
 - **Who can use it:** Only a logged-in `SUPER_ADMIN` or `ADMIN`. Every other role gets `403`.
@@ -22,7 +22,7 @@ Manages roles: create, list, update and delete. Every user has one role, chosen 
 | `SUPER_ADMIN` | Created at startup. Can do everything |
 | `ADMIN` | Created at startup. Can manage roles and users, but cannot create super admins or change a super admin |
 
-Any other role (for example `MANAGER`) has no special permissions: it can use the `/api/` APIs that are open to every logged-in user. Because the code checks these two names, **`SUPER_ADMIN` and `ADMIN` cannot be renamed or deleted** once they exist.
+Any other role (for example `MANAGER`) can log in but gets `403` on every `/api/` call: all APIs are for `SUPER_ADMIN` and `ADMIN` only. Because the code checks these two names, **`SUPER_ADMIN` and `ADMIN` cannot be renamed or deleted** once they exist.
 
 ## Identifiers
 

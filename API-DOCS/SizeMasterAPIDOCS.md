@@ -2,7 +2,7 @@
 
 Manages sizes: create, list, update and delete. An item is given a size with `sizeUid` (see [ItemMasterAPIDOCS.md](ItemMasterAPIDOCS.md)).
 
-- **Base URL:** `https://erp-production-2e6f.up.railway.app/api/v1/sizes` - running it locally, the host is `http://localhost:8080` instead
+- **Base URL:** `https://bbn-production-f421cfae.up.railway.app/api/v1/sizes` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 - **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)).
 - **Who can use it:** Only a logged-in `SUPER_ADMIN` or `ADMIN`. Every other role gets `403`.

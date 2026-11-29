@@ -2,13 +2,14 @@
 
 Manages ERP users: create super admins, create users, view, list, update and delete.
 
-- **Base URL:** `https://erp-production-2e6f.up.railway.app` - running it locally, the host is `http://localhost:8080` instead
+- **Base URL:** `https://bbn-production-f421cfae.up.railway.app` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 - **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md))
+- **Who can use it:** Only a logged-in `SUPER_ADMIN` or `ADMIN`. Every other role gets `403`. Creating a super admin (`POST /api/v1/superadmin`) is for `SUPER_ADMIN` only.
 
 ## How it works
 
-1. Log in with `POST /public/v1/auth/login`. On first start a default super admin (`superadmin` / `SuperAdmin@123`) is created automatically.
+1. Log in with `POST /public/v1/auth/login`. On first start a default super admin (`superadmin`, password from `ERP_SUPER_ADMIN_PASSWORD`; `LocalOnly@ChangeMe1` when running locally) is created automatically.
 2. Send the token as `Authorization: Bearer <token>`.
 3. A `SUPER_ADMIN` can create more super admins with `POST /api/v1/superadmin`.
 4. Roles are stored in the database (see [RoleMasterAPIDOCS.md](RoleMasterAPIDOCS.md)). `SUPER_ADMIN` and `ADMIN` are created at startup; create other roles such as `MANAGER`, `EMPLOYEE` with `POST /api/v1/roles`.

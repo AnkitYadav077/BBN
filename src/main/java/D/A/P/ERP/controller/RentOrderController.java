@@ -27,6 +27,7 @@ import java.util.List;
  * admin can delete one. Every {ref} takes the order's uid or its number, e.g. SR-1.
  */
 @RestController
+@PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
 @RequestMapping("/api/v1/rent-orders")
 @RequiredArgsConstructor
 public class RentOrderController {
@@ -54,7 +55,6 @@ public class RentOrderController {
     }
 
     @DeleteMapping("/{ref}")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<MessageResponse> delete(@PathVariable String ref) {
         rentOrderService.delete(ref);
         return ResponseEntity.ok(MessageResponse.of(HttpStatus.OK.value(), "Rent order " + ref + " deleted successfully"));

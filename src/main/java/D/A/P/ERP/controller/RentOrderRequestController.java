@@ -25,6 +25,7 @@ import java.util.List;
  * SUPER_ADMIN approves or rejects them. Every {ref} takes the request's uid or its number, e.g. RQ-1.
  */
 @RestController
+@PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
 @RequestMapping("/api/v1/rent-order-requests")
 @RequiredArgsConstructor
 public class RentOrderRequestController {
@@ -65,13 +66,11 @@ public class RentOrderRequestController {
     }
 
     @PostMapping("/{ref}/approve")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<RentOrderRequestResponse> approve(@PathVariable String ref) {
         return ResponseEntity.ok(requestService.approve(ref));
     }
 
     @PostMapping("/{ref}/reject")
-    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<RentOrderRequestResponse> reject(@PathVariable String ref,
                                                            @Valid @RequestBody RejectRequest body) {
         return ResponseEntity.ok(requestService.reject(ref, body));

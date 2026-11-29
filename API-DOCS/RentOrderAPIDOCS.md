@@ -4,10 +4,10 @@ Shows approved rent orders: items a customer takes on rent, each order with one 
 
 Orders are **not created or edited here**. A new order, and every change to an order, is first a request that waits for approval (see [RentOrderRequestAPIDOCS.md](RentOrderRequestAPIDOCS.md)). Only when an `ADMIN` or `SUPER_ADMIN` approves the request does it become an order here, or change the order here.
 
-- **Base URL:** `https://erp-production-2e6f.up.railway.app/api/v1/rent-orders` - running it locally, the host is `http://localhost:8080` instead
+- **Base URL:** `https://bbn-production-f421cfae.up.railway.app/api/v1/rent-orders` - running it locally, the host is `http://localhost:8080` instead
 - **Content-Type:** `application/json` (in Postman: Body → raw → **JSON**, not Text)
 - **Authentication:** Required. Send `Authorization: Bearer <token>` on every request. Get the token from `POST /public/v1/auth/login` (see [AuthAPIDOCS.md](AuthAPIDOCS.md)).
-- **Who can use it:** Any logged-in user can list and read orders and ask for a change. Only a `SUPER_ADMIN` or `ADMIN` can delete an order; every other role gets `403` there.
+- **Who can use it:** Only a logged-in `SUPER_ADMIN` or `ADMIN`. Every other role gets `403`.
 
 ## How it works
 
