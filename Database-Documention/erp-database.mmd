@@ -5,7 +5,7 @@ erDiagram
     RENT_ORDER_ITEM ||--o{ BILL_LINE : "rent_order_item_id"
     ITEM_MASTER ||--o{ BILL_LINE : "item_id"
     GOODS_OUTWARD ||--o{ BILL_LINE : "goods_outward_id"
-    GOODS_INWARD |o--o{ BILL_LINE : "goods_inward_id"
+    GOODS_INWARD ||--o{ BILL_LINE : "goods_inward_id"
     BILL ||--o{ BILL_EXPENSE : "bill_id"
     AUDIT_LOG ||--o{ AUDIT_LOG_CHANGE : "audit_log_id"
     RENT_ORDER ||--o{ GOODS_INWARD : "rent_order_id"
@@ -71,7 +71,7 @@ erDiagram
         varchar(10) phone
         varchar(128) email
         decimal rental_charges
-        varchar(10) discount_type
+        enum discount_type
         decimal discount_value
         decimal discount_amount
         decimal taxable_amount
