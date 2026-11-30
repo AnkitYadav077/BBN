@@ -47,6 +47,7 @@ public class GoodsInwardService extends BaseService {
     private final RentOrderService rentOrderService;
     private final StockService stockService;
     private final AuditService auditService;
+    private final BillService billService;
 
     /**
      * Just id, uid and number of every order with material still out with the customer - for the
@@ -98,6 +99,8 @@ public class GoodsInwardService extends BaseService {
         RentOrder order = rentOrderService.findByRef(request.orderRef());
         // one challan per order at a time, so two can never both bring back the same goods
         rentOrderRepository.lockById(order.getId());
+        // a billed period is closed: a challan dated in it would make that bill wrong
+        billService.requireNotBilled(order, request.returnDate(), "returnDate");
         if (request.returnDate().isBefore(order.getOrderDate())) {
             throw new BadRequestException("returnDate " + request.returnDate() + " is before the order date "
                     + order.getOrderDate() + " of " + order.getOrderNo());

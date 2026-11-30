@@ -27,4 +27,15 @@ public interface GoodsOutwardItemRepository extends JpaRepository<GoodsOutwardIt
             where g.item.id in :itemIds
             group by g.item.id""")
     List<Object[]> sentByItemIds(@Param("itemIds") Collection<Long> itemIds);
+
+    /**
+     * Every line sent on the order's challans, with its challan, in the order they went out:
+     * challan date, then challan, then line. Billing reads them oldest first, so returns are
+     * taken off the oldest challan first.
+     */
+    @Query("""
+            select g from GoodsOutwardItem g join fetch g.goodsOutward o
+            where o.rentOrder.id = :orderId
+            order by o.challanDate, o.id, g.id""")
+    List<GoodsOutwardItem> findForBilling(@Param("orderId") Long orderId);
 }

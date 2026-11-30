@@ -32,6 +32,7 @@ Goods go out on delivery challans (see [GoodsOutwardAPIDOCS.md](GoodsOutwardAPID
 - A line cannot bring back more than is with the customer (`totalOut − returnedEarlier`); a line that never went out has `0` with the customer. Every line that asks for too much is listed in one message (`400`), and nothing is saved.
 - Every `lineUid` must be a line of that order (`404` otherwise) and may appear only once (`400`).
 - `returnDate` cannot be before the order's `orderDate` (`400`). It is not compared with the delivery challan dates or with today.
+- `returnDate` cannot fall in a period the order has already been billed for (`400`), naming the bill: it would make that bill wrong. Delete the bill first, or date the return outside it (see [BillAPIDOCS.md](BillAPIDOCS.md#a-billed-period-is-closed)).
 - `vehicleNo` is cleaned up as on a delivery challan: spaces at the ends removed, runs of spaces inside made one, and upper-cased — `hr 06  cd 5678` is saved as `HR 06 CD 5678`. A blank `vehicleNo` or `remarks` is saved as `null`; `remarks` is saved with the spaces at the ends removed.
 
 **The challan number.** Every return challan gets `RC-` followed by its database number, for example `RC-1`. It is given by the server when the return challan is saved and is **never sent**. The database keeps it unique. Return challan numbers are separate from delivery challan numbers (`CH-1`) and run across all orders.

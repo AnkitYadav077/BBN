@@ -15,6 +15,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
@@ -104,6 +105,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
         return build(HttpStatus.BAD_REQUEST, "Request is missing the \"" + ex.getParameterName() + "\" parameter");
+    }
+
+    // a parameter that cannot be read as its type, e.g. ?from=abc on a date
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String expected = ex.getRequiredType() == java.time.LocalDate.class ? "date (yyyy-MM-dd)"
+                : ex.getRequiredType() == null ? "value" : ex.getRequiredType().getSimpleName();
+        return build(HttpStatus.BAD_REQUEST, "\"" + ex.getName() + "\" must be a valid " + expected);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

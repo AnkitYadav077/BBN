@@ -47,6 +47,7 @@ public class GoodsOutwardService extends BaseService {
     private final RentOrderService rentOrderService;
     private final StockService stockService;
     private final AuditService auditService;
+    private final BillService billService;
 
     /**
      * Just id, uid and number of every approved order with something left to send - for the
@@ -93,6 +94,8 @@ public class GoodsOutwardService extends BaseService {
         RentOrder order = rentOrderService.findByRef(request.orderRef());
         // one challan per order at a time, so two can never both send the last of a line
         rentOrderRepository.lockById(order.getId());
+        // a billed period is closed: a challan dated in it would make that bill wrong
+        billService.requireNotBilled(order, request.challanDate(), "challanDate");
         if (request.challanDate().isBefore(order.getOrderDate())) {
             throw new BadRequestException("challanDate " + request.challanDate() + " is before the order date "
                     + order.getOrderDate() + " of " + order.getOrderNo());

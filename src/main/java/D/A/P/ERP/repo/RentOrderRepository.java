@@ -29,6 +29,23 @@ public interface RentOrderRepository extends JpaRepository<RentOrder, Long> {
 
     boolean existsByCustomer(CustomerMaster customer);
 
+    // billing: the customer for the "billed to" block, every line with its item and unit for the
+    // hiring rows - one query
+    @EntityGraph(attributePaths = {"customer", "items", "items.item", "items.item.unit"})
+    Optional<RentOrder> findForBillingById(Long id);
+
+    @EntityGraph(attributePaths = {"customer", "items", "items.item", "items.item.unit"})
+    Optional<RentOrder> findForBillingByUid(String uid);
+
+    /**
+     * Every order for the bill screen's dropdown, newest first, with nothing loaded but what it
+     * shows. Rows are [id, uid, orderDate, customerName].
+     */
+    @Query("""
+            select o.id, o.uid, o.orderDate, c.customerName from RentOrder o join o.customer c
+            order by o.id desc""")
+    List<Object[]> findForBillingDropdown();
+
     /**
      * Id and uid of every order with something still to send - more ordered than has gone out on
      * challans - oldest first. Nothing else is loaded: this feeds a dropdown. Rows are [id, uid].

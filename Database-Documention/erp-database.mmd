@@ -1,4 +1,12 @@
 erDiagram
+    RENT_ORDER ||--o{ BILL : "rent_order_id"
+    CUSTOMER_MASTER ||--o{ BILL : "customer_id"
+    BILL ||--o{ BILL_LINE : "bill_id"
+    RENT_ORDER_ITEM ||--o{ BILL_LINE : "rent_order_item_id"
+    ITEM_MASTER ||--o{ BILL_LINE : "item_id"
+    GOODS_OUTWARD ||--o{ BILL_LINE : "goods_outward_id"
+    GOODS_INWARD |o--o{ BILL_LINE : "goods_inward_id"
+    BILL ||--o{ BILL_EXPENSE : "bill_id"
     AUDIT_LOG ||--o{ AUDIT_LOG_CHANGE : "audit_log_id"
     RENT_ORDER ||--o{ GOODS_INWARD : "rent_order_id"
     GOODS_INWARD ||--o{ GOODS_INWARD_ITEM : "goods_inward_id"
@@ -45,6 +53,76 @@ erDiagram
         varchar(100) field_name
         varchar(500) new_value
         varchar(500) old_value
+    }
+    BILL {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(30) bill_no UK
+        date period_from
+        date period_to
+        varchar(150) customer_name
+        varchar(500) billing_address
+        varchar(100) billing_city
+        varchar(100) billing_state
+        varchar(6) billing_pin
+        varchar(15) billing_gstin
+        varchar(10) phone
+        varchar(128) email
+        decimal rental_charges
+        varchar(10) discount_type
+        decimal discount_value
+        decimal discount_amount
+        decimal taxable_amount
+        decimal gst_percent
+        decimal gst_amount
+        decimal other_expenses_total
+        decimal bill_total
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint customer_id FK
+        bigint rent_order_id FK
+    }
+    BILL_EXPENSE {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        varchar(150) expense_name
+        decimal amount
+        int line_order
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint bill_id FK
+    }
+    BILL_LINE {
+        bigint id PK
+        datetime(6) created_date
+        datetime(6) last_modified_date
+        varchar(64) uid UK
+        int sr_no
+        int line_order
+        varchar(150) item_name
+        varchar(50) unit_name
+        decimal rate
+        varchar(30) challan_no
+        date challan_date
+        decimal qty
+        date from_date
+        date to_date
+        int hiring_days
+        decimal per_day_rent
+        decimal rental_charges
+        varchar(100) remarks
+        decimal return_qty
+        bigint created_by_id FK
+        bigint last_modified_by_id FK
+        bigint bill_id FK
+        bigint goods_inward_id FK
+        bigint goods_outward_id FK
+        bigint item_id FK
+        bigint rent_order_item_id FK
     }
     COLOR_MASTER {
         bigint id PK

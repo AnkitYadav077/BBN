@@ -27,4 +27,14 @@ public interface GoodsInwardItemRepository extends JpaRepository<GoodsInwardItem
             where g.item.id in :itemIds
             group by g.item.id""")
     List<Object[]> returnedByItemIds(@Param("itemIds") Collection<Long> itemIds);
+
+    /**
+     * Every line returned on the order's return challans, with its challan, in the order they came
+     * back: return date, then challan, then line.
+     */
+    @Query("""
+            select g from GoodsInwardItem g join fetch g.goodsInward r
+            where r.rentOrder.id = :orderId
+            order by r.returnDate, r.id, g.id""")
+    List<GoodsInwardItem> findForBilling(@Param("orderId") Long orderId);
 }

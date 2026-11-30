@@ -30,6 +30,7 @@ Sending goods moves them from `reserved` to `inUse` on the stock (see [StockAPID
 - A line cannot send more than its `remaining` (`ordered − sentEarlier`). Every line that asks for too much is listed in one message (`400`), and nothing is saved.
 - Every `lineUid` must be a line of that order (`404` otherwise) and may appear only once (`400`).
 - `challanDate` cannot be before the order's `orderDate` (`400`). It may be any later date; there is no check against today.
+- `challanDate` cannot fall in a period the order has already been billed for (`400`), naming the bill: it would make that bill wrong. Delete the bill first, or date the challan outside it (see [BillAPIDOCS.md](BillAPIDOCS.md#a-billed-period-is-closed)).
 - `vehicleNo` is cleaned up before it is saved: spaces at the ends removed, runs of spaces inside made one, and upper-cased — `gj 01  ab 1234` is saved as `GJ 01 AB 1234`. A blank `vehicleNo` or `remarks` is saved as `null`; `remarks` is saved with the spaces at the ends removed.
 
 **The challan number.** Every challan gets `CH-` followed by its database number, for example `CH-1`. It is given by the server when the challan is saved and is **never sent**. The database keeps it unique. Challan numbers run across all orders: `CH-1` and `CH-2` can belong to different orders.
