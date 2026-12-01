@@ -31,8 +31,9 @@ import java.util.List;
  * made - the customer's name and address, every hiring row, every amount - so a bill reads the
  * same however the masters, the order or its rates change afterwards.
  * <p>
- * Two bills of one order never share a day: {@code BillService} refuses a period that overlaps one
- * already billed, with the order row locked so two people cannot both bill the same days.
+ * An order's bills run on day after day from the order date, with no gap and no day billed twice,
+ * and never past today: {@code BillService} checks this with the order row locked, so two people
+ * cannot both bill the same days.
  * <p>
  * The amounts:
  * <pre>

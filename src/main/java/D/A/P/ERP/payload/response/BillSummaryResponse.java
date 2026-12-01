@@ -18,6 +18,7 @@ public record BillSummaryResponse(
         BigDecimal rentalCharges,
         BigDecimal discountAmount,
         BigDecimal otherExpensesTotal,
+        BigDecimal gstPercent,
         BigDecimal gstAmount,
         BigDecimal billTotal,
         LocalDateTime createdDate,

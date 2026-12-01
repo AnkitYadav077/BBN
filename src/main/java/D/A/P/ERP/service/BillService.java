@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
@@ -49,8 +50,11 @@ import java.util.Optional;
  * {@link HiringCalculator}; the preview and the saved bill use the same rows. A saved bill keeps
  * its own copy of every row and amount, so it never changes afterwards.
  * <p>
- * An order's bills never share a day. Billing 1 to 31 December means the next bill of that order
- * starts on 1 January at the earliest; 20 December to 10 January is refused.
+ * An order is billed day after day: its first bill starts on the order date, and every later bill
+ * on the day after the last one ends - nothing left out, nothing billed twice. Billed up to
+ * 20 November, the next bill starts on 21 November: 24 November is refused (21 to 23 would be
+ * missed) and so is 15 November (billed twice). A bill runs to today at the latest. Only the last
+ * bill of an order can be deleted, so no gap can open up behind it.
  */
 @Slf4j
 @Service
@@ -63,6 +67,7 @@ public class BillService extends BaseService {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     // a longer period is almost certainly a typing slip in the year
     private static final long MAX_PERIOD_DAYS = 366;
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
 
     private final BillRepository billRepository;
     private final RentOrderRepository rentOrderRepository;
@@ -93,19 +98,19 @@ public class BillService extends BaseService {
     }
 
     /**
-     * The hiring detail of one order for one period, before anything is saved. Without a period it
-     * shows the next one due: from the first unbilled day to the end of that month. With only
-     * {@code from}, it runs to the end of that month; with only {@code to}, it starts at the
-     * first unbilled day.
+     * The hiring detail of one order for one period, before anything is saved. The period starts
+     * on the first unbilled day; without {@code to} it runs to the end of that month, or to today
+     * if that comes first. {@code from} may be sent, but it must be that first unbilled day.
      */
     public BillPreviewResponse preview(String orderRef, LocalDate from, LocalDate to) {
         RentOrder order = findOrder(orderRef);
         Optional<Bill> last = billRepository.findFirstByRentOrderIdOrderByPeriodToDesc(order.getId());
         LocalDate nextFrom = nextFrom(order, last);
+        LocalDate today = today();
 
         LocalDate periodFrom = from != null ? from : nextFrom;
-        LocalDate periodTo = to != null ? to : periodFrom.with(TemporalAdjusters.lastDayOfMonth());
-        requireBillablePeriod(order, periodFrom, periodTo);
+        LocalDate periodTo = to != null ? to : earlier(periodFrom.with(TemporalAdjusters.lastDayOfMonth()), today);
+        requireBillablePeriod(order, last, periodFrom, periodTo);
 
         List<HiringCalculator.Group> groups = hiring(order, periodFrom, periodTo);
         List<BillHiringGroup> items = groups.stream().map(BillService::toGroup).toList();
@@ -127,7 +132,9 @@ public class BillService extends BaseService {
     public BillResponse create(BillCreateRequest request) {
         RentOrder order = findOrder(request.orderRef());
         rentOrderRepository.lockById(order.getId());
-        requireBillablePeriod(order, request.periodFrom(), request.periodTo());
+        // read after the lock, so a bill saved a moment ago by someone else is seen
+        requireBillablePeriod(order, billRepository.findFirstByRentOrderIdOrderByPeriodToDesc(order.getId()),
+                request.periodFrom(), request.periodTo());
 
         List<HiringCalculator.Group> groups = hiring(order, request.periodFrom(), request.periodTo());
         if (groups.isEmpty()) {
@@ -177,11 +184,22 @@ public class BillService extends BaseService {
     }
 
     /**
-     * Deletes a bill. Its days become free to bill again.
+     * Deletes the last bill of an order. Its days become free to bill again; an earlier bill is
+     * refused, as it would leave a gap.
      */
     @Transactional
     public void delete(String ref) {
         Bill bill = findBill(ref);
+        RentOrder order = bill.getRentOrder();
+        rentOrderRepository.lockById(order.getId());
+        // bills follow on day after day, so taking one out of the middle would leave a gap that
+        // could never be billed again
+        Bill last = billRepository.findFirstByRentOrderIdOrderByPeriodToDesc(order.getId()).orElseThrow();
+        if (!last.getId().equals(bill.getId())) {
+            throw new BadRequestException("Only the last bill of " + order.getOrderNo() + " can be deleted, which is "
+                    + last.getBillNo() + " (" + last.getPeriodFrom() + " to " + last.getPeriodTo() + "); delete "
+                    + last.getBillNo() + " first, then " + bill.getBillNo());
+        }
         auditService.recordDelete(RESOURCE, bill.getUid(), bill.getBillNo());
         billRepository.delete(bill);
         log.info("Bill deleted: billNo={}, orderNo={}, period={}..{}", bill.getBillNo(),
@@ -207,25 +225,45 @@ public class BillService extends BaseService {
         }
     }
 
-    private void requireBillablePeriod(RentOrder order, LocalDate from, LocalDate to) {
+    /**
+     * An order is billed day after day with nothing left out and nothing billed twice: its first
+     * bill starts on the order date, every later one on the day after the last one ends. And only
+     * days that have come are billed: the period ends today at the latest.
+     */
+    private void requireBillablePeriod(RentOrder order, Optional<Bill> last, LocalDate from, LocalDate to) {
+        LocalDate nextFrom = nextFrom(order, last);
+        LocalDate today = today();
+        String billedSoFar = last.map(b -> order.getOrderNo() + " is billed up to " + b.getPeriodTo() + " on "
+                + b.getBillNo()).orElse(order.getOrderNo() + " has no bill yet and was ordered on " + order.getOrderDate());
+
+        if (nextFrom.isAfter(today)) {
+            throw new BadRequestException("Nothing to bill yet: " + billedSoFar + ", and today is " + today);
+        }
+        if (!from.equals(nextFrom)) {
+            throw new BadRequestException(billedSoFar + ", so its next bill must start on " + nextFrom
+                    + (from.isAfter(nextFrom)
+                    ? "; starting on " + from + " would leave " + nextFrom + " to " + from.minusDays(1) + " unbilled"
+                    : "; starting on " + from + " would bill days twice"));
+        }
         if (to.isBefore(from)) {
             throw new BadRequestException("periodTo " + to + " is before periodFrom " + from);
         }
-        if (from.isBefore(order.getOrderDate())) {
-            throw new BadRequestException("periodFrom " + from + " is before the order date "
-                    + order.getOrderDate() + " of " + order.getOrderNo());
+        if (to.isAfter(today)) {
+            throw new BadRequestException("periodTo " + to + " is in the future; a bill can run to today, "
+                    + today + ", at the latest");
         }
         if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_PERIOD_DAYS) {
             throw new BadRequestException("A billing period cannot be longer than " + MAX_PERIOD_DAYS + " days");
         }
-        List<Bill> clashing = billRepository.findOverlapping(order.getId(), from, to);
-        if (!clashing.isEmpty()) {
-            Bill first = clashing.getFirst();
-            LocalDate next = nextFrom(order, billRepository.findFirstByRentOrderIdOrderByPeriodToDesc(order.getId()));
-            throw new BadRequestException(first.getBillNo() + " already bills " + order.getOrderNo() + " from "
-                    + first.getPeriodFrom() + " to " + first.getPeriodTo()
-                    + ", so these days cannot be billed again; the next bill can start from " + next);
-        }
+    }
+
+    // today where the business is: the server runs in UTC, which is still yesterday until 05:30 IST
+    private static LocalDate today() {
+        return LocalDate.now(BUSINESS_ZONE);
+    }
+
+    private static LocalDate earlier(LocalDate a, LocalDate b) {
+        return a.isBefore(b) ? a : b;
     }
 
     // the day after the last bill ends, or the order date before the first bill
@@ -430,7 +468,8 @@ public class BillService extends BaseService {
         RentOrder order = b.getRentOrder();
         return new BillSummaryResponse(b.getBillNo(), b.getUid(), order.getOrderNo(), order.getUid(),
                 b.getCustomerName(), b.getPeriodFrom(), b.getPeriodTo(), b.getRentalCharges(), b.getDiscountAmount(),
-                b.getOtherExpensesTotal(), b.getGstAmount(), b.getBillTotal(), b.getCreatedDate().orElse(null),
+                b.getOtherExpensesTotal(), b.getGstPercent(), b.getGstAmount(), b.getBillTotal(),
+                b.getCreatedDate().orElse(null),
                 b.getCreatedBy().map(UserMaster::getUsername).orElse(null));
     }
 }

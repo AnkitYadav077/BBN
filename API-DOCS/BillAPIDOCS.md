@@ -58,24 +58,30 @@ bill total       = taxable amount + GST amount + other expenses
 
 GST is on the rent after discount; other expenses are added after GST and carry no GST. Every amount is rounded to paise. Example: rental 5,425.00, 7% discount 379.75, taxable 5,045.25, 87% GST 4,389.37, no expenses: bill total **9,434.62**.
 
-### Billing periods never overlap
+### Billing periods: one after another, up to today
 
-An order's bills never share a day. Once SR-1 is billed from 1 Dec to 31 Dec, a bill from 20 Dec to 10 Jan is refused (`400`), naming the bill it clashes with and the first free day. The next bill can start on 1 Jan or later.
+An order is billed day after day, with no day left out and no day billed twice:
 
-- `lastBilledTo` is the last day billed on the order (the furthest `periodTo` of its bills), `null` before the first bill. `nextFrom` is the day after it, or the order date before the first bill. Both are in the order dropdown and in the preview, so the screen can default the next period.
-- A gap is allowed: after billing up to 31 Dec, a bill from 5 Jan is accepted, and 1 to 4 Jan stay unbilled.
-- Deleting a bill frees its days: they can be billed again, by a new bill with a new number.
-- While a bill is being saved its order is locked, so two people billing the same order at once cannot both bill the same days.
+- The **first bill** starts on the order's `orderDate`.
+- **Every next bill** starts on the day after the last bill ends. Billed 1 Nov to 20 Nov, the next bill must start on **21 Nov**:
+  - 21 Nov to 1 Dec: accepted.
+  - 24 Nov to 1 Dec: refused (`400`), because 21 to 23 Nov would be left unbilled: `SR-1 is billed up to 2026-11-20 on BL-1, so its next bill must start on 2026-11-21; starting on 2026-11-24 would leave 2026-11-21 to 2026-11-23 unbilled`.
+  - 15 Nov to 1 Dec: refused (`400`), because 15 to 20 Nov would be billed twice.
+- **No future days.** `periodTo` can be today at the latest. On 1 Dec, 21 Nov to 10 Dec is refused: `periodTo 2026-12-10 is in the future; a bill can run to today, 2026-12-01, at the latest`. "Today" is the date in India (IST), whatever the server's clock says.
+- Once an order is billed up to today, there is nothing to bill until tomorrow: the preview and a new bill both say `Nothing to bill yet` (`400`).
+- `lastBilledTo` is the last day billed on the order, `null` before the first bill. `nextFrom` is the day after it, or the order date before the first bill. Both are in the order dropdown and in the preview: the screen should fix the period's start at `nextFrom` and only let the end be picked, up to today.
+- **Only the last bill of an order can be deleted.** Deleting an earlier one would leave a gap that could never be billed again, so it is refused (`400`), naming the last bill to delete first. Deleting the last bill frees its days, and the next bill starts at its `periodFrom` again.
+- While a bill is being saved or deleted its order is locked, so two people billing the same order at once cannot both bill the same days.
 
 ### A billed period is closed
 
 Once a bill covers some days of an order, no delivery or return challan of that order can be dated on those days: `POST /api/v1/goods-outwards` and `POST /api/v1/goods-inwards` refuse it with `400`, e.g. `returnDate 2026-12-15 falls in BL-2, which already bills SR-1 from 2026-12-01 to 2026-12-31; delete BL-2 first, or date the challan outside that period`. A saved bill therefore always matches its challans.
 
-This also holds for a bill made in advance: billing SR-1 for December on 30 November closes December to its challans until that bill is deleted. Challans dated in a gap between bills, or after the last bill, are accepted. The challan and the bill take the same lock on the order, so they cannot slip past each other.
+Challans dated after the order's last bill are accepted. The challan and the bill take the same lock on the order, so they cannot slip past each other.
 
 ### What else a bill checks
 
-- `periodTo` cannot be before `periodFrom`, `periodFrom` cannot be before the order's `orderDate`, and a period can be at most 366 days long (`400`).
+- `periodTo` cannot be before `periodFrom`, and a period can be at most 366 days long (`400`).
 - A period in which nothing was with the customer cannot be billed (`400`). The preview shows it with no rows.
 - `discountType` and `discountValue` go together: a value without a type, or a type without a value, is refused (`400`). A `PERCENT` discount is 0 to 100; an `AMOUNT` discount cannot be more than the rental charges.
 - `gstPercent` is 0 to 100; left out, it is `0`.
@@ -148,10 +154,10 @@ GET /api/v1/bills/orders/{ref}?from=2026-12-01&to=2026-12-31
 
 | Parameter | Required | Rules |
 |---|---|---|
-| `from` | No | `yyyy-MM-dd`. Left out: the order's `nextFrom` |
-| `to` | No | `yyyy-MM-dd`. Left out: the last day of `from`'s month |
+| `from` | No | `yyyy-MM-dd`. Left out: the order's `nextFrom`. If sent, it must be `nextFrom` |
+| `to` | No | `yyyy-MM-dd`, today at the latest. Left out: the last day of `from`'s month, or today if that comes first |
 
-Without either, the preview is the next period due: from the first unbilled day to the end of that month. The period is checked exactly as when saving (overlap, order date, length), so a clash shows up here already. Nothing is saved.
+Without either, the preview is the next period due: from the first unbilled day to the end of that month, or to today if the month is not over. The period is checked exactly as when saving (start at `nextFrom`, not in the future, length), so a wrong period shows up here already. Nothing is saved.
 
 **Success: `200 OK`**
 
@@ -209,7 +215,7 @@ Without either, the preview is the next period due: from the first unbilled day 
 | `items[].rows[].remarks` / `returnQty` | `Returned IN-n` and the qty, on a row that ended with a return; `null` on a row still out |
 | `rentalCharges` | Sum of every row; discount, GST and expenses are added when saving |
 
-**Errors:** `400` bad period or overlap, `400` `from`/`to` not a date, `404` order not found.
+**Errors:** `400` period not starting at `nextFrom`, ending in the future, or nothing to bill yet; `400` `from`/`to` not a date; `404` order not found.
 
 ---
 
@@ -237,7 +243,7 @@ POST /api/v1/bills
 | Field | Required | Rules |
 |---|---|---|
 | `orderRef` | Yes | `SR-1` or the order's `uid` |
-| `periodFrom`, `periodTo` | Yes | `yyyy-MM-dd`, both days included. See [Billing periods never overlap](#billing-periods-never-overlap) |
+| `periodFrom`, `periodTo` | Yes | `yyyy-MM-dd`, both days included. See [Billing periods](#billing-periods-one-after-another-up-to-today) |
 | `discountType` | No | `PERCENT` or `AMOUNT`. Leave it and `discountValue` out for no discount |
 | `discountValue` | With `discountType` | 0 or more, 2 decimals. `PERCENT`: up to 100. `AMOUNT`: up to the rental charges |
 | `gstPercent` | No | 0 to 100, 2 decimals. Left out: `0` |
@@ -252,8 +258,8 @@ The hiring rows are worked out again on the server at the moment of saving; they
 | Status | When |
 |---|---|
 | 400 | Validation failed (missing field, negative amount, GST over 100, …) |
-| 400 | `periodTo` before `periodFrom`, `periodFrom` before the order date, period over 366 days |
-| 400 | The period overlaps a bill of the same order: `BL-1 already bills SR-1 from 2026-12-01 to 2026-12-31, so these days cannot be billed again; the next bill can start from 2027-01-01` |
+| 400 | `periodFrom` is not the order's `nextFrom`: it would leave days unbilled or bill days twice (see [Billing periods](#billing-periods-one-after-another-up-to-today)) |
+| 400 | `periodTo` is after today, or before `periodFrom`; period over 366 days; nothing to bill yet |
 | 400 | Nothing was with the customer in the period |
 | 400 | `discountType` without `discountValue` or the other way round; a `PERCENT` over 100; an `AMOUNT` over the rental charges |
 | 404 | Order not found |
@@ -327,6 +333,7 @@ Every bill, newest first; with `orderRef`, only that order's.
     "rentalCharges": 735.00,
     "discountAmount": 0.00,
     "otherExpensesTotal": 0.00,
+    "gstPercent": 0.00,
     "gstAmount": 0.00,
     "billTotal": 735.00,
     "createdDate": "2026-11-30T11:07:42",
@@ -359,7 +366,7 @@ GET /api/v1/bills/{ref}
 DELETE /api/v1/bills/{ref}
 ```
 
-Deletes the bill with its rows and expenses. Its days become free to bill again. The bill number is not reused.
+Deletes the bill with its rows and expenses. Only the **last** bill of an order can be deleted; its days become free to bill again. The bill number is not reused.
 
 **Success: `200 OK`**
 
@@ -367,7 +374,7 @@ Deletes the bill with its rows and expenses. Its days become free to bill again.
 { "status": 200, "message": "Bill BL-1 deleted successfully", "timestamp": "2026-12-01T10:15:00" }
 ```
 
-**Errors:** `404` bill not found.
+**Errors:** `400` not the order's last bill (`Only the last bill of SR-1 can be deleted, which is BL-2 (...); delete BL-2 first, then BL-1`), `404` bill not found.
 
 ---
 
