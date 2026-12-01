@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public record GoodsInwardResponse(
-        // e.g. "RC-1"; given by the server, unique
+        // e.g. "IN-1"; given by the server, unique
         String challanNo,
         String uid,
         String orderNo,

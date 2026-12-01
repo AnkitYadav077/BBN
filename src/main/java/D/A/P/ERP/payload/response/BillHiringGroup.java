@@ -31,7 +31,7 @@ public record BillHiringGroup(
             int hiringDays,
             BigDecimal perDayRent,
             BigDecimal rentalCharges,
-            // "Returned RC-1", or null while the goods are still out
+            // "Returned IN-1", or null while the goods are still out
             String remarks,
             BigDecimal returnQty
     ) {

@@ -55,7 +55,7 @@ public class GoodsInwardController {
         return ResponseEntity.ok(goodsInwardService.getAll(orderRef));
     }
 
-    // {ref} is RC-1 or the return challan's uid
+    // {ref} is IN-1 or the return challan's uid
     @GetMapping("/{ref}")
     public ResponseEntity<GoodsInwardResponse> get(@PathVariable String ref) {
         return ResponseEntity.ok(goodsInwardService.get(ref));

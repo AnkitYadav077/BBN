@@ -23,7 +23,7 @@ import java.util.List;
  * One return challan: goods coming back from the customer against a rent order. Returning moves
  * the quantity out of in use, so in stock and available go back up.
  * <p>
- * The challan number is {@link #CHALLAN_PREFIX} plus the id, e.g. RC-1, written onto the row in the
+ * The challan number is {@link #CHALLAN_PREFIX} plus the id, e.g. IN-1, written onto the row in the
  * same transaction as the insert and kept unique by the database.
  */
 @Entity
@@ -33,7 +33,7 @@ import java.util.List;
 @NoArgsConstructor
 public class GoodsInward extends BaseEntity {
 
-    public static final String CHALLAN_PREFIX = "RC-";
+    public static final String CHALLAN_PREFIX = "IN-";
 
     // null only for the moment between the insert and the number being written
     @Column(unique = true, length = 30)

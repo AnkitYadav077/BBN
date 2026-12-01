@@ -180,7 +180,7 @@ public class GoodsInwardService extends BaseService {
     }
 
     /**
-     * One return challan, by its uid or its number, e.g. "RC-1".
+     * One return challan, by its uid or its number, e.g. "IN-1".
      */
     public GoodsInwardResponse get(String ref) {
         GoodsInward challan = ref.toUpperCase(Locale.ROOT).startsWith(GoodsInward.CHALLAN_PREFIX)

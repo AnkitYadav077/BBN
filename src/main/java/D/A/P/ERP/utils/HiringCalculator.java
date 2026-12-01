@@ -25,7 +25,7 @@ import java.util.Map;
  * the order they went out. Inside the period each lot then gives:
  * <ul>
  *   <li>one row per return that falls in the period: from the later of the challan date and the
- *       period start, to the return date, marked "Returned RC-n" with the return qty</li>
+ *       period start, to the return date, marked "Returned IN-n" with the return qty</li>
  *   <li>one row for whatever is still out at the end of the period, to the period's last day</li>
  * </ul>
  * A return before the period starts has already ended that quantity's hire, so it gives no row;

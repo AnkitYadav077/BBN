@@ -17,7 +17,7 @@ Goods go out on delivery challans (see [GoodsOutwardAPIDOCS.md](GoodsOutwardAPID
 |---|---|---|
 | 1. Fill the order dropdown | `GET /api/v1/goods-inwards/pending-orders` | Just `id`, `uid` and `orderNo` (`SR-3`) of every order with material still out with the customer |
 | 2. An order is picked | `GET /api/v1/goods-inwards/orders/{ref}` | The lines that went out: `lineUid`, item, size, `totalOut`, `returnedEarlier`, `withCustomer`, and the three footer totals |
-| 3. Create return challan | `POST /api/v1/goods-inwards` | `orderRef`, `returnDate`, `vehicleNo`, `remarks` and `items: [{lineUid, qty}]` — `qty` is "Return qty". Returns `201` with the return challan and its new `challanNo` (`RC-1`) |
+| 3. Create return challan | `POST /api/v1/goods-inwards` | `orderRef`, `returnDate`, `vehicleNo`, `remarks` and `items: [{lineUid, qty}]` — `qty` is "Return qty". Returns `201` with the return challan and its new `challanNo` (`IN-1`) |
 | 4. Look back | `GET /api/v1/goods-inwards` (`?orderRef=SR-3` for one order), `GET /api/v1/goods-inwards/{ref}` | Return challans, newest first, or one return challan |
 
 **Still out** and the footer's **Returning now** are not sent or returned: the screen works them out — Still out is `withCustomer − return qty` per line, Returning now is the sum of the return qty typed.
@@ -35,7 +35,7 @@ Goods go out on delivery challans (see [GoodsOutwardAPIDOCS.md](GoodsOutwardAPID
 - `returnDate` cannot fall in a period the order has already been billed for (`400`), naming the bill: it would make that bill wrong. Delete the bill first, or date the return outside it (see [BillAPIDOCS.md](BillAPIDOCS.md#a-billed-period-is-closed)).
 - `vehicleNo` is cleaned up as on a delivery challan: spaces at the ends removed, runs of spaces inside made one, and upper-cased — `hr 06  cd 5678` is saved as `HR 06 CD 5678`. A blank `vehicleNo` or `remarks` is saved as `null`; `remarks` is saved with the spaces at the ends removed.
 
-**The challan number.** Every return challan gets `RC-` followed by its database number, for example `RC-1`. It is given by the server when the return challan is saved and is **never sent**. The database keeps it unique. Return challan numbers are separate from delivery challan numbers (`CH-1`) and run across all orders.
+**The challan number.** Every return challan gets `IN-` followed by its database number, for example `IN-1`. It is given by the server when the return challan is saved and is **never sent**. The database keeps it unique. Return challan numbers are separate from delivery challan numbers (`OUT-1`) and run across all orders.
 
 **Two challans at once.** While a return challan is being made, its order is locked — the same lock a delivery challan and the approval of a change to the order take. A second challan for the same order waits for the first to finish and then sees what it did, so two return challans together can never bring back more than is out.
 
@@ -50,25 +50,25 @@ Goods go out on delivery challans (see [GoodsOutwardAPIDOCS.md](GoodsOutwardAPID
 | `inStock` | `totalQty − inUse` | Goes **up** by what comes back |
 | `available` | `inStock − reserved` | Goes **up** by what comes back |
 
-**Worked example** — a road mat with a total of 100 and one order on it, `SR-3` for 40, which has all gone out (`CH-1` 25 + `CH-2` 15):
+**Worked example** — a road mat with a total of 100 and one order on it, `SR-3` for 40, which has all gone out (`OUT-1` 25 + `OUT-2` 15):
 
 | Step | `totalQty` | `inStock` | `reserved` | `available` | `inUse` |
 |---|---|---|---|---|---|
 | All 40 on `SR-3` sent out | 100 | 60 | 0 | 60 | 40 |
-| `RC-1` brings 15 back | 100 | 75 | 0 | 75 | 25 |
-| `RC-2` brings the other 25 back | 100 | 100 | 0 | 100 | 0 |
+| `IN-1` brings 15 back | 100 | 75 | 0 | 75 | 25 |
+| `IN-2` brings the other 25 back | 100 | 100 | 0 | 100 | 0 |
 
 With a second order still reserving some (for example `SR-4`'s 10 in the [Goods Outward example](GoodsOutwardAPIDOCS.md#how-it-works)), `reserved` stays at 10 throughout and `available` is 10 lower at every step.
 
 **Effect on rent orders.** Returns change nothing on the order. A change to the order still cannot cut a line below what was **sent** on delivery challans, even if some of it has come back, and an order with any delivery challan still cannot be deleted (see [RentOrderRequestAPIDOCS.md](RentOrderRequestAPIDOCS.md#goods-already-sent-out)). The order's `returnDate` is not filled in by a return challan; set it with a change request.
 
-Every return challan made is written to the audit log with `entityType` `Goods inward` and the challan number (`RC-1`) as `entityName` — see [Audit log](#audit-log).
+Every return challan made is written to the audit log with `entityType` `Goods inward` and the challan number (`IN-1`) as `entityName` — see [Audit log](#audit-log).
 
 ## Identifiers
 
 | Field | Type | Example | Used by |
 |---|---|---|---|
-| `challanNo` | String | `"RC-1"` | The return challan number. Can be used as `{ref}` |
+| `challanNo` | String | `"IN-1"` | The return challan number. Can be used as `{ref}` |
 | `uid` | String (ULID, 26 chars) | `01K6J4C6D8E0F2G4H6J8K0M2NP` | The return challan's uid. Can be used as `{ref}` |
 | `orderNo` / `orderUid` | String | `"SR-3"` / `01K6G1A2B3C4D5E6F7G8H9J0KM` | The rent order. Either can be sent as `orderRef` or used in `/orders/{ref}` |
 | `lineUid` | String (ULID, 26 chars) | `01K6G1A3C5D7E9F1G3H5J7K9MN` | A rent order line (`items[].uid` of the rent order). Sent as `items[].lineUid` on a return challan |
@@ -78,7 +78,7 @@ All are generated by the server.
 
 **`{ref}` for an order** (`/orders/{ref}`, `orderRef`) takes the order number or the order's uid. The number is matched ignoring case (`SR-3`, `sr-3`). Something that starts with `SR-` but is not followed by a number above 0 (for example `SR-abc`) is looked up as a uid.
 
-**`{ref}` for a return challan** (`/{ref}`) takes the challan number or the uid. Anything that starts with `RC-` in any case (`RC-1`, `rc-1`) is looked up as a challan number; anything else as a uid, which must be sent exactly as returned.
+**`{ref}` for a return challan** (`/{ref}`) takes the challan number or the uid. Anything that starts with `IN-` in any case (`IN-1`, `rc-1`) is looked up as a challan number; anything else as a uid, which must be sent exactly as returned.
 
 ## Endpoints
 
@@ -98,7 +98,7 @@ Making, listing and reading return challans return them in this shape.
 
 ```json
 {
-  "challanNo": "RC-1",
+  "challanNo": "IN-1",
   "uid": "01K6J4C6D8E0F2G4H6J8K0M2NP",
   "orderNo": "SR-3",
   "orderUid": "01K6G1A2B3C4D5E6F7G8H9J0KM",
@@ -131,11 +131,11 @@ Making, listing and reading return challans return them in this shape.
 }
 ```
 
-`RC-1` brings back 15 of the 40 road mats and all 60 planks sent on `SR-3`: 15 + 60 = 75. The rug line was sent as `0`, so it is not on the return challan.
+`IN-1` brings back 15 of the 40 road mats and all 60 planks sent on `SR-3`: 15 + 60 = 75. The rug line was sent as `0`, so it is not on the return challan.
 
 | Field | Type | Description |
 |---|---|---|
-| `challanNo` | String | Return challan number, `RC-` plus the database number. Given by the server, unique |
+| `challanNo` | String | Return challan number, `IN-` plus the database number. Given by the server, unique |
 | `uid` | String | Unique public id of the return challan |
 | `orderNo` | String | The rent order the goods came back against, e.g. `SR-3` |
 | `orderUid` | String | `uid` of that order |
@@ -169,7 +169,7 @@ The order dropdown. Only `id`, `uid` and `orderNo` — the lines come from [Get 
 GET /api/v1/goods-inwards/pending-orders
 ```
 
-**Success: `200 OK`** — after `RC-1`:
+**Success: `200 OK`** — after `IN-1`:
 
 ```json
 [
@@ -187,7 +187,7 @@ GET /api/v1/goods-inwards/pending-orders
 | `uid` | String | `uid` of the order |
 | `orderNo` | String | Order number, e.g. `SR-3` — show this in the dropdown |
 
-Only `SR-3` has had anything sent, and 25 road mats and 5 rugs of it are still with the customer. After `RC-2` brings those back, the list is `[]`.
+Only `SR-3` has had anything sent, and 25 road mats and 5 rugs of it are still with the customer. After `IN-2` brings those back, the list is `[]`.
 
 The list is worked out from order totals: an order is listed while the sum sent on its delivery challans is more than the sum back on its return challans. Since no line can bring back more than it sent, that is the same as "at least one line has something with the customer". It does not look at the order's `returnDate`.
 
@@ -212,7 +212,7 @@ GET /api/v1/goods-inwards/orders/SR-3
 GET /api/v1/goods-inwards/orders/01K6G1A2B3C4D5E6F7G8H9J0KM
 ```
 
-**Success: `200 OK`** — `SR-3` after `RC-1`:
+**Success: `200 OK`** — `SR-3` after `IN-1`:
 
 ```json
 {
@@ -342,7 +342,7 @@ There is no `challanNo` to send; the server gives it.
 
 ```json
 {
-  "challanNo": "RC-1",
+  "challanNo": "IN-1",
   "uid": "01K6J4C6D8E0F2G4H6J8K0M2NP",
   "orderNo": "SR-3",
   "orderUid": "01K6G1A2B3C4D5E6F7G8H9J0KM",
@@ -377,7 +377,7 @@ There is no `challanNo` to send; the server gives it.
 
 The rug line was sent as `0` and is skipped. Afterwards the road mat's `inUse` is 25 and its `inStock` and `available` are each 15 higher (see the [worked example](#how-it-works)).
 
-The next return challan on `SR-3`, `RC-2` on 2026-12-03, brings back the rest — 25 road mats and 5 rugs:
+The next return challan on `SR-3`, `IN-2` on 2026-12-03, brings back the rest — 25 road mats and 5 rugs:
 
 ```json
 {
@@ -391,7 +391,7 @@ The next return challan on `SR-3`, `RC-2` on 2026-12-03, brings back the rest �
 }
 ```
 
-It returns `RC-2` with `totalQty` 30. Every line of `SR-3` now has `withCustomer` `0`, so `SR-3` leaves the [pending orders](#1-get-orders-with-material-out).
+It returns `IN-2` with `totalQty` 30. Every line of `SR-3` now has `withCustomer` `0`, so `SR-3` leaves the [pending orders](#1-get-orders-with-material-out).
 
 **Errors**
 
@@ -433,7 +433,7 @@ GET /api/v1/goods-inwards?orderRef=SR-3
 ```json
 [
   {
-    "challanNo": "RC-2",
+    "challanNo": "IN-2",
     "uid": "01K6J5D7E9F1G3H5J7K9M1N3PQ",
     "orderNo": "SR-3",
     "orderUid": "01K6G1A2B3C4D5E6F7G8H9J0KM",
@@ -465,7 +465,7 @@ GET /api/v1/goods-inwards?orderRef=SR-3
     "createdDate": "2026-12-03T11:45:00"
   },
   {
-    "challanNo": "RC-1",
+    "challanNo": "IN-1",
     "uid": "01K6J4C6D8E0F2G4H6J8K0M2NP",
     "orderNo": "SR-3",
     "orderUid": "01K6G1A2B3C4D5E6F7G8H9J0KM",
@@ -517,7 +517,7 @@ Returns `[]` when there are no return challans, or the order has none.
 **Request** - by challan number or by uid
 
 ```
-GET /api/v1/goods-inwards/RC-1
+GET /api/v1/goods-inwards/IN-1
 GET /api/v1/goods-inwards/rc-1
 GET /api/v1/goods-inwards/01K6J4C6D8E0F2G4H6J8K0M2NP
 ```
@@ -529,16 +529,16 @@ GET /api/v1/goods-inwards/01K6J4C6D8E0F2G4H6J8K0M2NP
 | Status | When | `message` |
 |---|---|---|
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
-| 404 | No return challan with this number (anything starting with `RC-`) | `Goods inward not found with challanNo: RC-99` |
+| 404 | No return challan with this number (anything starting with `IN-`) | `Goods inward not found with challanNo: IN-99` |
 | 404 | No return challan with this uid | `Goods inward not found with uid: NOPE123` |
 
-The message repeats `{ref}` exactly as you sent it. Something that starts with `RC-` but is not a real number (for example `RC-abc`) is still looked up as a challan number, so it gives `Goods inward not found with challanNo: RC-abc`. A delivery challan number such as `CH-1` is looked up as a uid here and gives `Goods inward not found with uid: CH-1`.
+The message repeats `{ref}` exactly as you sent it. Something that starts with `IN-` but is not a real number (for example `IN-abc`) is still looked up as a challan number, so it gives `Goods inward not found with challanNo: IN-abc`. A delivery challan number such as `OUT-1` is looked up as a uid here and gives `Goods inward not found with uid: OUT-1`.
 
 ---
 
 ## Audit log
 
-Every entry has `entityType` `Goods inward`, the return challan's `uid` as `entityUid` and its challan number (`RC-1`) as `entityName`. The user shown is whoever made the return challan.
+Every entry has `entityType` `Goods inward`, the return challan's `uid` as `entityUid` and its challan number (`IN-1`) as `entityName`. The user shown is whoever made the return challan.
 
 | Call | `action` | `changes` |
 |---|---|---|

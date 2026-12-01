@@ -24,8 +24,8 @@ The hiring detail is worked out from the order's delivery challans (see [GoodsOu
 
 Every quantity sent on a delivery challan is billed from the day it went out until the day it came back, or until the end of the period if it is still out.
 
-- **One row per challan line.** A line sent on `CH-1` and again on `CH-2` gives two rows, each with its own challan no., challan date and qty.
-- **Returns come off the oldest challan first.** 2 ladders out on `CH-1` and 10 on `CH-2`, then 2 back on `RC-1`: the `CH-1` row ends on the return date with **Remarks** `Returned RC-1` and **Return qty** `2`. A return bigger than one challan's qty runs on into the next challan, giving a row on each.
+- **One row per challan line.** A line sent on `OUT-1` and again on `OUT-2` gives two rows, each with its own challan no., challan date and qty.
+- **Returns come off the oldest challan first.** 2 ladders out on `OUT-1` and 10 on `OUT-2`, then 2 back on `IN-1`: the `OUT-1` row ends on the return date with **Remarks** `Returned IN-1` and **Return qty** `2`. A return bigger than one challan's qty runs on into the next challan, giving a row on each.
 - **What is still out** at the end of the period gets a row to the period's last day, with Remarks and Return qty empty.
 - **From date** is the challan date, or the period's first day if the goods went out earlier. **To date** is the return date, or the period's last day.
 - **Hiring day** counts both ends: out on 28 Nov and back on 28 Nov is `1`; out on 28 Nov and still out on 30 Nov is `3`.
@@ -33,16 +33,16 @@ Every quantity sent on a delivery challan is billed from the day it went out unt
 - A return before the period starts gives no row: that quantity was already back. A return after the period ends does not count yet: the quantity is still out for this period. A challan dated after the period gives nothing.
 - Rows of one order line share a **Sr. no.** and end in a **Total** of qty, rental charges and return qty. Lines with nothing out in the period are left out, and the Sr. no. counts only the lines shown.
 
-**Example: BL-1, SR-1, 28 Nov to 30 Nov 2026.** CH-1 on 28 Nov sent U Jack 10, Adjustable Base Plate 10, Ladder 2, Base Plate 5; CH-2 on 29 Nov sent Ladder 10, Base Plate 15; RC-1 and RC-2 on 28 Nov brought back Ladder 2 and Base Plate 5.
+**Example: BL-1, SR-1, 28 Nov to 30 Nov 2026.** OUT-1 on 28 Nov sent U Jack 10, Adjustable Base Plate 10, Ladder 2, Base Plate 5; OUT-2 on 29 Nov sent Ladder 10, Base Plate 15; IN-1 and IN-2 on 28 Nov brought back Ladder 2 and Base Plate 5.
 
 | Sr. | Material | Rate | Challan | Qty | From | To | Days | Per day | Rental | Remarks | Return |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | ADJUSTABLE U JACK | 10.00 | CH-1 28 Nov | 10 | 28 Nov | 30 Nov | 3 | 100.00 | 300.00 | | |
-| 2 | ADJUSTABLE BASE PLATE | 5.00 | CH-1 28 Nov | 10 | 28 Nov | 30 Nov | 3 | 50.00 | 150.00 | | |
-| 3 | ALUMINIUM LADDER | 5.00 | CH-1 28 Nov | 2 | 28 Nov | 28 Nov | 1 | 10.00 | 10.00 | Returned RC-1 | 2 |
-| | | | CH-2 29 Nov | 10 | 29 Nov | 30 Nov | 2 | 50.00 | 100.00 | | |
-| 4 | BASE PLATE | 5.00 | CH-1 28 Nov | 5 | 28 Nov | 28 Nov | 1 | 25.00 | 25.00 | Returned RC-2 | 5 |
-| | | | CH-2 29 Nov | 15 | 29 Nov | 30 Nov | 2 | 75.00 | 150.00 | | |
+| 1 | ADJUSTABLE U JACK | 10.00 | OUT-1 28 Nov | 10 | 28 Nov | 30 Nov | 3 | 100.00 | 300.00 | | |
+| 2 | ADJUSTABLE BASE PLATE | 5.00 | OUT-1 28 Nov | 10 | 28 Nov | 30 Nov | 3 | 50.00 | 150.00 | | |
+| 3 | ALUMINIUM LADDER | 5.00 | OUT-1 28 Nov | 2 | 28 Nov | 28 Nov | 1 | 10.00 | 10.00 | Returned IN-1 | 2 |
+| | | | OUT-2 29 Nov | 10 | 29 Nov | 30 Nov | 2 | 50.00 | 100.00 | | |
+| 4 | BASE PLATE | 5.00 | OUT-1 28 Nov | 5 | 28 Nov | 28 Nov | 1 | 25.00 | 25.00 | Returned IN-2 | 5 |
+| | | | OUT-2 29 Nov | 15 | 29 Nov | 30 Nov | 2 | 75.00 | 150.00 | | |
 
 Rental charges: **735.00**.
 
@@ -180,7 +180,7 @@ Without either, the preview is the next period due: from the first unbilled day 
       "rate": 5.00,
       "rows": [
         {
-          "challanNo": "CH-2",
+          "challanNo": "OUT-2",
           "challanDate": "2026-11-29",
           "qty": 10.000,
           "fromDate": "2026-12-01",
@@ -206,7 +206,7 @@ Without either, the preview is the next period due: from the first unbilled day 
 | `lastBill` | The order's bill that reaches furthest; `null` before its first bill |
 | `nextFrom` | The first day still to bill |
 | `items[]` | One per order line with something out in the period; the bill's Sr. no. rows |
-| `items[].rows[].remarks` / `returnQty` | `Returned RC-n` and the qty, on a row that ended with a return; `null` on a row still out |
+| `items[].rows[].remarks` / `returnQty` | `Returned IN-n` and the qty, on a row that ended with a return; `null` on a row still out |
 | `rentalCharges` | Sum of every row; discount, GST and expenses are added when saving |
 
 **Errors:** `400` bad period or overlap, `400` `from`/`to` not a date, `404` order not found.

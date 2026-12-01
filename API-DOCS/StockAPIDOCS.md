@@ -62,11 +62,11 @@ Every create, total change and delete is written to the audit log with `entityTy
 | Stock entered with a total of 100 | 100 | 0 | 100 | 0 | 100 |
 | An order of 40 approved (`SR-3`) | 100 | 0 | 100 | 40 | 60 |
 | A second order of 10 approved (`SR-4`) | 100 | 0 | 100 | 50 | 50 |
-| Challan `CH-1` sends 25 of the 40 on `SR-3` | 100 | 25 | 75 | 25 | 50 |
-| Challan `CH-2` sends 15 more on `SR-3` | 100 | 40 | 60 | 10 | 50 |
+| Challan `OUT-1` sends 25 of the 40 on `SR-3` | 100 | 25 | 75 | 25 | 50 |
+| Challan `OUT-2` sends 15 more on `SR-3` | 100 | 40 | 60 | 10 | 50 |
 | Total changed to 120 | 120 | 40 | 80 | 10 | 70 |
-| Return challan `RC-1` brings 15 back on `SR-3` | 120 | 25 | 95 | 10 | 85 |
-| Return challan `RC-2` brings the other 25 back | 120 | 0 | 120 | 10 | 110 |
+| Return challan `IN-1` brings 15 back on `SR-3` | 120 | 25 | 95 | 10 | 85 |
+| Return challan `IN-2` brings the other 25 back | 120 | 0 | 120 | 10 | 110 |
 
 Approving an order only moves `reserved`; `inStock` stays 100 until the goods actually go out. Sending goods moves them from `reserved` to `inUse`, so `available` stays 50 through both challans. Goods coming back leave `inUse` and go back into `inStock` and `available`; `reserved` stays at `SR-4`'s 10. A third order of 60 at the third step would be refused: 50 is available, so the road would be short by 10. When the total was changed, it could not be set below 50 (`reserved` 10 + `inUse` 40); after both returns it could go down to 10. The challans themselves are in [GoodsOutwardAPIDOCS.md](GoodsOutwardAPIDOCS.md#how-it-works) and [GoodsInwardAPIDOCS.md](GoodsInwardAPIDOCS.md#how-it-works).
 

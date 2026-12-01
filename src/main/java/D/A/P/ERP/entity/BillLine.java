@@ -19,7 +19,7 @@ import java.time.LocalDate;
  * with the customer from one day to another inside the billing period.
  * <p>
  * A row ends either on the day the goods came back - then it names the return challan, says
- * "Returned RC-n" and carries the return qty - or on the last day of the period, when they are
+ * "Returned IN-n" and carries the return qty - or on the last day of the period, when they are
  * still out. Rows of one order line share a {@code srNo} and are printed together under it.
  * <p>
  * The links say where a row came from; the copied names, dates and amounts are what was billed,
@@ -102,7 +102,7 @@ public class BillLine extends BaseEntity {
     @JoinColumn(name = "goods_inward_id")
     private GoodsInward goodsInward;
 
-    // "Returned RC-1"; empty on a row whose goods are still out
+    // "Returned IN-1"; empty on a row whose goods are still out
     @Column(length = 100)
     private String remarks;
 
