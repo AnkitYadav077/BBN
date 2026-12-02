@@ -4,6 +4,8 @@ import D.A.P.ERP.entity.Bill;
 import D.A.P.ERP.entity.BillExpense;
 import D.A.P.ERP.entity.BillLine;
 import D.A.P.ERP.entity.CustomerMaster;
+import D.A.P.ERP.entity.GoodsInwardItem;
+import D.A.P.ERP.entity.GoodsOutwardItem;
 import D.A.P.ERP.entity.ItemMaster;
 import D.A.P.ERP.entity.RentOrder;
 import D.A.P.ERP.entity.RentOrderItem;
@@ -112,7 +114,10 @@ public class BillService extends BaseService {
         LocalDate periodTo = to != null ? to : earlier(periodFrom.with(TemporalAdjusters.lastDayOfMonth()), today);
         requireBillablePeriod(order, last, periodFrom, periodTo);
 
-        List<HiringCalculator.Group> groups = hiring(order, periodFrom, periodTo);
+        List<GoodsOutwardItem> sent = goodsOutwardItemRepository.findForBilling(order.getId());
+        List<GoodsInwardItem> back = goodsInwardItemRepository.findForBilling(order.getId());
+        List<HiringCalculator.Group> groups = HiringCalculator.calculate(order.getItems(), sent, back,
+                periodFrom, periodTo);
         List<BillHiringGroup> items = groups.stream().map(BillService::toGroup).toList();
         log.info("Bill preview: orderNo={}, period={}..{}, lines={}", order.getOrderNo(), periodFrom, periodTo,
                 items.size());
@@ -121,7 +126,28 @@ public class BillService extends BaseService {
                 order.getCustomer().getUid(), order.getOrderDate(),
                 last.map(b -> new BillPreviewResponse.LastBill(b.getBillNo(), b.getUid(), b.getPeriodFrom(),
                         b.getPeriodTo())).orElse(null),
-                nextFrom, periodFrom, periodTo, items, rentalCharges(groups));
+                nextFrom, periodFrom, periodTo, items, rentalCharges(groups), orderSummary(order, sent, back));
+    }
+
+    /**
+     * Every line of the order, ordered, sent and returned so far - counted from the challans
+     * already loaded for the hiring rows, so it costs no query of its own.
+     */
+    private static List<BillPreviewResponse.OrderLine> orderSummary(RentOrder order, List<GoodsOutwardItem> sent,
+                                                                    List<GoodsInwardItem> back) {
+        Map<Long, BigDecimal> out = new HashMap<>();
+        sent.forEach(s -> out.merge(s.getRentOrderItem().getId(), s.getQty(), BigDecimal::add));
+        Map<Long, BigDecimal> in = new HashMap<>();
+        back.forEach(b -> in.merge(b.getRentOrderItem().getId(), b.getQty(), BigDecimal::add));
+
+        return order.getItems().stream().map(line -> {
+            ItemMaster item = line.getItem();
+            BigDecimal outQty = out.getOrDefault(line.getId(), BigDecimal.ZERO);
+            BigDecimal inQty = in.getOrDefault(line.getId(), BigDecimal.ZERO);
+            return new BillPreviewResponse.OrderLine(line.getUid(), item.getItemName(), item.getUid(),
+                    item.getUnit() == null ? null : item.getUnit().getUnitName(), line.getQty(), outQty, inQty,
+                    outQty.subtract(inQty), line.getQty().subtract(outQty));
+        }).toList();
     }
 
     /**

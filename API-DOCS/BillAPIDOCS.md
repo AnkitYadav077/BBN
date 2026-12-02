@@ -203,7 +203,20 @@ Without either, the preview is the next period due: from the first unbilled day 
       "totalReturnQty": 0
     }
   ],
-  "rentalCharges": 1550.00
+  "rentalCharges": 1550.00,
+  "orderSummary": [
+    {
+      "lineUid": "01KB3Q9A1B2C3D4E5F6G7H8J9K",
+      "item": "ALUMINIUM LADDER",
+      "itemUid": "01KB3Q6T4R2E0W8Q6A4S2D0F8G",
+      "unit": "PCS.",
+      "orderQty": 12.000,
+      "outQty": 12.000,
+      "inQty": 2.000,
+      "withCustomer": 10.000,
+      "pendingToSend": 0.000
+    }
+  ]
 }
 ```
 
@@ -214,6 +227,14 @@ Without either, the preview is the next period due: from the first unbilled day 
 | `items[]` | One per order line with something out in the period; the bill's Sr. no. rows |
 | `items[].rows[].remarks` / `returnQty` | `Returned IN-n` and the qty, on a row that ended with a return; `null` on a row still out |
 | `rentalCharges` | Sum of every row; discount, GST and expenses are added when saving |
+| `orderSummary[]` | **Every** line of the order, item-wise, even one with nothing out in the period |
+| `orderSummary[].orderQty` | The qty on the order |
+| `orderSummary[].outQty` | Sent on delivery challans (`OUT-n`) so far |
+| `orderSummary[].inQty` | Back on return challans (`IN-n`) so far |
+| `orderSummary[].withCustomer` | `outQty − inQty`: still with the customer today |
+| `orderSummary[].pendingToSend` | `orderQty − outQty`: not sent yet |
+
+`orderSummary` counts **every challan of the order to date**, not only those inside the period: it is where the order stands now, shown beside the bill.
 
 **Errors:** `400` period not starting at `nextFrom`, ending in the future, or nothing to bill yet; `400` `from`/`to` not a date; `404` order not found.
 
