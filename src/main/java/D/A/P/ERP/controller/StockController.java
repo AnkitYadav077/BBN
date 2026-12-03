@@ -1,5 +1,7 @@
 package D.A.P.ERP.controller;
 
+import D.A.P.ERP.payload.request.BulkRequest;
+import D.A.P.ERP.payload.request.BulkUpdateItem;
 import D.A.P.ERP.payload.request.StockCreateRequest;
 import D.A.P.ERP.payload.request.StockFilter;
 import D.A.P.ERP.payload.request.StockUpdateRequest;
@@ -73,6 +75,13 @@ public class StockController {
     public ResponseEntity<StockResponse> updateTotal(@PathVariable String uid,
                                                      @Valid @RequestBody StockUpdateRequest request) {
         return ResponseEntity.ok(stockService.updateTotal(uid, request));
+    }
+
+    // bulk edit of totals: all rows saved or none; a bad row answers with its own error, prefixed "Row N: "
+    @PatchMapping("/bulk")
+    public ResponseEntity<List<StockResponse>> updateTotals(
+            @Valid @RequestBody BulkRequest<BulkUpdateItem<StockUpdateRequest>> request) {
+        return ResponseEntity.ok(stockService.updateTotals(request.items()));
     }
 
     @DeleteMapping("/{uid}")

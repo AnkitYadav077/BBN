@@ -7,6 +7,7 @@ import D.A.P.ERP.exception.BadRequestException;
 import D.A.P.ERP.exception.DuplicateResourceException;
 import D.A.P.ERP.exception.ResourceNotFoundException;
 import D.A.P.ERP.mapper.StockMapper;
+import D.A.P.ERP.payload.request.BulkUpdateItem;
 import D.A.P.ERP.payload.request.StockCreateRequest;
 import D.A.P.ERP.payload.request.StockFilter;
 import D.A.P.ERP.payload.request.StockUpdateRequest;
@@ -250,6 +251,18 @@ public class StockService extends BaseService {
                 oldTotal, saved.getTotalQty(), saved.getAvailable());
 
         return stockMapper.toResponse(saved);
+    }
+
+    /**
+     * Changes the totals of several stock rows at once, each exactly as {@link #updateTotal} would.
+     * One transaction: the first row that fails, e.g. a total below what is reserved and in use,
+     * rolls back every row before it.
+     */
+    @Transactional
+    public List<StockResponse> updateTotals(List<BulkUpdateItem<StockUpdateRequest>> rows) {
+        List<StockResponse> saved = Bulk.update(rows, this::updateTotal);
+        log.info("Stock bulk updated: count={}", saved.size());
+        return saved;
     }
 
     /**

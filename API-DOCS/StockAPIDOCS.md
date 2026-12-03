@@ -92,6 +92,7 @@ Approving an order only moves `reserved`; `inStock` stays 100 until the goods ac
 | 5 | GET | `/api/v1/stocks/item/{itemUid}` | Get the stock of one item, by the item's uid |
 | 6 | PATCH | `/api/v1/stocks/{uid}` | Change the total |
 | 7 | DELETE | `/api/v1/stocks/{uid}` | Delete stock (only if nothing is reserved or in use) |
+| 8 | PATCH | `/api/v1/stocks/bulk` | Change the totals of many stock rows at once |
 
 ---
 
@@ -592,6 +593,51 @@ DELETE /api/v1/stocks/01K6F2B4C6D8E0F2G4H6J8K0MP
 | 400 | Something is reserved or in use | `Cannot delete the stock of Durrie Floor Rug 10x14 because 10.000 is reserved and 0.000 is in use` |
 | 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
 | 404 | No stock with this uid | `Stock not found with uid: 01K6F2B4C6D8E0F2G4H6J8K0MP` |
+
+---
+
+## 8. Bulk change totals
+
+Changes the total of many stock rows in one request, for example after a stock count. Each row names a stock row by its `uid` and carries in `data` the same body that [change the total](#6-change-the-total) takes.
+
+- **1 to 500 rows** per request. An empty list, or more than 500 rows, returns `400 Validation failed`.
+- **Same rules as the single PATCH.** Every row goes through the very same change: the total cannot go below what is reserved plus what is in use, the figures are worked out again, and an audit log entry is written - one per row whose total actually changed. A row sent with its current total is accepted and changes nothing.
+- **All or nothing.** The whole request is one transaction. The first bad row stops it, and nothing from the rows before it is kept. Fix that row and send the whole request again.
+- **Row numbers.** A field that fails validation is reported in `errors` by its place in the list, counting from `0`: `items[2].data.totalQty` is the third row. Any other error is the one that row would get on its own, with the same status, and its message starts with the row number counting from `1`: `Row 3: The total of Base Plate cannot be 5: ...`.
+- The same `uid` twice in one request is refused (`400`, `Row 2: uid ... is sent more than once`).
+
+**Request**
+
+```
+PATCH /api/v1/stocks/bulk
+```
+
+```json
+{
+  "items": [
+    { "uid": "01K6F2B4C6D8E0F2G4H6J8K0MP", "data": { "totalQty": 150 } },
+    { "uid": "01K6F2C5D7E9F1G3H5J7K9M1NQ", "data": { "totalQty": 80 } }
+  ]
+}
+```
+
+| Field | Required | Rules |
+|---|---|---|
+| `items` | Yes | 1 to 500 rows |
+| `items[].uid` | Yes | The stock row's `uid` (not the item's) |
+| `items[].data.totalQty` | Yes | Same as [change the total](#6-change-the-total): 0 or more, up to 3 decimals, at least reserved + in use |
+
+**Success: `200 OK`** - returns the [stock objects](#stock-object-response) after the change, in the same order as `items`.
+
+**Errors**
+
+| Status | When | `message` |
+|---|---|---|
+| 400 | `items` missing, empty or more than 500 rows; a row without `uid` or `data`; a `totalQty` missing or invalid | `Validation failed` (details in `errors`, for example `"items[1].data.totalQty": "must be greater than or equal to 0"`) |
+| 400 | A row's total is below what is reserved plus in use | `Row 2: The total of Base Plate cannot be 5: 10.000 is reserved and 0 is in use, so it must be at least 10.000` |
+| 400 | The same `uid` in two rows | `Row 3: uid 01K6F2B4C6D8E0F2G4H6J8K0MP is sent more than once` |
+| 403 | Logged in as a role other than `SUPER_ADMIN` or `ADMIN` | `You do not have permission to access this API` |
+| 404 | A row's `uid` is not a stock row | `Row 1: Stock not found with uid: NOPE123` |
 
 ---
 
